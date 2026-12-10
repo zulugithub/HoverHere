@@ -787,6 +787,16 @@ PrefabInstance:
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Swashplate_Driver_G1H1
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 67f274b06f829dc4c8187574dd0d672d,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4311739278840368364, guid: 67f274b06f829dc4c8187574dd0d672d,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -12662,95 +12672,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 1400, y: -10}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1001 &335827010
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1292343956}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_RootOrder
-      value: 20
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.08
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_Name
-      value: Logo600SE_V3_Mainrotor_Blur
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_Layer
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3742102158247976162, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-        type: 3}
-      propertyPath: m_Layer
-      value: 1
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7fed0be09b71fee47a5cf39f5f1041fe, type: 3}
---- !u!4 &335827011 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 7fed0be09b71fee47a5cf39f5f1041fe,
-    type: 3}
-  m_PrefabInstance: {fileID: 335827010}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &340012595
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -16300,10 +16221,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -1820485554454891326, guid: 6000f17278ec2d34db2caa021b4a63f6,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 501129009795117168, guid: 6000f17278ec2d34db2caa021b4a63f6,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 6000f17278ec2d34db2caa021b4a63f6,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Servoarm_B0A0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 6000f17278ec2d34db2caa021b4a63f6,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -22940,6 +22876,7 @@ GameObject:
   - component: {fileID: 547832246}
   - component: {fileID: 547832248}
   - component: {fileID: 547832247}
+  - component: {fileID: 547832249}
   m_Layer: 0
   m_Name: Point Light Red Tail (0)
   m_TagString: Untagged
@@ -22985,7 +22922,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 1, g: 0.015686274, b: 0.06485286, a: 1}
-  m_Intensity: 300
+  m_Intensity: 3
   m_Range: 0.015
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -23039,6 +22976,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &547832249
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 547832245}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &551615974
 GameObject:
   m_ObjectHideFlags: 0
@@ -23344,6 +23310,7 @@ GameObject:
   - component: {fileID: 566314463}
   - component: {fileID: 566314465}
   - component: {fileID: 566314464}
+  - component: {fileID: 566314466}
   m_Layer: 0
   m_Name: Point Light Green
   m_TagString: Untagged
@@ -23389,7 +23356,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 0.015686274, g: 1, b: 0.037674963, a: 1}
-  m_Intensity: 100
+  m_Intensity: 1
   m_Range: 0.015
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -23443,6 +23410,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &566314466
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 566314462}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1001 &567121843
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -23931,10 +23927,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -8162392256773392139, guid: 79712ba9e4d6d9f40bc5f68fecf00332,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 79712ba9e4d6d9f40bc5f68fecf00332,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Rod_E1D1
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 79712ba9e4d6d9f40bc5f68fecf00332,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8767429153961906930, guid: 79712ba9e4d6d9f40bc5f68fecf00332,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -32779,10 +32790,85 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -8161845997731461798, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4802882290952268232, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4226360184947224887, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3147054642402041458, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3138301422658171052, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1265189368550613216, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1003193991707184439, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -719777819099082477, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 126051243714386223, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 58a611826ede56d48b54888fa14e947e,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Mechanics_Fixed
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1191516280294743963, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5538771967051157445, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5697005362582350994, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5978624348987543120, guid: 58a611826ede56d48b54888fa14e947e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -44151,10 +44237,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -6079280099844749873, guid: 5f4a2368f14ed1349822f0091fdcc7e8,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4600702321442090821, guid: 5f4a2368f14ed1349822f0091fdcc7e8,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 5f4a2368f14ed1349822f0091fdcc7e8,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Rod_C1B1
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 5f4a2368f14ed1349822f0091fdcc7e8,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -45980,6 +46081,7 @@ GameObject:
   - component: {fileID: 784637050}
   - component: {fileID: 784637049}
   - component: {fileID: 784637051}
+  - component: {fileID: 784637052}
   m_Layer: 0
   m_Name: Sun
   m_TagString: Untagged
@@ -46096,6 +46198,136 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!114 &784637052
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 784637048}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc4d76f733087744991913c9d19d5274, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.LensFlareComponentSRP
+  m_LensFlareData: {fileID: 11400000, guid: bd7eaf3bd49c39f4cb77bd809459aa72, type: 2}
+  version: 0
+  intensity: 1
+  maxAttenuationDistance: 100
+  maxAttenuationScale: 100
+  distanceAttenuationCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  scaleByDistanceCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  attenuationByLightShape: 1
+  radialScreenAttenuationCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  useOcclusion: 0
+  useBackgroundCloudOcclusion: 0
+  environmentOcclusion: 0
+  useWaterOcclusion: 0
+  occlusionRadius: 0.1
+  sampleCount: 32
+  occlusionOffset: 0.05
+  scale: 1
+  allowOffScreen: 0
+  volumetricCloudOcclusion: 0
+  occlusionRemapCurve:
+    <length>k__BackingField: 2
+    m_Loop: 0
+    m_ZeroValue: 1
+    m_Range: 1
+    m_Curve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 1
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 1
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  lightOverride: {fileID: 0}
 --- !u!4 &786738022 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1240721365267465652, guid: 64cd097d40d340b459a0dc39f896b281,
@@ -78446,7 +78678,7 @@ Camera:
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 311
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
@@ -81716,10 +81948,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -6035879344944331670, guid: 5b7b71484aff23f459b00311bea58c69,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3831493256983952099, guid: 5b7b71484aff23f459b00311bea58c69,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 5b7b71484aff23f459b00311bea58c69,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Servoarm_B1A1
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 5b7b71484aff23f459b00311bea58c69,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -81801,10 +82048,20 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -4083346115203028022, guid: 973621bec95ff6049aee3ce553273e03,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 973621bec95ff6049aee3ce553273e03,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Swashplate_Driver_F1G1
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 973621bec95ff6049aee3ce553273e03,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -83282,6 +83539,7 @@ GameObject:
   - component: {fileID: 1269539782}
   - component: {fileID: 1269539784}
   - component: {fileID: 1269539783}
+  - component: {fileID: 1269539785}
   m_Layer: 0
   m_Name: Point Light Red Tail (0)
   m_TagString: Untagged
@@ -83327,7 +83585,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 1, g: 0.015686274, b: 0.06485286, a: 1}
-  m_Intensity: 200
+  m_Intensity: 2
   m_Range: 0.015
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -83381,6 +83639,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &1269539785
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1269539781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1001 &1270854586
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -83838,6 +84125,7 @@ GameObject:
   - component: {fileID: 1281000863}
   - component: {fileID: 1281000865}
   - component: {fileID: 1281000864}
+  - component: {fileID: 1281000866}
   m_Layer: 0
   m_Name: Point Light Red
   m_TagString: Untagged
@@ -83883,7 +84171,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 1, g: 0.015686274, b: 0.07229828, a: 1}
-  m_Intensity: 100
+  m_Intensity: 1
   m_Range: 0.015
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -83937,6 +84225,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &1281000866
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1281000862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1001 &1282269839
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -84178,6 +84495,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1292343956}
+  - component: {fileID: 1292343957}
   m_Layer: 0
   m_Name: Logo600SE_V3
   m_TagString: Player
@@ -84205,6 +84523,8 @@ Transform:
   - {fileID: 45562001}
   - {fileID: 992181632}
   - {fileID: 258265601}
+  - {fileID: 2135698524}
+  - {fileID: 1754008949}
   - {fileID: 221662907}
   - {fileID: 1720440158}
   - {fileID: 1324429351}
@@ -84218,10 +84538,20 @@ Transform:
   - {fileID: 2070362325}
   - {fileID: 1282269840}
   - {fileID: 1910164894}
-  - {fileID: 335827011}
-  - {fileID: 1617614286}
   m_Father: {fileID: 347304720}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1292343957
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1292343955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RotorBlurManager
 --- !u!4 &1293491918 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7848267849234270224, guid: 648a06d306bbd2b41a5ce8cd9703e0d0,
@@ -85585,6 +85915,89 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1329685530}
   m_CullTransparentMesh: 0
+--- !u!1001 &1329723593
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1292343956}
+    m_Modifications:
+    - target: {fileID: -6544267003171161931, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4879488762381789634, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.89986
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.0105
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.054
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 270
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8771091787928289351, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      propertyPath: m_Name
+      value: Tailrotor_Blur
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8771091787928289351, guid: f3ea5fd3b616628489fb1fc22939f47f,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1754008950}
+  m_SourcePrefab: {fileID: -4161369568681901532, guid: f3ea5fd3b616628489fb1fc22939f47f,
+    type: 3}
 --- !u!1 &1331651377
 GameObject:
   m_ObjectHideFlags: 0
@@ -85706,6 +86119,7 @@ GameObject:
   - component: {fileID: 1333247000}
   - component: {fileID: 1333247002}
   - component: {fileID: 1333247001}
+  - component: {fileID: 1333247003}
   m_Layer: 0
   m_Name: Point Light White (3)
   m_TagString: Untagged
@@ -85751,7 +86165,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 0.985248, g: 1, b: 0.8443396, a: 1}
-  m_Intensity: 300
+  m_Intensity: 3
   m_Range: 0.013
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -85805,6 +86219,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &1333247003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1333246999}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1333359011
 GameObject:
   m_ObjectHideFlags: 0
@@ -88195,10 +88638,20 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 718972112782907115, guid: 8010bd75bf489e244a6ca0089c1a3d13,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 8010bd75bf489e244a6ca0089c1a3d13,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Swashplate_Driver_G0H0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 8010bd75bf489e244a6ca0089c1a3d13,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -88912,6 +89365,16 @@ PrefabInstance:
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Ball
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: da25b29c30277cd4e9e352695ecafe2e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3827404889075804861, guid: da25b29c30277cd4e9e352695ecafe2e,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -89452,6 +89915,11 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1916144513}
     m_Modifications:
+    - target: {fileID: -8836503752666932263, guid: 98c217134a4bac84db5db6e67209d5f0,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 98c217134a4bac84db5db6e67209d5f0,
         type: 3}
       propertyPath: m_RootOrder
@@ -89512,10 +89980,35 @@ PrefabInstance:
       propertyPath: m_Name
       value: Rotorblades
       objectReference: {fileID: 0}
+    - target: {fileID: -6220433572307092611, guid: 98c217134a4bac84db5db6e67209d5f0,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4261864818378167193, guid: 98c217134a4bac84db5db6e67209d5f0,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 98c217134a4bac84db5db6e67209d5f0,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Blade0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 98c217134a4bac84db5db6e67209d5f0,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 98c217134a4bac84db5db6e67209d5f0,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8392463536657459189, guid: 98c217134a4bac84db5db6e67209d5f0,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -102673,10 +103166,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -1441286865492615773, guid: b176a7d91cd15e447bb0c4fdfd6792b2,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -478879432359849869, guid: b176a7d91cd15e447bb0c4fdfd6792b2,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: b176a7d91cd15e447bb0c4fdfd6792b2,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Rod_C2B2
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: b176a7d91cd15e447bb0c4fdfd6792b2,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -103380,95 +103888,6 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!1001 &1617614285
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1292343956}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_RootOrder
-      value: 21
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -50808373919509168, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_Layer
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_Name
-      value: Logo600SE_V3_Tailrotor_Blur
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: f0be92564b633c94abde5e134e231398,
-        type: 3}
-      propertyPath: m_Layer
-      value: 1
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: f0be92564b633c94abde5e134e231398, type: 3}
---- !u!4 &1617614286 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: f0be92564b633c94abde5e134e231398,
-    type: 3}
-  m_PrefabInstance: {fileID: 1617614285}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1626620473
 GameObject:
   m_ObjectHideFlags: 0
@@ -105184,10 +105603,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -6251433513619194197, guid: b4c6465941430594ba4ae187382a23b3,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1258834647726646348, guid: b4c6465941430594ba4ae187382a23b3,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: b4c6465941430594ba4ae187382a23b3,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Rod_E0D0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: b4c6465941430594ba4ae187382a23b3,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -105954,10 +106388,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -4723628048749338237, guid: 5e42dde23c07fe54280cf79eea901213,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -349065771381318663, guid: 5e42dde23c07fe54280cf79eea901213,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 5e42dde23c07fe54280cf79eea901213,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Rod_C0B0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 5e42dde23c07fe54280cf79eea901213,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -106142,10 +106591,40 @@ PrefabInstance:
       propertyPath: m_Name
       value: Rotorblades
       objectReference: {fileID: 0}
+    - target: {fileID: -7789940448057769830, guid: b05ea4f7161be6a4881e598f9f593164,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3115797681742623831, guid: b05ea4f7161be6a4881e598f9f593164,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -984129176112189112, guid: b05ea4f7161be6a4881e598f9f593164,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: b05ea4f7161be6a4881e598f9f593164,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Blade1
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: b05ea4f7161be6a4881e598f9f593164,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: b05ea4f7161be6a4881e598f9f593164,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2572443999643266317, guid: b05ea4f7161be6a4881e598f9f593164,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -118125,10 +118604,60 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -6646535447167930142, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -6646535447167930142, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -5563657253825066328, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -5100754025303950830, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3426513596265939667, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 129601289103119077, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: c7a2ce1ef95d2de428c6731eea331913,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Mechanics_Rotating
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3058117069343745788, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4592336415785576761, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5974126847630766664, guid: c7a2ce1ef95d2de428c6731eea331913,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -121685,6 +122214,103 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1749648824}
   m_CullTransparentMesh: 0
+--- !u!1 &1754008948 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8771091787928289351, guid: f3ea5fd3b616628489fb1fc22939f47f,
+    type: 3}
+  m_PrefabInstance: {fileID: 1329723593}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1754008949 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3910990755373119420, guid: f3ea5fd3b616628489fb1fc22939f47f,
+    type: 3}
+  m_PrefabInstance: {fileID: 1329723593}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1754008950
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1754008948}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25f559477d10f7947a7837e4a7301654, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HoverHere.RotorBlur.RotorBlurController
+  helicoptersAvailable: {fileID: 347304720}
+  helicopterName: Logo600SE_V3
+  blurRootName: Tailrotor_Blur
+  logFoundObjects: 1
+  bladeName: Rotor_Blade
+  bladeBoundName: Rotor_Blade_Bound
+  hubName: Rotor_Hub
+  hubBoundName: Rotor_Hub_Bound
+  lowRpmGeometryRoot: {fileID: 0}
+  lowRpmGeometryThreshold: 25
+  boundBlurMaterial: {fileID: 2100000, guid: 0f36dd01cbb7ed047a5b0419a4358b1a, type: 2}
+  rotorBlurSourceMaterial: {fileID: 2100000, guid: 47151f8c023072048aabe8fc9ff096e6,
+    type: 2}
+  bladeBoundSortingOrder: 0
+  hubBoundSortingOrder: 1
+  captureLayerName: RotorCapture
+  bladeTextureSize: 2048
+  hubTextureSize: 1024
+  colorRTFormat: 2
+  renderDepth: 1
+  controlClipping: 1
+  clippingDivisor: 1.4
+  innerBoreRadius: 0.5
+  deformationChangeThreshold: 0.01
+  rpm: 550
+  flap_A_deg: 0
+  flap_B_deg: 0
+  cone_angle_deg: 0
+  blade_angle_deg: 8
+  texScale: 1
+  automaticSpreading: 1
+  rpmFadeStart: 50
+  rpmFadeEnd: 500
+  initialBladeSpreadDeg: 0
+  initialBladeSpreading: 0
+  initialBladeSigma: 0.35
+  initialBladeTransparency: 0.1
+  initialHubSpreadDeg: 0
+  initialHubSpreading: 0
+  initialHubSigma: 0.35
+  initialHubTransparency: 0.1
+  bladeCount: 2
+  bladeSpreadSamples: 40
+  bladeSpreadDeg: 175
+  bladeSpreading: 24
+  bladeSigma: 0.35
+  overrideBladeBaseColor: 1
+  bladeBaseColorOverride: {r: 0.58431375, g: 0.58431375, b: 0.58431375, a: 1}
+  overrideBladeMetallic: 1
+  bladeMetallicOverride: 0.98
+  overrideBladeSmoothness: 1
+  bladeSmoothnessOverride: 0.7
+  bladeSpecularHighlights: 1
+  bladeEnvironmentReflections: 0
+  bladeTransparency: 0.96
+  hubCount: 1
+  hubSpreadSamples: 30
+  hubSpreadDeg: 152
+  hubSpreading: 10
+  hubSigma: 0.35
+  overrideHubBaseColor: 1
+  hubBaseColorOverride: {r: 0.58431375, g: 0.58431375, b: 0.58431375, a: 1}
+  overrideHubMetallic: 1
+  hubMetallicOverride: 0.98
+  overrideHubSmoothness: 1
+  hubSmoothnessOverride: 0.681
+  hubSpecularHighlights: 1
+  hubEnvironmentReflections: 0
+  hubTransparency: 0.95
+  bypassDepthTexture: 0
+  logProjectionDebug: 0
+  diagnosticLogIntervalSec: 2
+  showColorRtPreview: 0
 --- !u!1001 &1757627175
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -135795,10 +136421,20 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 917703951826212503, guid: a3d3bc1d91562e741901ea3616371711,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: a3d3bc1d91562e741901ea3616371711,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Swashplate_Driver_F0G0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: a3d3bc1d91562e741901ea3616371711,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -136270,6 +136906,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1916144513}
+  - component: {fileID: 1916144514}
   m_Layer: 0
   m_Name: Mainrotor_Mechanics_Model
   m_TagString: Untagged
@@ -136311,6 +136948,33 @@ Transform:
   - {fileID: 965638223}
   m_Father: {fileID: 1292343956}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1916144514
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1916144512}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b44822fcdb1b604dbd2a0ed39d0a4ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RotorBlurUnit
+  sourceRoot: {fileID: 1916144512}
+  proxyRenderer: {fileID: 0}
+  proxySortingOrder: 0
+  blurMaterial: {fileID: 2100000, guid: 0f36dd01cbb7ed047a5b0419a4358b1a, type: 2}
+  bladeCount: 2
+  textureSize: 2048
+  controlClipping: 1
+  clippingDivisor: 1.4
+  renderDepth: 1
+  spreading: 66
+  sigma: 0.6
+  texScale: 1
+  colorRT: {fileID: 0}
+  depthRT: {fileID: 0}
+  runtimeMaterial: {fileID: 0}
 --- !u!1 &1917834245
 GameObject:
   m_ObjectHideFlags: 0
@@ -136953,6 +137617,11 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -233249980549110610, guid: cb824428268b3e046aa0fdb32b431635,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: cb824428268b3e046aa0fdb32b431635,
         type: 3}
       propertyPath: m_Name
@@ -136960,8 +137629,18 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: cb824428268b3e046aa0fdb32b431635,
         type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: cb824428268b3e046aa0fdb32b431635,
+        type: 3}
       propertyPath: m_IsActive
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7782850672680995358, guid: cb824428268b3e046aa0fdb32b431635,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -147727,6 +148406,21 @@ PrefabInstance:
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Servoarm_B2A2
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 32b5685d747550f4795782e349e70714,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6747885975724092710, guid: 32b5685d747550f4795782e349e70714,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8717549323097905926, guid: 32b5685d747550f4795782e349e70714,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -150573,10 +151267,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5135787600683648038, guid: c692febf574c2d644aa82531dfc53ba4,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: c692febf574c2d644aa82531dfc53ba4,
         type: 3}
       propertyPath: m_Name
       value: Logo600SE_V3_Mainrotor_Swashpalte_Stationary
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: c692febf574c2d644aa82531dfc53ba4,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7552995995628597337, guid: c692febf574c2d644aa82531dfc53ba4,
+        type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -151463,6 +152172,89 @@ Transform:
   - {fileID: 1450360426}
   m_Father: {fileID: 1627779244}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &2126493971
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1292343956}
+    m_Modifications:
+    - target: {fileID: -6544267003171161931, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4879488762381789634, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.182
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8771091787928289351, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      propertyPath: m_Name
+      value: Mainrotor_Blur
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8771091787928289351, guid: 1dac2d0fc2252d04f90097951105e901,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2135698525}
+  m_SourcePrefab: {fileID: -4161369568681901532, guid: 1dac2d0fc2252d04f90097951105e901,
+    type: 3}
 --- !u!1 &2127088555
 GameObject:
   m_ObjectHideFlags: 0
@@ -151773,6 +152565,103 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2127790447}
   m_CullTransparentMesh: 0
+--- !u!1 &2135698523 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8771091787928289351, guid: 1dac2d0fc2252d04f90097951105e901,
+    type: 3}
+  m_PrefabInstance: {fileID: 2126493971}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2135698524 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3910990755373119420, guid: 1dac2d0fc2252d04f90097951105e901,
+    type: 3}
+  m_PrefabInstance: {fileID: 2126493971}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2135698525
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2135698523}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25f559477d10f7947a7837e4a7301654, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HoverHere.RotorBlur.RotorBlurController
+  helicoptersAvailable: {fileID: 347304720}
+  helicopterName: Logo600SE_V3
+  blurRootName: Mainrotor_Blur
+  logFoundObjects: 1
+  bladeName: Rotor_Blade
+  bladeBoundName: Rotor_Blade_Bound
+  hubName: Rotor_Hub
+  hubBoundName: Rotor_Hub_Bound
+  lowRpmGeometryRoot: {fileID: 0}
+  lowRpmGeometryThreshold: 25
+  boundBlurMaterial: {fileID: 2100000, guid: 0f36dd01cbb7ed047a5b0419a4358b1a, type: 2}
+  rotorBlurSourceMaterial: {fileID: 2100000, guid: 47151f8c023072048aabe8fc9ff096e6,
+    type: 2}
+  bladeBoundSortingOrder: 0
+  hubBoundSortingOrder: 1
+  captureLayerName: RotorCapture
+  bladeTextureSize: 2048
+  hubTextureSize: 2048
+  colorRTFormat: 2
+  renderDepth: 1
+  controlClipping: 1
+  clippingDivisor: 1.4
+  innerBoreRadius: 0.5
+  deformationChangeThreshold: 0.01
+  rpm: 550
+  flap_A_deg: 0
+  flap_B_deg: 0
+  cone_angle_deg: 0
+  blade_angle_deg: 8
+  texScale: 1
+  automaticSpreading: 1
+  rpmFadeStart: 50
+  rpmFadeEnd: 500
+  initialBladeSpreadDeg: 0
+  initialBladeSpreading: 0
+  initialBladeSigma: 0.35
+  initialBladeTransparency: 0.1
+  initialHubSpreadDeg: 0
+  initialHubSpreading: 0
+  initialHubSigma: 0.35
+  initialHubTransparency: 0.1
+  bladeCount: 2
+  bladeSpreadSamples: 40
+  bladeSpreadDeg: 175
+  bladeSpreading: 24
+  bladeSigma: 0.35
+  overrideBladeBaseColor: 1
+  bladeBaseColorOverride: {r: 0.58431375, g: 0.58431375, b: 0.58431375, a: 1}
+  overrideBladeMetallic: 1
+  bladeMetallicOverride: 0.98
+  overrideBladeSmoothness: 1
+  bladeSmoothnessOverride: 0.7
+  bladeSpecularHighlights: 1
+  bladeEnvironmentReflections: 0
+  bladeTransparency: 0.958
+  hubCount: 1
+  hubSpreadSamples: 15
+  hubSpreadDeg: 164
+  hubSpreading: 48
+  hubSigma: 0.185
+  overrideHubBaseColor: 1
+  hubBaseColorOverride: {r: 0.3018868, g: 0.3018868, b: 0.3018868, a: 1}
+  overrideHubMetallic: 1
+  hubMetallicOverride: 0.86
+  overrideHubSmoothness: 1
+  hubSmoothnessOverride: 0.622
+  hubSpecularHighlights: 1
+  hubEnvironmentReflections: 0
+  hubTransparency: 0.926
+  bypassDepthTexture: 0
+  logProjectionDebug: 0
+  diagnosticLogIntervalSec: 2
+  showColorRtPreview: 0
 --- !u!1 &2138485604
 GameObject:
   m_ObjectHideFlags: 0

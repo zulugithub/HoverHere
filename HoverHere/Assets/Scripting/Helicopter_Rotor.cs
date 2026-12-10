@@ -361,7 +361,8 @@ namespace Rotor
                         SSB_Materials = new Material[SSB_Samples + 1];
                         for (int i = 0; i <= SSB_Samples; i++)
                         {
-                            SSB_Materials[i] = new Material(SSB_Material);
+                           // SSB_Materials[i] = new Material(SSB_Material);
+                            SSB_Materials[i] = SSB_Material;
                         }
                     }
                 //}
@@ -759,6 +760,8 @@ namespace Rotor
                             // generate mesh
                             Graphics.DrawMesh(SSB_Mesh, rotordisk_complex.transform.position, q, SSB_Materials[i], 0, null, 0);
                         }
+
+
                     }
 
                 }
