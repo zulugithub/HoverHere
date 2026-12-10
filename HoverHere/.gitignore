@@ -9,6 +9,7 @@
 /[Bb]uilds/
 /[Ll]ogs/
 /[Mm]emoryCaptures/
+_Recovery
 
 # InnoSetups custom folder holding the installer exe
 Build/*

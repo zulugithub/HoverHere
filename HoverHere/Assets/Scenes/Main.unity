@@ -802,6 +802,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 67f274b06f829dc4c8187574dd0d672d, type: 3}
+--- !u!1 &40838134 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: b4c6465941430594ba4ae187382a23b3,
+    type: 3}
+  m_PrefabInstance: {fileID: 1638300896}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &44328686
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5288,6 +5294,12 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!1 &214744786 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 8010bd75bf489e244a6ca0089c1a3d13,
+    type: 3}
+  m_PrefabInstance: {fileID: 1438104165}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &215946867
 GameObject:
   m_ObjectHideFlags: 0
@@ -14715,6 +14727,12 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!1 &422211797 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: a005ab1ac732beb448da6bdb23ac9ffd,
+    type: 3}
+  m_PrefabInstance: {fileID: 540998995}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &429177967
 GameObject:
   m_ObjectHideFlags: 0
@@ -21755,6 +21773,12 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &512125657 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: cb824428268b3e046aa0fdb32b431635,
+    type: 3}
+  m_PrefabInstance: {fileID: 1938444725}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &514758724
 GameObject:
   m_ObjectHideFlags: 0
@@ -46004,6 +46028,12 @@ Transform:
   - {fileID: 1333562047}
   m_Father: {fileID: 1589749104}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &777746521 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 98c217134a4bac84db5db6e67209d5f0,
+    type: 3}
+  m_PrefabInstance: {fileID: 1488804519}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &779345147
 GameObject:
   m_ObjectHideFlags: 0
@@ -47221,6 +47251,12 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 993376256}
   m_SourcePrefab: {fileID: 100100000, guid: 52ef7db4bb02acc479983c1a1cdc496d, type: 3}
+--- !u!1 &822392607 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 973621bec95ff6049aee3ce553273e03,
+    type: 3}
+  m_PrefabInstance: {fileID: 1218911104}
+  m_PrefabAsset: {fileID: 0}
 --- !u!224 &829761661 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 3989779872680171440, guid: 27a5d865dbb59184bb15772caf4754bf,
@@ -68051,6 +68087,12 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 126
   m_CollisionDetection: 0
+--- !u!1 &882293190 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: a3d3bc1d91562e741901ea3616371711,
+    type: 3}
+  m_PrefabInstance: {fileID: 1898455193}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &888761783
 GameObject:
   m_ObjectHideFlags: 0
@@ -68677,7 +68719,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &903972294
 Transform:
   m_ObjectHideFlags: 0
@@ -71877,6 +71919,12 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &1004515996 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 79712ba9e4d6d9f40bc5f68fecf00332,
+    type: 3}
+  m_PrefabInstance: {fileID: 570682827}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1005372416 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: f9cf5010efef4dc41b2f26d20a04e02c,
@@ -82654,6 +82702,12 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!1 &1244268737 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: b05ea4f7161be6a4881e598f9f593164,
+    type: 3}
+  m_PrefabInstance: {fileID: 1669379340}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1245513876 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 973621bec95ff6049aee3ce553273e03,
@@ -89978,7 +90032,7 @@ PrefabInstance:
     - target: {fileID: -6220433572307092611, guid: 98c217134a4bac84db5db6e67209d5f0,
         type: 3}
       propertyPath: m_Name
-      value: Rotorblades
+      value: Rotorblades_
       objectReference: {fileID: 0}
     - target: {fileID: -6220433572307092611, guid: 98c217134a4bac84db5db6e67209d5f0,
         type: 3}
@@ -90003,7 +90057,7 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 98c217134a4bac84db5db6e67209d5f0,
         type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8392463536657459189, guid: 98c217134a4bac84db5db6e67209d5f0,
         type: 3}
@@ -106589,7 +106643,7 @@ PrefabInstance:
     - target: {fileID: -7789940448057769830, guid: b05ea4f7161be6a4881e598f9f593164,
         type: 3}
       propertyPath: m_Name
-      value: Rotorblades
+      value: Rotorblades_
       objectReference: {fileID: 0}
     - target: {fileID: -7789940448057769830, guid: b05ea4f7161be6a4881e598f9f593164,
         type: 3}
@@ -106619,7 +106673,7 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: b05ea4f7161be6a4881e598f9f593164,
         type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2572443999643266317, guid: b05ea4f7161be6a4881e598f9f593164,
         type: 3}
@@ -122238,23 +122292,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 25f559477d10f7947a7837e4a7301654, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HoverHere.RotorBlur.RotorBlurController
-  helicoptersAvailable: {fileID: 347304720}
-  helicopterName: Logo600SE_V3
-  blurRootName: Tailrotor_Blur
-  logFoundObjects: 1
   bladeName: Rotor_Blade
   bladeBoundName: Rotor_Blade_Bound
   hubName: Rotor_Hub
   hubBoundName: Rotor_Hub_Bound
-  lowRpmGeometryRoot: {fileID: 0}
-  lowRpmGeometryThreshold: 25
+  lowRpmObjects:
+  - {fileID: 422211797}
+  - {fileID: 2132158497}
+  lowRpmGeometryThreshold: 50
+  lowRpmDitherMaterial: {fileID: 2100000, guid: 739c078ebc380c04497682b1fe1c37f8,
+    type: 2}
   boundBlurMaterial: {fileID: 2100000, guid: 0f36dd01cbb7ed047a5b0419a4358b1a, type: 2}
   rotorBlurSourceMaterial: {fileID: 2100000, guid: 47151f8c023072048aabe8fc9ff096e6,
     type: 2}
   bladeBoundSortingOrder: 0
   hubBoundSortingOrder: 1
   captureLayerName: RotorCapture
-  bladeTextureSize: 2048
+  bladeTextureSize: 1024
   hubTextureSize: 1024
   colorRTFormat: 2
   renderDepth: 1
@@ -122262,6 +122316,7 @@ MonoBehaviour:
   clippingDivisor: 1.4
   innerBoreRadius: 0.5
   deformationChangeThreshold: 0.01
+  invertRotationDirection: 1
   rpm: 550
   flap_A_deg: 0
   flap_B_deg: 0
@@ -122269,16 +122324,16 @@ MonoBehaviour:
   blade_angle_deg: 8
   texScale: 1
   automaticSpreading: 1
-  rpmFadeStart: 50
+  rpmFadeStart: 150
   rpmFadeEnd: 500
-  initialBladeSpreadDeg: 0
-  initialBladeSpreading: 0
+  initialBladeSpreadDeg: 30
+  initialBladeSpreading: 30
   initialBladeSigma: 0.35
-  initialBladeTransparency: 0.1
-  initialHubSpreadDeg: 0
-  initialHubSpreading: 0
+  initialBladeTransparency: 0.91
+  initialHubSpreadDeg: 30
+  initialHubSpreading: 30
   initialHubSigma: 0.35
-  initialHubTransparency: 0.1
+  initialHubTransparency: 0.91
   bladeCount: 2
   bladeSpreadSamples: 40
   bladeSpreadDeg: 175
@@ -136960,21 +137015,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b44822fcdb1b604dbd2a0ed39d0a4ac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RotorBlurUnit
-  sourceRoot: {fileID: 1916144512}
-  proxyRenderer: {fileID: 0}
-  proxySortingOrder: 0
-  blurMaterial: {fileID: 2100000, guid: 0f36dd01cbb7ed047a5b0419a4358b1a, type: 2}
-  bladeCount: 2
-  textureSize: 2048
-  controlClipping: 1
-  clippingDivisor: 1.4
-  renderDepth: 1
-  spreading: 66
-  sigma: 0.6
-  texScale: 1
-  colorRT: {fileID: 0}
-  depthRT: {fileID: 0}
-  runtimeMaterial: {fileID: 0}
 --- !u!1 &1917834245
 GameObject:
   m_ObjectHideFlags: 0
@@ -150362,6 +150402,11 @@ PrefabInstance:
       propertyPath: m_Name
       value: Logo600SE_V3_Tailrotor
       objectReference: {fileID: 0}
+    - target: {fileID: -927199367670048503, guid: 1fe879bf203a1bd41a1c154cd4871f8b,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -151047,6 +151092,12 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: b176a7d91cd15e447bb0c4fdfd6792b2,
     type: 3}
   m_PrefabInstance: {fileID: 1593796348}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &2075430954 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 67f274b06f829dc4c8187574dd0d672d,
+    type: 3}
+  m_PrefabInstance: {fileID: 30960618}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &2079230836
 GameObject:
@@ -152565,6 +152616,12 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2127790447}
   m_CullTransparentMesh: 0
+--- !u!1 &2132158497 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: be4a3ec32e1397843926dc6f873ed477,
+    type: 3}
+  m_PrefabInstance: {fileID: 1757627175}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2135698523 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8771091787928289351, guid: 1dac2d0fc2252d04f90097951105e901,
@@ -152589,16 +152646,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 25f559477d10f7947a7837e4a7301654, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HoverHere.RotorBlur.RotorBlurController
-  helicoptersAvailable: {fileID: 347304720}
-  helicopterName: Logo600SE_V3
-  blurRootName: Mainrotor_Blur
-  logFoundObjects: 1
   bladeName: Rotor_Blade
   bladeBoundName: Rotor_Blade_Bound
   hubName: Rotor_Hub
   hubBoundName: Rotor_Hub_Bound
-  lowRpmGeometryRoot: {fileID: 0}
-  lowRpmGeometryThreshold: 25
+  lowRpmObjects:
+  - {fileID: 1244268737}
+  - {fileID: 777746521}
+  - {fileID: 0}
+  - {fileID: 1004515996}
+  - {fileID: 40838134}
+  - {fileID: 512125657}
+  - {fileID: 2075430954}
+  - {fileID: 214744786}
+  - {fileID: 822392607}
+  - {fileID: 882293190}
+  lowRpmGeometryThreshold: 50
+  lowRpmDitherMaterial: {fileID: 2100000, guid: 739c078ebc380c04497682b1fe1c37f8,
+    type: 2}
   boundBlurMaterial: {fileID: 2100000, guid: 0f36dd01cbb7ed047a5b0419a4358b1a, type: 2}
   rotorBlurSourceMaterial: {fileID: 2100000, guid: 47151f8c023072048aabe8fc9ff096e6,
     type: 2}
@@ -152613,6 +152678,7 @@ MonoBehaviour:
   clippingDivisor: 1.4
   innerBoreRadius: 0.5
   deformationChangeThreshold: 0.01
+  invertRotationDirection: 0
   rpm: 550
   flap_A_deg: 0
   flap_B_deg: 0
@@ -152620,16 +152686,16 @@ MonoBehaviour:
   blade_angle_deg: 8
   texScale: 1
   automaticSpreading: 1
-  rpmFadeStart: 50
+  rpmFadeStart: 150
   rpmFadeEnd: 500
-  initialBladeSpreadDeg: 0
-  initialBladeSpreading: 0
+  initialBladeSpreadDeg: 30
+  initialBladeSpreading: 30
   initialBladeSigma: 0.35
-  initialBladeTransparency: 0.1
-  initialHubSpreadDeg: 0
-  initialHubSpreading: 0
+  initialBladeTransparency: 0.91
+  initialHubSpreadDeg: 30
+  initialHubSpreading: 30
   initialHubSigma: 0.35
-  initialHubTransparency: 0.1
+  initialHubTransparency: 0.91
   bladeCount: 2
   bladeSpreadSamples: 40
   bladeSpreadDeg: 175

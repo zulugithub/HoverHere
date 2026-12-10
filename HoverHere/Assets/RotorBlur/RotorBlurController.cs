@@ -45,6 +45,9 @@ namespace HoverHere.RotorBlur
         private static readonly int DstBlendId = Shader.PropertyToID("_DstBlend");
         private static readonly int ZWriteId = Shader.PropertyToID("_ZWrite");
 
+        // low rpm materials
+        private static readonly int AlphaClip = Shader.PropertyToID("_AlphaClip");
+
         private struct MaterialOverrideConfig
         {
             public bool OverrideBaseColor;
@@ -64,11 +67,16 @@ namespace HoverHere.RotorBlur
         [SerializeField] private string hubName = "Rotor_Hub";
         [SerializeField] private string hubBoundName = "Rotor_Hub_Bound";
 
-        [Header("Low-RPM / Static Geometry Toggle (Optional)")]
-        [Tooltip("Optional non-blurred rotor/blade geometry shown when RPM is at/below Low-RPM Threshold.")]
-        [SerializeField] private GameObject lowRpmGeometryRoot;
+        [Header("Low-RPM Geometry")]
+        [Tooltip("Non-blurred rotor objects visible at low RPM.")]
+        [SerializeField] private List<GameObject> lowRpmObjects = new List<GameObject>();
         [Tooltip("RPM threshold below which Low-RPM Geometry is shown and blur bounds are hidden.")]
-        [Min(0f)] [SerializeField] private float lowRpmGeometryThreshold = 25f;
+        [Min(0f)] [SerializeField] private float lowRpmGeometryThreshold = 50f;
+ private static readonly int RotorFadeId = Shader.PropertyToID("_RotorFade");
+        private static readonly int DitherAlphaID = Shader.PropertyToID("_DitherAlpha");
+        [Header("Low-RPM Dither Material")]
+        [SerializeField] private Material lowRpmDitherMaterial;
+
 
         [Header("Bound Blur Material (Mat_RotorBlur)")]
         [Tooltip("Material using Custom/Bound_Hub_RotationBlurShader_URP (e.g. Mat_RotorBlur).")]
@@ -91,7 +99,8 @@ namespace HoverHere.RotorBlur
         [SerializeField] private float deformationChangeThreshold = 0.01f;
 
         [Header("Rotor Flight Parameters")]
-        [Min(0f)] public float rpm = 550f;
+        [SerializeField] public bool invertRotationDirection = false; 
+        public float rpm = 550f;
         public float flap_A_deg = 0f;
         public float flap_B_deg = 0f;
         public float cone_angle_deg = 0f;
@@ -100,19 +109,19 @@ namespace HoverHere.RotorBlur
         public bool automaticSpreading = true;
 
         [Header("RPM Fade Control")]
-        [Min(0f)] public float rpmFadeStart = 50f;
+        [Min(0f)] public float rpmFadeStart = 150f;
         [Min(0f)] public float rpmFadeEnd = 500f;
 
         [Header("RPM Fade Initial Values (At/Below rpmFadeStart)")]
-        [Range(0f, 360f)] public float initialBladeSpreadDeg = 0f;
-        [Range(0f, 360f)] public float initialBladeSpreading = 0f;
+        [Range(0f, 360f)] public float initialBladeSpreadDeg = 30f;
+        [Range(0f, 360f)] public float initialBladeSpreading = 30f;
         [Range(0.01f, 2f)] public float initialBladeSigma = 0.35f;
-        [Range(0f, 1f)] public float initialBladeTransparency = 0.1f;
+        [Range(0f, 1f)] public float initialBladeTransparency = 0.92f;
 
-        [Range(0f, 360f)] public float initialHubSpreadDeg = 0f;
-        [Range(0f, 360f)] public float initialHubSpreading = 0f;
+        [Range(0f, 360f)] public float initialHubSpreadDeg = 30f;
+        [Range(0f, 360f)] public float initialHubSpreading = 30f;
         [Range(0.01f, 2f)] public float initialHubSigma = 0.35f;
-        [Range(0f, 1f)] public float initialHubTransparency = 0.1f;
+        [Range(0f, 1f)] public float initialHubTransparency = 0.92f;
 
         [Header("Blade Capture & Blur Parameters (Fine-Tuned Target Values)")]
         [Range(2, 12)] public int bladeCount = 2;
@@ -202,6 +211,16 @@ namespace HoverHere.RotorBlur
         private float _nextDiagLogTime;
         private bool _initialized;
 
+        private sealed class LowRpmRendererState
+        {
+            public Renderer Renderer;
+            public Material[] OriginalMaterials;
+            public Material[] RuntimeMaterials;
+            public bool UsingRuntimeMaterials;
+        }
+
+        private readonly List<LowRpmRendererState> _lowRpmRendererStates = new List<LowRpmRendererState>();
+
         public RotorBlurFadeParameters GetTargetFadeParameters() => new RotorBlurFadeParameters
         {
             BladeSpreadDeg = bladeSpreadDeg,
@@ -225,6 +244,72 @@ namespace HoverHere.RotorBlur
             HubSigma = initialHubSigma,
             HubTransparency = initialHubTransparency
         };
+        
+private void LogPBRGraphProperties(Material mat)
+{
+    if (mat == null)
+        return;
+
+    Debug.Log($"--- PBRGraph Diagnostic: {mat.name} ---");
+
+    Debug.Log($"Shader: {mat.shader.name}");
+
+    string[] floatProperties =
+    {
+        "_Surface",
+        "_AlphaClip",
+        "_Cutoff",
+        "_AlphaCutoff",
+        "_Blend",
+        "_Metallic",
+        "_Smoothness"
+    };
+
+    foreach (string property in floatProperties)
+    {
+        if (mat.HasProperty(property))
+        {
+            Debug.Log(
+                $"{property} = {mat.GetFloat(property)}"
+            );
+        }
+    }
+
+    string[] colorProperties =
+    {
+        "_BaseColor",
+        "_Color"
+    };
+
+    foreach (string property in colorProperties)
+    {
+        if (mat.HasProperty(property))
+        {
+            Debug.Log(
+                $"{property} = {mat.GetColor(property)}"
+            );
+        }
+    }
+
+    string[] textureProperties =
+    {
+        "_BaseMap",
+        "_MainTex",
+        "baseColorTexture"
+    };
+
+    foreach (string property in textureProperties)
+    {
+        if (mat.HasProperty(property))
+        {
+            Debug.Log(
+                $"{property} = {mat.GetTexture(property)}"
+            );
+        }
+    }
+
+    Debug.Log($"Render Queue: {mat.renderQueue}");
+}
 
         // ############################################################################ 
         /// <summary>
@@ -394,6 +479,265 @@ namespace HoverHere.RotorBlur
             }
         }
 
+        
+
+        private static readonly string[] BaseColorNames =
+        {
+            "baseColorFactor",
+            "_BaseColor",
+            "_Color"
+        };
+
+        private static readonly string[] EmissionColorNames =
+        {
+            "emissiveFactor",
+            "_EmissionColor"
+        };
+
+        private static readonly string[] BaseTextureNames =
+        {
+            "baseColorTexture",
+            "_BaseMap",
+            "_MainTex"
+        };
+
+        private static readonly string[] MetallicRoughnessTextureNames =
+        {
+            "metallicRoughnessTexture",
+            "_MetallicGlossMap"
+        };
+
+        private static readonly string[] NormalTextureNames =
+        {
+            "normalTexture",
+            "_BumpMap"
+        };
+
+        private static readonly string[] OcclusionTextureNames =
+        {
+            "occlusionTexture",
+            "_OcclusionMap"
+        };
+
+        private static readonly string[] EmissionTextureNames =
+        {
+            "emissiveTexture",
+            "_EmissionMap"
+        };
+
+        private static void CopyPBRProperties(Material source, Material target)
+        {
+            if (source == null || target == null)
+                return;
+
+            // Farben
+            CopyColorProperty(source, target, BaseColorNames);
+            CopyColorProperty(source, target, EmissionColorNames);
+
+            // Floats / Faktoren
+            CopyFloatProperty(source, target, "metallicFactor");
+            CopyFloatProperty(source, target, "roughnessFactor");
+            CopyFloatProperty(source, target, "normalScale");
+            CopyFloatProperty(source, target, "occlusionStrength");
+            CopyFloatProperty(source, target, "alphaCutoff");
+
+            // Texturen inkl. Scale & Offset
+            CopyTextureWithTransform(source, target, BaseTextureNames);
+            CopyTextureWithTransform(source, target, MetallicRoughnessTextureNames);
+            CopyTextureWithTransform(source, target, NormalTextureNames);
+            CopyTextureWithTransform(source, target, OcclusionTextureNames);
+            CopyTextureWithTransform(source, target, EmissionTextureNames);
+        }
+
+        private static void CopyColorProperty(Material source, Material target, string[] candidates)
+        {
+            if (!TryFindFirstProperty(source, candidates, out string srcProp))
+                return;
+
+            Color col = source.GetColor(srcProp);
+
+            if (TryFindFirstProperty(target, candidates, out string dstProp))
+            {
+                target.SetColor(dstProp, col);
+            }
+        }
+
+        private static void CopyFloatProperty(Material source, Material target, string propertyName)
+        {
+            if (source.HasProperty(propertyName) && target.HasProperty(propertyName))
+            {
+                target.SetFloat(propertyName, source.GetFloat(propertyName));
+            }
+        }
+
+        private static void CopyTextureWithTransform(Material source, Material target, string[] candidates)
+        {
+            if (!TryFindFirstProperty(source, candidates, out string srcProp))
+                return;
+
+            Texture tex = source.GetTexture(srcProp);
+            Vector2 scale = source.GetTextureScale(srcProp);
+            Vector2 offset = source.GetTextureOffset(srcProp);
+
+            if (TryFindFirstProperty(target, candidates, out string dstProp))
+            {
+                target.SetTexture(dstProp, tex);
+                target.SetTextureScale(dstProp, scale);
+                target.SetTextureOffset(dstProp, offset);
+            }
+        }
+
+        private static bool TryFindFirstProperty(Material mat, string[] candidates, out string foundName)
+        {
+            foreach (string candidate in candidates)
+            {
+                if (mat.HasProperty(candidate))
+                {
+                    foundName = candidate;
+                    return true;
+                }
+            }
+
+            foundName = null;
+            return false;
+        }
+
+
+
+
+
+
+        //private static void LogMaterialComparison(
+        //    Material original,
+        //    Material runtime)
+        //{
+        //    Debug.Log(
+        //        $"ORIGINAL: {original.name}\n" +
+        //        $"Shader: {original.shader.name}\n" +
+        //        $"BaseColor: {original.GetColor("_BaseColor")}\n" +
+        //        $"BaseMap: {original.GetTexture("_BaseMap")}"
+        //    );
+        //
+        //    Debug.Log(
+        //        $"RUNTIME: {runtime.name}\n" +
+        //        $"Shader: {runtime.shader.name}\n" +
+        //        $"BaseColor: {runtime.GetColor("_BaseColor")}\n" +
+        //        $"BaseMap: {runtime.GetTexture("_BaseMap")}\n" +
+        //        $"DitherAlpha: {runtime.GetFloat("_DitherAlpha")}"
+        //    );
+        //}
+
+        private void InitializeLowRpmMaterials()
+        {
+            ReleaseLowRpmMaterials();
+
+            foreach (GameObject obj in lowRpmObjects)
+            {
+                if (obj == null)
+                    continue;
+
+                Renderer[] renderers = obj.GetComponentsInChildren<Renderer>(true);
+
+                foreach (Renderer renderer in renderers)
+                {
+                    if (renderer == null)
+                        continue;
+
+                    Material[] originals = renderer.sharedMaterials;
+                    Material[] runtime = new Material[originals.Length];
+
+                    for (int i = 0; i < originals.Length; i++)
+                    {
+                        if (originals[i] == null)
+                            continue;
+
+                        if (lowRpmDitherMaterial == null)
+                        {
+                            Debug.LogError("Low RPM Dither Material is missing!",this );
+                            continue;
+                        }
+
+                        runtime[i] = new Material(lowRpmDitherMaterial)
+                        {
+                            name = originals[i].name + "_LowRPM_Dither_Runtime"
+                        };
+
+                        CopyPBRProperties(originals[i], runtime[i]);
+                        // LogMaterialComparison(originals[i], runtime[i]);
+                        runtime[i].SetFloat("_AlphaClip", 1f);
+                        runtime[i].SetFloat(DitherAlphaID, 1f);
+                    }
+
+                    _lowRpmRendererStates.Add(new LowRpmRendererState
+                    {
+                        Renderer = renderer,
+                        OriginalMaterials = originals,
+                        RuntimeMaterials = runtime
+                    });
+
+                    LogPBRGraphProperties(
+                        _lowRpmRendererStates[0].OriginalMaterials[0]
+                    );
+                }
+            }
+        }
+
+
+        private void UpdateLowRpmMaterials(float transparency)
+        {
+            transparency = Mathf.Clamp01(transparency);
+
+            foreach (LowRpmRendererState state in _lowRpmRendererStates)
+            {
+                if (state.Renderer == null)
+                    continue;
+
+                if (!state.UsingRuntimeMaterials)
+                {
+                    state.Renderer.sharedMaterials = state.RuntimeMaterials;
+                    state.UsingRuntimeMaterials = true;
+                }
+
+                foreach (Material mat in state.RuntimeMaterials)
+                {
+                    if (mat == null)
+                        continue;
+
+                    if (mat.HasProperty(DitherAlphaID))
+                    {
+                        mat.SetFloat(DitherAlphaID, transparency);
+                    }
+
+                    // Debug.Log(
+                    //     $"LOW RPM DITHER: {mat.name}\n" +
+                    //     $"Shader: {mat.shader.name}\n" +
+                    //     $"DitherAlpha: {mat.GetFloat(DitherAlphaID):F3}\n" +
+                    //     $"AlphaClip: {mat.GetFloat(AlphaClip):F1}\n" +
+                    //     $"RenderQueue: {mat.renderQueue}"
+                    // );
+                }
+            }
+        }
+
+        private void ReleaseLowRpmMaterials()
+        {
+            foreach (LowRpmRendererState state in _lowRpmRendererStates)
+            {
+                if (state.Renderer != null)
+                    state.Renderer.sharedMaterials = state.OriginalMaterials;
+
+                if (state.RuntimeMaterials == null)
+                    continue;
+
+                foreach (Material mat in state.RuntimeMaterials)
+                {
+                    if (mat != null)
+                        Destroy(mat);
+                }
+            }
+
+            _lowRpmRendererStates.Clear();
+        }
 
 
         /// <summary>
@@ -408,7 +752,7 @@ namespace HoverHere.RotorBlur
             float rpmFadeStart,
             float rpmFadeEnd,
             out RotorBlurFadeParameters output,
-            float transparencyEndFactor = 0.25f)
+            float transparencyEndFactor = 1f)
         {
             float absRpm = Mathf.Abs(currentRpm);
             float blend;
@@ -419,12 +763,14 @@ namespace HoverHere.RotorBlur
             }
             else
             {
-                blend = Mathf.Clamp01(Step(absRpm, rpmFadeStart, 0f, rpmFadeEnd, 1f)); // Helper.Step
+                blend = Mathf.Clamp01(Step(absRpm, rpmFadeStart, 0f, rpmFadeEnd, 1f));
             }
 
-            float transparencyTargetRpm = Mathf.Max(rpmFadeStart + 0.001f, rpmFadeEnd * Mathf.Clamp(transparencyEndFactor, 0.05f, 1f));
+            float transparencyTargetRpm = Mathf.Max(
+                rpmFadeStart + 0.001f,
+                rpmFadeEnd * Mathf.Clamp(transparencyEndFactor, 0.05f, 1f)
+            );
             float u = Mathf.Clamp01(Mathf.InverseLerp(rpmFadeStart, transparencyTargetRpm, absRpm));
-            // Fast initial rise from 0 to 1 over [0, pi/2]
             float transparencyBlend = Mathf.Sin(u * Mathf.PI * 0.5f);
 
             output = new RotorBlurFadeParameters
@@ -439,7 +785,6 @@ namespace HoverHere.RotorBlur
                 HubTransparency = Mathf.Lerp(initialParams.HubTransparency, targetParams.HubTransparency, transparencyBlend)
             };
         }
-
 
         private MaterialOverrideConfig GetBladeMaterialConfig(float effectiveTransparency) => new MaterialOverrideConfig
         {
@@ -491,7 +836,19 @@ namespace HoverHere.RotorBlur
             _activeControllers.Remove(this);
             SetSourceRenderersVisible(_blade, true);
             SetSourceRenderersVisible(_hub, true);
-            SetLowRpmGeometryActive(true);
+            UpdateLowRpmMaterials(0f);
+
+            foreach (GameObject obj in lowRpmObjects)
+            {
+                if (obj != null)
+                    obj.SetActive(true);
+            }
+
+            if (_blade.BoundRenderer != null)
+                _blade.BoundRenderer.enabled = false;
+
+            if (_hub.BoundRenderer != null)
+                _hub.BoundRenderer.enabled = false;
 
             if (_activeControllers.Count == 0 && _sharedCaptureCam != null)
             {
@@ -559,6 +916,7 @@ namespace HoverHere.RotorBlur
                 return false;
             }
 
+            InitializeLowRpmMaterials();
             CacheBladeBoundDeformationData();
             DeformBladeBound(cone_angle_deg, blade_angle_deg, flap_A_deg, flap_B_deg, force: true);
             ApplyMaterialSettings(activeParams.BladeTransparency, activeParams.HubTransparency);
@@ -725,7 +1083,8 @@ namespace HoverHere.RotorBlur
             RebuildRenderTextures(_hub, hubTextureSize);
 
             float dt = Time.deltaTime;
-            _rotorPhaseDeg = Mathf.Repeat(_rotorPhaseDeg + rpm * 6f * dt, 360f);
+            float rotationDirection = invertRotationDirection ? -1f : 1f;
+            _rotorPhaseDeg = Mathf.Repeat(_rotorPhaseDeg + rpm * rotationDirection * 6f * dt, 360f );
 
             RotorBlurFadeParameters targetParams = GetTargetFadeParameters();
             RotorBlurFadeParameters activeParams;
@@ -742,7 +1101,6 @@ namespace HoverHere.RotorBlur
                 : activeParams.HubSpreading;
 
             DeformBladeBound(cone_angle_deg, blade_angle_deg, flap_A_deg, flap_B_deg, force: false);
-            ApplyMaterialSettings(activeParams.BladeTransparency, activeParams.HubTransparency);
             UpdateLowRpmVisibility(activeParams);
 
             RenderSubSystem(
@@ -780,29 +1138,82 @@ namespace HoverHere.RotorBlur
             }
         }
 
-        private void UpdateLowRpmVisibility(in RotorBlurFadeParameters activeParams)
+        private void UpdateLowRpmVisibility( in RotorBlurFadeParameters activeParams)
         {
-            bool isLowRpm = Mathf.Abs(rpm) <= lowRpmGeometryThreshold;
-            SetLowRpmGeometryActive(isLowRpm);
+            float absRpm = Mathf.Abs(rpm);
+
+            float lowThreshold = lowRpmGeometryThreshold; // e g. 50 RPM
+            float blurThreshold = Mathf.Max(rpmFadeStart, lowThreshold + 0.001f); // e.g. 150 RPM
+
+            // --------------------------------------------------
+            // LOW RPM GEOMETRY
+            // --------------------------------------------------
+
+            bool lowGeometryActive = absRpm < blurThreshold;
+
+            foreach (GameObject obj in lowRpmObjects)
+            {
+                if (obj != null && obj.activeSelf != lowGeometryActive)
+                    obj.SetActive(lowGeometryActive);
+            }
+
+            float lowGeometryTransparency = 1f - Mathf.InverseLerp(lowThreshold, blurThreshold, absRpm); // Dither
+            UpdateLowRpmMaterials(lowGeometryTransparency);
+
+            // --------------------------------------------------
+            // BLUR GEOMETRY
+            // --------------------------------------------------
+
+            float blurTransition = Mathf.Clamp01(
+                Mathf.InverseLerp(lowThreshold, blurThreshold, absRpm)
+            );
+
+            bool blurActive = absRpm > lowThreshold;
+
+            float bladeTransparency;
+            float hubTransparency;
+
+            if (absRpm < blurThreshold)
+            {
+                // Crossfade from invisible to initial transparency.
+                bladeTransparency = Mathf.Lerp(
+                    1f,
+                    initialBladeTransparency,
+                    blurTransition
+                );
+
+                hubTransparency = Mathf.Lerp(
+                    1f,
+                    initialHubTransparency,
+                    blurTransition
+                );
+            }
+            else
+            {
+                // Existing RPM fade implementation.
+                bladeTransparency = activeParams.BladeTransparency;
+                hubTransparency = activeParams.HubTransparency;
+            }
+
+            ApplyMaterialSettings(
+                bladeTransparency,
+                hubTransparency
+            );
+
+            // --------------------------------------------------
+            // BLUR BOUND VISIBILITY
+            // --------------------------------------------------
 
             if (_blade.BoundRenderer != null)
             {
-                //_blade.BoundRenderer.enabled = !isLowRpm && activeParams.BladeTransparency < 0.999f; // hide objects below x rpm
-                _blade.BoundRenderer.enabled = activeParams.BladeTransparency < 0.999f;
+                _blade.BoundRenderer.enabled =
+                    blurActive && bladeTransparency < 0.999f;
             }
 
             if (_hub.BoundRenderer != null)
             {
-                //_hub.BoundRenderer.enabled = !isLowRpm && activeParams.HubTransparency < 0.999f; // hide objects below x rpm
-                _hub.BoundRenderer.enabled =  activeParams.HubTransparency < 0.999f;
-            }
-        }
-
-        private void SetLowRpmGeometryActive(bool active)
-        {
-            if (lowRpmGeometryRoot != null && lowRpmGeometryRoot.activeSelf != active)
-            {
-                lowRpmGeometryRoot.SetActive(active);
+                _hub.BoundRenderer.enabled =
+                    blurActive && hubTransparency < 0.999f;
             }
         }
 
@@ -1439,6 +1850,7 @@ namespace HoverHere.RotorBlur
         {
             ReleaseSubSystem(_blade);
             ReleaseSubSystem(_hub);
+            ReleaseLowRpmMaterials();
 
             if (_runtimeBladeBoundMesh != null && _runtimeBladeBoundMesh != _blade.BoundMesh)
             {

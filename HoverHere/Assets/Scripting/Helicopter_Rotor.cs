@@ -65,6 +65,7 @@ namespace Rotor
         public GameObject rotordisk;
         public GameObject rotordisk_BEMT;
         public GameObject rotordisk_complex; // new
+        private HoverHere.RotorBlur.RotorBlurController rotor_blur_controller; // on "<rotor_name>_Blur" below the selected helicopter
         private List<Material> rotor_blades_material = new List<Material>();
 
         // audio 
@@ -132,6 +133,9 @@ namespace Rotor
         #region methods
         public void Init_Rotor_Data(bool rotor_disk_complexity, ref Helisimulator.Helicopter_ODE helicopter_ODE, ref GameObject Helicopter_Selected, ref string helicopter_name, stru_rotor par_rotor, string rotor_name, int helicopter_id)
         {
+            // reset first: this object is reused for every helicopter
+            Transform rotor_blur_root = Helicopter_Selected.transform.Find(rotor_name + "_Blur");
+            rotor_blur_controller = rotor_blur_root != null ? rotor_blur_root.GetComponent<HoverHere.RotorBlur.RotorBlurController>() : null;
 
             // ##################################################################################
             //
@@ -254,6 +258,13 @@ namespace Rotor
                 // ##################################################################################
                 var temp_rotordisk = Helicopter_Selected.transform.Find(rotor_name + "_Disk");
                 var temp_rotordisk_complex = Helicopter_Selected.transform.Find(helicopter_name + "_" + rotor_name + "_Blur");
+
+                // the RotorBlurController replaces the old SSB blur disk
+                if (rotor_blur_controller != null && temp_rotordisk_complex != null)
+                {
+                    temp_rotordisk_complex.gameObject.SetActive(false);
+                    temp_rotordisk_complex = null;
+                }
 
                 if (temp_rotordisk != null)
                 {
@@ -468,41 +479,41 @@ namespace Rotor
                 //fade_blade_transparency = Helper.Step(normalized_speed_for_rotorvisibility, 0.2f, 1, 1.0f, 1 - helicopter_ODE.par.simulation.graphic_settings.rotor_blade_transparency.val);
                 fade_blade_transparency = Helper.Step(normalized_speed_for_rotorvisibility, 0.2f, 1, 1.0f, 0.000000000000000000f);
 
-                // rotor blades
-                foreach (var rotor_blade_material in rotor_blades_material)
-                {
-                    rotor_blade_material.ChangeTransparency(fade_blade_transparency); // alpha setting
-
-                    // faded or transparent materials are rendered in wrong order, therefore set the material back to opaque, if rotating speed is slow. else the cockpit windows are printed in front of the blades.
-                    if (fade_blade_transparency == 1)
-                        rotor_blade_material.ToOpaqueMode();
-                    else
-                        rotor_blade_material.ToFadeMode();
-
-                    //rotor_blade_material.ToFadeMode(); // Test
-                    //rotor_blade_material.ChangeTransparency(0.1f); // alpha setting // Test
-                }
-
-                // rotor disk
-                if (rotor_disk_complexity == false)
-                {
-                    rotordisk_top_material.ChangeTransparency(rotor_disk_transparency * fade_disk_transparency); // alpha setting
-                    rotordisk_bottom_material.ChangeTransparency(rotor_disk_transparency * fade_disk_transparency); // alpha setting
-
-                    // specular highlight effect of rotor disk (collectiv signal)
-                    flip_rotordisk_angle *= -1;
-                    float _CollectiveSpecular = 0.5f * (flip_rotordisk_angle * Mathf.Abs(Theta_col)) / (par_rotor.K_col.val * Mathf.Deg2Rad); // -0.5...+0.5
-                    rotordisk_top_material.SetFloat("_CollectiveSpecular", _CollectiveSpecular);
-                    rotordisk_bottom_material.SetFloat("_CollectiveSpecular", _CollectiveSpecular);
-                }
-                else
-                { 
-                    // // new complex rotordisk
-                    // if (rotordisk_complex_material != null)
-                    // {
-                    //     rotordisk_complex_material.ChangeTransparency(rotor_disk_transparency * fade_disk_transparency); // alpha setting  }
-                    // }
-                }
+               // // rotor blades
+               // foreach (var rotor_blade_material in rotor_blades_material)
+               // {
+               //     rotor_blade_material.ChangeTransparency(fade_blade_transparency); // alpha setting
+//
+               //     // faded or transparent materials are rendered in wrong order, therefore set the material back to opaque, if rotating speed is slow. else the cockpit windows are printed in front of the blades.
+               //     if (fade_blade_transparency == 1)
+               //         rotor_blade_material.ToOpaqueMode();
+               //     else
+               //         rotor_blade_material.ToFadeMode();
+//
+               //     //rotor_blade_material.ToFadeMode(); // Test
+               //     //rotor_blade_material.ChangeTransparency(0.1f); // alpha setting // Test
+               // }
+//
+               // // rotor disk
+               // if (rotor_disk_complexity == false)
+               // {
+               //     rotordisk_top_material.ChangeTransparency(rotor_disk_transparency * fade_disk_transparency); // alpha setting
+               //     rotordisk_bottom_material.ChangeTransparency(rotor_disk_transparency * fade_disk_transparency); // alpha setting
+//
+               //     // specular highlight effect of rotor disk (collectiv signal)
+               //     flip_rotordisk_angle *= -1;
+               //     float _CollectiveSpecular = 0.5f * (flip_rotordisk_angle * Mathf.Abs(Theta_col)) / (par_rotor.K_col.val * Mathf.Deg2Rad); // -0.5...+0.5
+               //     rotordisk_top_material.SetFloat("_CollectiveSpecular", _CollectiveSpecular);
+               //     rotordisk_bottom_material.SetFloat("_CollectiveSpecular", _CollectiveSpecular);
+               // }
+               // else
+               // { 
+               //     // // new complex rotordisk
+               //     // if (rotordisk_complex_material != null)
+               //     // {
+               //     //     rotordisk_complex_material.ChangeTransparency(rotor_disk_transparency * fade_disk_transparency); // alpha setting  }
+               //     // }
+               // }
             }
         }
         // ##################################################################################
@@ -581,6 +592,41 @@ namespace Rotor
 
 
         // ##################################################################################
+        // pass the rotor state to the RotorBlurController (angles in deg, same tilt convention as the rotor disk below)
+        // ##################################################################################
+        private void Update_Rotor_Blur_Controller(bool rotor_disk_complexity, int rotor_type, Helisimulator.Helicopter_ODE helicopter_ODE, stru_rotor par_rotor, float omega, float flapping_a_s_LH, float flapping_b_s_LH, float cone_angle)
+        {
+            if (rotor_blur_controller == null)
+                return;
+
+            // blur is part of the "complex rotor disk" graphic setting
+            GameObject blur_object = rotor_blur_controller.gameObject;
+            if (blur_object.activeSelf != rotor_disk_complexity)
+                blur_object.SetActive(rotor_disk_complexity);
+            if (!rotor_disk_complexity)
+                return;
+
+            // same placement as the rotor model: position and orientation of the rotor axis from the parameters
+            blur_object.transform.SetLocalPositionAndRotation(
+                Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.vect3),
+                Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.vect3)));
+
+            // collective pitch, in BEMT mode the mean of the virtual blade angles
+            float blade_angle = rotor_type == 0 ? helicopter_ODE.ODEDebug.Theta_col_mr :
+                                rotor_type == 1 ? helicopter_ODE.ODEDebug.Theta_col_tr :
+                                                  helicopter_ODE.ODEDebug.Theta_col_pr; // [rad]
+
+            rotor_blur_controller.rpm = Mathf.Abs(omega) * Helper.RadPerSec_to_Rpm;
+            rotor_blur_controller.flap_A_deg = flapping_a_s_LH * Mathf.Rad2Deg;
+            rotor_blur_controller.flap_B_deg = flapping_b_s_LH * Mathf.Rad2Deg;
+            rotor_blur_controller.cone_angle_deg = cone_angle * Mathf.Rad2Deg;
+            rotor_blur_controller.blade_angle_deg = blade_angle * Mathf.Rad2Deg;
+        }
+        // ##################################################################################
+
+
+
+        // ##################################################################################
         // rotor deformation
         // ##################################################################################
         public void Update_Rotor_Deformation(bool rotor_disk_complexity, int rotor_type, ref Helisimulator.Helicopter_ODE helicopter_ODE, stru_rotor par_rotor, float flapping_a_s_LH, float flapping_b_s_LH, float omega, float Omega, float Theta_col, Camera camera)
@@ -615,6 +661,8 @@ namespace Rotor
                 {
                     cone_angle = 0; 
                 }
+
+                Update_Rotor_Blur_Controller(rotor_disk_complexity, rotor_type, helicopter_ODE, par_rotor, omega, flapping_a_s_LH, flapping_b_s_LH, cone_angle);
                 // ##################################################################################
 
 

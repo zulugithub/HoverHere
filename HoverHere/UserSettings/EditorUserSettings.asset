@@ -6,7 +6,7 @@ EditorUserSettings:
   serializedVersion: 4
   m_ConfigSettings:
     GraphicsSettingsInspector_UserSettings:
-      value: 18134705175a055722080a3115371d4a0d55006876786860616b0471b8b56068acb72ba5a52a362c3c0ee63201181433fe3e101bf3250b06144ca74c24f1190708e016c213c61a52f91c12cac80fd8edd298e1e4d1fde2cacddeacbcc1fee7eef0e3b6faa69af9ceaeaaec81a6d2c2c8c8c4b2e5dfd5ccd3f8cf
+      value: 18134705175a055722080a3115371d4a0d55006876786860616b0471b8b56360acb160bfb1686a656e54ba6a566b1c73b01a001bf30703051428e8021dcb090314eb19c81f8a455efe1715dad438dfe4dcd8d1a4eaeee9dcdbcda9fcf3bedbf6fce7a0e9b9a9f08e9fa1f7a7aad0d4c5cdf8b2cac8c3dbf7b3c2d4dfb7ddd7f2cac580c29b9a
       flags: 0
     QuickInstaller_com.unity.purchasing_installRecorded:
       value: 2550581500
@@ -15,34 +15,34 @@ EditorUserSettings:
       value: 2550581500
       flags: 0
     RecentlyUsedSceneGuid-0:
-      value: 0507525f0602500f0e08092143265c44444f4f2c7a707e667d2d1e60e4b9306e
-      flags: 0
-    RecentlyUsedSceneGuid-1:
-      value: 005457565c005f5d585f5c2749205b4445161b787e2d71697a2c1962e4e5613c
-      flags: 0
-    RecentlyUsedSceneGuid-2:
       value: 06070c57570c5b0f5d5f5f2644720f4410154c7c2a797335297c4866b2e6326d
       flags: 0
-    RecentlyUsedSceneGuid-3:
+    RecentlyUsedSceneGuid-1:
       value: 5a01505355065b0254575d2642265a44154e4f7b757b25687e281f63b5e46c6a
       flags: 0
-    RecentlyUsedSceneGuid-4:
+    RecentlyUsedSceneGuid-2:
       value: 5505035000575a5f590d092440710e441316407c297025662e2a1b61b7b9676a
       flags: 0
-    RecentlyUsedSceneGuid-5:
+    RecentlyUsedSceneGuid-3:
       value: 575704505c530a595d575b72407559441016412b2a7f20672f7c1f65e6e5366c
       flags: 0
-    RecentlyUsedSceneGuid-6:
+    RecentlyUsedSceneGuid-4:
       value: 500803540707590a585b5c2315700a444f164d787471703674784c31bae6366e
       flags: 0
-    RecentlyUsedSceneGuid-7:
+    RecentlyUsedSceneGuid-5:
       value: 00000504540308030e0f557346265e44404e487e747d22647f2f1e64bae2606a
       flags: 0
-    RecentlyUsedSceneGuid-8:
+    RecentlyUsedSceneGuid-6:
       value: 5104030300510d0a0b085d7a13760d4415154d737c7870332e7a1e36b4b7666d
       flags: 0
-    RecentlyUsedSceneGuid-9:
+    RecentlyUsedSceneGuid-7:
       value: 5706020303065a08090d5b7745755b4414151e292e2c22682f7d4b61b7b1666d
+      flags: 0
+    RecentlyUsedSceneGuid-8:
+      value: 55000d00005608035e5a0a74497a09444515192b7f2a27692b2d486be1b7376f
+      flags: 0
+    RecentlyUsedSceneGuid-9:
+      value: 505550040407085a5d5f0a7141770b44444f1b7e292e2569297d4863b4b56169
       flags: 0
     RecentlyUsedScenePath-0:
       value: 22424703114646680e0b0227036c72111f19563f22213229
