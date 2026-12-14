@@ -5008,23 +5008,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
 
 
-    private void DebugCameraOutput()
-    {
-        Camera[] cameras = FindObjectsOfType<Camera>(true);
 
-        foreach (Camera cam in cameras)
-        {
-            Debug.Log(
-                "CAMERA: " + cam.name +
-                " | Enabled: " + cam.enabled +
-                " | TargetTexture: " +
-                (cam.targetTexture != null
-                    ? cam.targetTexture.name
-                    : "NULL") +
-                " | TargetDisplay: " + cam.targetDisplay
-            );
-        }
-    }
 
 
     // ##################################################################################
@@ -5094,6 +5078,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 { 
                     UnityEngine.Debug.Log("All Subsystems Started!");
 
+                    StartCoroutine(Disable_XR_Visibility_Masks());
                     //// disable postprocessing layer (beacuse graphics problems?)
                     //if (main_camera.GetComponent<PostProcessLayer>() != null) main_camera.GetComponent<PostProcessLayer>().enabled = false;
                     // disable graphmanger (plots curves during debug mode)  TODO instead disable move figures to canvas
@@ -5156,8 +5141,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     StopXR();
                 }
 
-DebugCameraOutput();
-
             }
             else
             {
@@ -5172,6 +5155,18 @@ DebugCameraOutput();
             }
 
         }
+    }
+
+    // The Pimax OpenXR runtime reports inconsistent XR visibility/occlusion meshes (for the right eye an empty visible mesh and a
+    // large occlusion mesh). URP trusts them and then only draws part of the eye image (post-processing passes draw the visible mesh
+    // instead of a full-screen blit), so URP's use of these meshes is switched off.
+    IEnumerator Disable_XR_Visibility_Masks()
+    {
+        for (int i = 0; i < 60 && !XRSettings.enabled; i++)
+            yield return null;
+
+        UnityEngine.Rendering.XRSRPSettings.useVisibilityMesh = false;
+        UnityEngine.Rendering.XRSRPSettings.occlusionMeshScale = 0f;
     }
 
     void StopXR()
