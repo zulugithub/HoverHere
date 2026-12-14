@@ -4,6 +4,7 @@
 // as floats under "__simulation_<name>", exactly like the C# parameter classes did before.
 // ############################################################################
 
+using System.Globalization;
 using HoverHere.Native;
 using UnityEngine;
 
@@ -15,7 +16,10 @@ namespace Helisimulator
         {
             if (PlayerPrefs.HasKey(key))
             {
-                value = PlayerPrefs.GetFloat(key);
+                // stored as float: the double of its shortest text (0.3f -> 0.3, not 0.30000001192), like the UI hands edited values over
+                // (NativeParameterShadow.ToDouble), so a value is the same after a restart as in the session it was set in
+                float stored = PlayerPrefs.GetFloat(key);
+                value = double.Parse(stored.ToString("R", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
                 return true;
             }
             value = 0;
