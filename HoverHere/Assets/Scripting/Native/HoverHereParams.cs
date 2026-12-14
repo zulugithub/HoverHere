@@ -56,11 +56,15 @@ namespace HoverHere.Native
             return Encoding.UTF8.GetBytes(text + "\0");
         }
 
+        // `length`: the full length of the text the library produced; a text that did not fit into the buffer is marked as truncated
         private static string Text(byte[] buffer, int length)
         {
             int count = Math.Max(0, Math.Min(length, buffer.Length - 1));
-            return Encoding.UTF8.GetString(buffer, 0, count);
+            string text = Encoding.UTF8.GetString(buffer, 0, count);
+            return length > buffer.Length - 1 ? text + TruncatedNote : text;
         }
+
+        private const string TruncatedNote = "\n... (truncated)";
 
         /// <summary>The default values of all parameters, calculated parameters filled in.</summary>
         public static ModelParams Defaults()
@@ -120,7 +124,9 @@ namespace HoverHere.Native
         {
             byte[] message = new byte[MessageCapacity];
             Throw(NativeMethods.hh_params_validate(in parameters, Size, message, message.Length, out int violations), nameof(NativeMethods.hh_params_validate), null);
-            report = Text(message, Array.IndexOf(message, (byte)0));
+            // the library writes a zero terminated text and no length: a missing terminator or a full buffer means the report may be cut
+            int end = Array.IndexOf(message, (byte)0);
+            report = Text(message, end < 0 || end >= message.Length - 1 ? message.Length : end);
             return violations;
         }
 
