@@ -138,10 +138,11 @@ namespace Helisimulator
                 LastError = error;
                 return false;
             }
+            HoverHereSim fresh = null;  // owned here until it replaces `sim`
             try
             {
                 NeedsRebuild = false;
-                HoverHereSim fresh = new HoverHereSim();
+                fresh = new HoverHereSim();
                 fresh.SetParameters(in parameters.Values);
                 if (!string.IsNullOrEmpty(mainMechanicsXml))
                 {
@@ -157,10 +158,12 @@ namespace Helisimulator
 
                 object mesh = UploadGroundMesh(fresh, ode);
 
+                string message;
                 lock (sync)
                 {
                     HoverHereSim old = sim;
                     sim = fresh;
+                    fresh = null;  // owned by `sim` now (Dispose)
                     uploadedGroundMesh = mesh;
                     ready = false;
                     if (old != null)
@@ -170,15 +173,23 @@ namespace Helisimulator
                     applied = parameters.Values;
                     appliedRevision = parameters.Revision;
                     System.Threading.Volatile.Write(ref timescale, applied.simulation.physics.timescale);
-                    ResetLocked(ode);
+                    ResetLocked(ode);  // sets ready
+                    message = sim.Message;
                 }
-                LastError = fresh.Message;
+                LastError = message;
                 return ready;
             }
             catch (Exception e)
             {
+                if (fresh != null)
+                {
+                    fresh.Dispose();
+                }
+                lock (sync)
+                {
+                    ready = false;  // the caller retries when the parameters change (Helicopter_Main.Native_Physics_Update)
+                }
                 LastError = e.Message;
-                ready = false;
                 return false;
             }
         }

@@ -424,6 +424,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     Helisimulator.Helicopter_NativePhysics native_physics;
     string native_physics_setup_for = "";
     bool native_physics_fault_reported = false; // a failed physics step is logged and shown once
+    int native_physics_attempt_revision = -1; // native_parameters.Revision of the last Initialize: a failed build is retried after a parameter change
     public Helicopter_Mainrotor_Mechanics.Helicopter_Mainrotor_Mechanics Helicopter_Mainrotor_Mechanics;
     // tailrotor kinematics
     public Helicopter_Tailrotor_Mechanics.Helicopter_Tailrotor_Mechanics Helicopter_Tailrotor_Mechanics;
@@ -585,11 +586,14 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         string setup_key = helicopter_name + "|" + mainrotor_simplified0_or_BEMT1;
         if (native_physics != null && native_physics.NeedsRebuild)
             native_physics_setup_for = ""; // the rotor system was changed in the GUI: build a new native model
-        if (native_physics == null || native_physics_setup_for != setup_key)
+        // a failed build is retried once the parameters have changed (not every frame)
+        bool retry = native_physics != null && !native_physics.IsReady && native_parameters.Revision != native_physics_attempt_revision;
+        if (native_physics == null || native_physics_setup_for != setup_key || retry)
         {
             if (native_physics == null)
                 native_physics = new Helisimulator.Helicopter_NativePhysics();
             native_physics_setup_for = setup_key; // also after an error: do not retry every frame
+            native_physics_attempt_revision = native_parameters.Revision;
 
             TextAsset main_mechanics = (TextAsset)Resources.Load(helicopter_name + "_mainrotor_mechanics", typeof(TextAsset));
             TextAsset tail_mechanics = (TextAsset)Resources.Load(helicopter_name + "_tailrotor_mechanics", typeof(TextAsset));
@@ -599,11 +603,17 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                                                 mainrotor_simplified0_or_BEMT1 == 1);
             native_physics.AttachMechanics(Helicopter_Mainrotor_Mechanics, Helicopter_Tailrotor_Mechanics);
             if (ok)
+            {
                 UnityEngine.Debug.Log("hoverhere.dll physics active for " + helicopter_name + ". " + native_physics.LastError);
+                Native_Clear_Message(); // e.g. the message of an earlier failed build
+            }
             else
+            {
                 UnityEngine.Debug.LogError("hoverhere.dll physics could not be started: " + native_physics.LastError);
+                Native_Show_Message("The physics could not be started: " + native_physics.LastError + "\nChange the parameters or load another parameter file.", 15);
+            }
         }
-        else
+        else if (native_physics.IsReady)
         {
             native_physics.AttachMechanics(Helicopter_Mainrotor_Mechanics, Helicopter_Tailrotor_Mechanics);
             native_physics.UpdateGroundMeshIfChanged(helicopter_ODE);

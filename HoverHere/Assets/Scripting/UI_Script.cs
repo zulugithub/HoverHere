@@ -798,6 +798,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         native_status_message_until = seconds > 0 ? Time.unscaledTime + seconds : float.MaxValue;
     }
 
+    // removes a message of Native_Show_Message that is not permanent
+    void Native_Clear_Message()
+    {
+        if (native_status_message_until != float.MaxValue)
+            native_status_message = null;
+    }
+
     public void OnGUI()
     {
         if (native_status_message != null && native_unavailable_message == null)
