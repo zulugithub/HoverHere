@@ -133,7 +133,6 @@ public sealed class NativeParameterShadow
         CollectLegacy(par.simulation, "simulation", legacyOrder["simulation"]);
         CollectLegacy(par.scenery, "scenery", legacyOrder["scenery"]);
         CollectLegacy(par.transmitter_and_helicopter.helicopter, "helicopter", legacyOrder["helicopter"]);
-        CollectLegacy(par.transmitter_and_helicopter.tuning, "tuning", legacyOrder["tuning"]);
 
         foreach (ParamMeta meta in ModelParamsMeta.Leaves)
         {
@@ -202,6 +201,19 @@ public sealed class NativeParameterShadow
     /// The physics parameters in schema order, the Unity only parameters of the old classes put in behind the parameter that precedes them in the
     /// old class (so that every sub group stays in one piece and the old order of the tab is kept).
     /// </summary>
+    // The Unity only rows of a tab come in chunks behind a physics parameter (the physics classes of Helicopter_Parameter.cs that used to anchor them
+    // are gone): first row of a chunk -> the physics parameter it follows. The rows after the first one follow their predecessor in the C# class.
+    private static readonly Dictionary<string, string> UnityOnlyAnchors = new Dictionary<string, string>
+    {
+        { "simulation/audio/master_sound_volume", "simulation/physics/timescale" },
+        { "simulation/various/refreshRate_VR", "simulation/various/stiction_factor" },
+        { "scenery/camera_height", "scenery/gravity" },
+        { "scenery/animals/number_of_bird_flocks", "scenery/weather/wind_speed_vertical" },
+        { "scenery/xr/canvas_position", "scenery/ground/bump_density_scale" },
+        { "helicopter/visual_effects/mainrotor_idle_deformation", "helicopter/collision/collision_force_max" },
+        { "helicopter/visual_effects/debug_force_arrow_scale", "helicopter/visual_effects/landing_gear_main_mechanism_tilted_forward" },
+    };
+
     private List<LayoutEntry> BuildLayout(string group, List<KeyValuePair<string, stru_hint>> legacyOrder)
     {
         List<LayoutEntry> rows = new List<LayoutEntry>();
@@ -229,6 +241,10 @@ public sealed class NativeParameterShadow
                     previous = nativeRow;
                 }
                 continue;
+            }
+            if (UnityOnlyAnchors.TryGetValue(pair.Key, out string anchor))
+            {
+                byPath.TryGetValue(anchor, out previous);
             }
             LayoutEntry row = new LayoutEntry { path = pair.Key, name = pair.Key.Substring(pair.Key.LastIndexOf('/') + 1), item = pair.Value };
             rows.Insert(previous == null ? 0 : rows.IndexOf(previous) + 1, row);

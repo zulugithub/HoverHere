@@ -390,9 +390,7 @@ namespace Helisimulator
         public double Theta_col_tr { get; protected set; } // [rad]
         public double Theta_col_pr { get; protected set; } // [rad]
         // landing gear or skids on the left side, on the right side and "usual" collision points in reference coordinate system
-        readonly private List<Vector3> point_positionL = new List<Vector3>(); // local coordinate system
 
-        public Helper.stru_AABB helicopters_aabb;
 
         public double I_mo; // [A]
 
@@ -572,8 +570,6 @@ namespace Helisimulator
             // state variables
             x_states = new double[37]; // ODE state variables
 
-            par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
-            par.transmitter_and_helicopter.Update_Calculated_Parameter();
         }
         // ##################################################################################
         #endregion
@@ -794,37 +790,6 @@ namespace Helisimulator
             //Debug.Log("ground_mesh.vertices.Length: " + ground_mesh.vertices.Length);
             //Debug.Log("ground_mesh.normals.Length: " + ground_mesh.normals.Length);
             //////Debug.Log("ground_mesh.triangles.Length: " + ground_mesh.triangles.Length);
-        }
-        // ##################################################################################
-
-
-
-        // ##################################################################################
-        // to speedup collision detection use AABB (Axis-aligned Bounding Boxes).
-        // ##################################################################################
-        public void Set_AABB_Helicopter_Collision_Points()
-        {
-            // to speedup collision detection use AABB (Axis-aligned Bounding Boxes). One singel AABB is definde for the whole helicopter with sikds or gear collsion points:
-            point_positionL.Clear(); // local coordinate system
-            for (var i = 0; i < par.transmitter_and_helicopter.helicopter.collision.positions_usual.vect3.Count; i++)
-                point_positionL.Add(par.transmitter_and_helicopter.helicopter.collision.positions_usual.vect3[i]); // [m]
-
-            for (var i = 0; i < par.transmitter_and_helicopter.helicopter.collision.positions_left.vect3.Count; i++)
-                point_positionL.Add(par.transmitter_and_helicopter.helicopter.collision.positions_left.vect3[i]); // [m]
-
-            for (var i = 0; i < par.transmitter_and_helicopter.helicopter.collision.positions_right.vect3.Count; i++)
-                point_positionL.Add(par.transmitter_and_helicopter.helicopter.collision.positions_right.vect3[i]); // [m]
-
-            for (var i = 0; i < par.transmitter_and_helicopter.helicopter.collision.positions_steering_center.vect3.Count; i++)
-                point_positionL.Add(par.transmitter_and_helicopter.helicopter.collision.positions_steering_center.vect3[i]); // [m]
-
-            for (var i = 0; i < par.transmitter_and_helicopter.helicopter.collision.positions_steering_left.vect3.Count; i++)
-                point_positionL.Add(par.transmitter_and_helicopter.helicopter.collision.positions_steering_left.vect3[i]); // [m]
-
-            for (var i = 0; i < par.transmitter_and_helicopter.helicopter.collision.positions_steering_right.vect3.Count; i++)
-                point_positionL.Add(par.transmitter_and_helicopter.helicopter.collision.positions_steering_right.vect3[i]); // [m]
-
-            helicopters_aabb = Helper.Set_AABB_Helicopter(point_positionL);
         }
         // ##################################################################################
 

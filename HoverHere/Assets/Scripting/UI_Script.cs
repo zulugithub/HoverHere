@@ -723,9 +723,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.pinned_parameters = ParameterPins.ReadFile(fullpath, HoverHere.Native.HoverHereXmlKind.Helicopter); // new list, or the old show_in_sim flags of an old file
         // Get settings for "simulation"-structure from PlayerPrefs
         helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
-        helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
         helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
-        helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
         Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
 
         // debug lines showing contact forces and helicopter forces/torques
@@ -1355,9 +1353,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         // make the edited C# parameter objects the active ones (the physics thread does not read them, see IO_Load_Transmitter_And_Helicopter_Parameter)
         helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
-        helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
         helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
-        helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
         Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
 
         // debug lines showing contact forces and helicopter forces/torques
@@ -1400,7 +1396,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         //UnityEngine.Debug.Log("xxxxxx wind speed   " + gl_pause_flag + "    fov:" + helicopter_ODE.par_temp.simulation.fov.val  + "        expo:" +   helicopter_ODE.par_temp.transmitter_and_helicopter.transmitter.stick_roll.expo.val + "        " + helicopter_ODE.par_temp.scenery.weather.wind_speed.val + "    " + helicopter_ODE.par_temp.scenery.weather.wind_speed.val + "    " + helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.mass_total.val + "    " + helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.mass_total.val);
 
         // recalulate parameter 
-        helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
 
         // remove almost all children form Scroll View Content UI
         foreach (Transform child in ui_scroll_view_content)

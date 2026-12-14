@@ -56,7 +56,6 @@ namespace Common
         // ############################################################################
         public const float RadPerSec_to_Rpm = 9.5492965964254F;
         public const float Rpm_to_RadPerSec = 0.104719755F;
-        public const float Deg_to_Rad = 0.0174532925199433F;
         public const float Rad_to_Deg = 57.2957795130823F;
         // ############################################################################
 
@@ -251,26 +250,6 @@ namespace Common
 
 
         // ############################################################################
-        /// <summary>
-        /// short version of A_RL() where in the vector v3 only y is !=0
-        /// </summary>
-        /// <param name="q"></param>
-        /// <param name="y"></param>
-        /// <returns></returns>
-        /// Quaternion Index [0] [1] [2] [3]
-        ///            Unity  x   y   z   w
-        ///            ODE    w   x   y   z   !!!   
-        ///                   q0  q1  q2  q3  !!! http://liu.diva-portal.org/smash/get/diva2:821251/FULLTEXT01.pdf (2.30)
-        // ############################################################################
-        public static Vector3 Ay_RL(Quaternion q, float y)
-        {
-            return new Vector3(
-                 (2 * q.x * q.y - 2 * q.w * q.z) * y,
-                 (2 * q.w * q.w + 2 * q.y * q.y - 1) * y,
-                 (2 * q.y * q.z + 2 * q.w * q.x) * y
-               );
-        }
-        // ############################################################################
 
 
 
@@ -308,26 +287,6 @@ namespace Common
 
 
         // ############################################################################
-        /// <summary>
-        /// short version of A_RL() where in the vector v3 only z is !=0
-        /// </summary>
-        /// <param name="q"></param>
-        /// <param name="z"></param>
-        /// <returns></returns>
-        /// Quaternion Index [0] [1] [2] [3]
-        ///            Unity  x   y   z   w
-        ///            ODE    w   x   y   z   !!!   
-        ///                   q0  q1  q2  q3  !!! http://liu.diva-portal.org/smash/get/diva2:821251/FULLTEXT01.pdf (2.30)
-        // ############################################################################
-        public static Vector3 Az_RL(Quaternion q, float z)
-        {
-            return new Vector3(
-                       (2 * q.x * q.z + 2 * q.w * q.y) * z,
-                       (2 * q.y * q.z - 2 * q.w * q.x) * z,
-                       (2 * q.w * q.w + 2 * q.z * q.z - 1) * z
-                      );
-        }
-        // ############################################################################
 
 
 
@@ -344,62 +303,11 @@ namespace Common
 
 
         // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix over x-axis, local to reference frame transformation
-        /// </summary>
-        /// <param name="phi"></param>
-        /// <param name="v3L"></param>
-        /// <returns></returns>
-        /// https://link.springer.com/book/10.1007/978-3-662-04831-3 (Eq 2.55a - inverse of)
-        // ############################################################################
-        public static Vector3 Ax_RL(float phi, Vector3 v3L)
-        {
-            return new Vector3(
-            v3L.x,
-            Mathf.Cos(phi) * v3L.y - Mathf.Sin(phi) * v3L.z,
-            Mathf.Sin(phi) * v3L.y + Mathf.Cos(phi) * v3L.z
-            );
-        }
-        // ############################################################################
 
 
         // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix over y-axis, local to reference frame transformation
-        /// </summary>
-        /// <param name="theta"></param>
-        /// <param name="v3L"></param>
-        /// <returns></returns>
-        /// https://link.springer.com/book/10.1007/978-3-662-04831-3 (Eq 2.55b - inverse of)
-        // ############################################################################
-        public static Vector3 Ay_RL(float theta, Vector3 v3L)
-        {
-            return new Vector3(
-            Mathf.Cos(theta) * v3L.x + Mathf.Sin(theta) * v3L.z,
-            v3L.y,
-            -Mathf.Sin(theta) * v3L.x + Mathf.Cos(theta) * v3L.z
-            );
-        }
-        // ############################################################################
 
 
-        // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix over z-axis, local to reference frame transformation
-        /// </summary>
-        /// <param name="psi"></param>
-        /// <param name="v3L"></param>
-        /// <returns></returns>
-        /// https://link.springer.com/book/10.1007/978-3-662-04831-3 (Eq 2.55c - inverse of)
-        // ############################################################################
-        public static Vector3 Az_RL(float psi, Vector3 v3L)
-        {
-            return new Vector3(
-            Mathf.Cos(psi) * v3L.x - Mathf.Sin(psi) * v3L.y,
-            Mathf.Sin(psi) * v3L.x + Mathf.Cos(psi) * v3L.y,
-            v3L.z
-            );
-        }
         // ############################################################################
 
 
@@ -582,24 +490,6 @@ namespace Common
 
 
 
-        // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix "space fixed 123 (S123) == extrinsic rotation 123 == intrinsic 321 == body fixed 321 (B321)", local to reference frame
-        /// </summary>
-        /// <param name="phi"></param>      1.) rotation around space fixed x
-        /// <param name="theta"></param>    2.) rotation around space fixed y
-        /// <param name="psi"></param>      3.) rotation around space fixed z
-        /// <param name="v3L"></param>
-        /// <returns></returns>
-        // ############################################################################
-        public static Vector3 A_RL_S123(float phi, float theta, float psi, Vector3 v3L) // [rad]
-        {
-            return Az_RL(psi, Ay_RL(theta, Ax_RL(phi, v3L))); // (comment: A_RL_S123 the same as A_RL_B321)
-        }
-        public static Vector3 A_RL_S123(Vector3 phi_theta_psi, Vector3 v3L) // [rad]
-        {
-            return Az_RL(phi_theta_psi[2], Ay_RL(phi_theta_psi[1], Ax_RL(phi_theta_psi[0], v3L))); // (comment: A_RL_S123 the same as A_RL_B321)
-        }
         // ############################################################################
 
 
@@ -1389,40 +1279,6 @@ namespace Common
         // list_pointsLH: collison points, expressed in helicotper's local coordinate system
         // ############################################################################
         #region AABB
-        public static stru_AABB Set_AABB_Helicopter(List<Vector3> list_pointsLH)
-        {
-            float min_x = 1000, max_x = -1000, min_y = 1000, max_y = -1000, min_z = 1000, max_z = -1000;
-
-            // find smallest and largest distances
-            for (int i = 0; i < list_pointsLH.Count; i++)
-            {
-                min_x = Mathf.Min(min_x, list_pointsLH[i].x); // [m]
-                max_x = Mathf.Max(max_x, list_pointsLH[i].x); // [m]
-                min_y = Mathf.Min(min_y, list_pointsLH[i].y); // [m]
-                max_y = Mathf.Max(max_y, list_pointsLH[i].y); // [m]
-                min_z = Mathf.Min(min_z, list_pointsLH[i].z); // [m]
-                max_z = Mathf.Max(max_z, list_pointsLH[i].z); // [m]
-            }
-
-            // which point has the biggest distance to center?
-            float[] extrema = new float[6];
-            extrema[0] = Mathf.Abs(min_x);
-            extrema[1] = Mathf.Abs(max_x);
-            extrema[2] = Mathf.Abs(min_y);
-            extrema[3] = Mathf.Abs(max_y);
-            extrema[4] = Mathf.Abs(min_z);
-            extrema[5] = Mathf.Abs(max_z);
-
-            const float additional_size = 0.10f; // [m] 
-            float r = extrema.Max() + additional_size;
-            stru_AABB aabb = new stru_AABB();
-            aabb.r[0] = r;
-            aabb.r[1] = r;
-            aabb.r[2] = r;
-            aabb.c = new Vector3(0, 0, 0);
-
-            return aabb;
-        }
         // ############################################################################
         #endregion
 

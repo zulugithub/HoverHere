@@ -2424,7 +2424,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         Load_Helicopter_Different_Setups();
 
-        helicopter_ODE.Set_AABB_Helicopter_Collision_Points();
         // ##################################################################################
 
 
