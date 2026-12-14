@@ -421,6 +421,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // C++ physics library hoverhere.dll instead of the C# physics (Helicopter_ODE.RK4Step). Switch it on in the inspector; needs
     // Assets/Plugins/x86_64/hoverhere.dll. See Assets/Scripting/Native/Helicopter_NativePhysics.cs
     public bool use_native_physics = false;
+    /// <summary>The physics parameters of the running application (hoverhere.dll schema, user units). Main thread only; null if hoverhere.dll cannot be used.</summary>
+    public HoverHere.Native.NativeParameterSet native_parameters { get; private set; }
     Helisimulator.Helicopter_NativePhysics native_physics;
     string native_physics_setup_for = "";
     public Helicopter_Mainrotor_Mechanics.Helicopter_Mainrotor_Mechanics Helicopter_Mainrotor_Mechanics;
@@ -1708,6 +1710,23 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // declaring the main object of type Helicopter_ODE().
         // ##################################################################################
         helicopter_ODE = new Helisimulator.Helicopter_ODE();
+
+        // ##################################################################################
+        // the physics parameters (single source of truth: schema of hoverhere.dll). EnsureCompatible fails at once if the loaded hoverhere.dll
+        // is not the one built for the generated C# structs (wrong ABI / other schema).
+        // ##################################################################################
+        try
+        {
+            HoverHere.Native.HoverHereParams.EnsureCompatible();
+            native_parameters = new HoverHere.Native.NativeParameterSet();
+            native_parameters.LoadPrefs(new Helisimulator.UnityPlayerPrefs());
+            UnityEngine.Debug.Log("hoverhere.dll parameter schema OK (" + HoverHere.Native.HoverHereParams.LibrarySchemaFingerprint + ", " + HoverHere.Native.HoverHereParams.LibraryStructSize + " bytes)");
+        }
+        catch (System.Exception e)
+        {
+            native_parameters = null;
+            UnityEngine.Debug.LogError("hoverhere.dll cannot be used: " + e.Message);
+        }
 
         // call the IO_Initialize() from the partial class file UI_Scipts.cs
         IO_Initialize();
