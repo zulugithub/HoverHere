@@ -784,8 +784,39 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     GUIStyle style = new GUIStyle();
     // set in Awake if hoverhere.dll is missing or of another version: the simulator cannot run without it, tell the user on screen
     string native_unavailable_message = null;
+    // messages of the physics (errors of hoverhere.dll, rejected parameter files, ...), see Native_Show_Message
+    string native_status_message = null;
+    float native_status_message_until = 0; // Time.unscaledTime; float.MaxValue: until the application is closed
+    GUIStyle native_status_style = null;
+
+    // shows `text` on screen for `seconds` (0: until the application is closed; a later message replaces it). Main thread.
+    void Native_Show_Message(string text, float seconds)
+    {
+        if (native_status_message != null && native_status_message_until == float.MaxValue && seconds > 0)
+            return; // keep a permanent message (e.g. the physics stopped) visible
+        native_status_message = text;
+        native_status_message_until = seconds > 0 ? Time.unscaledTime + seconds : float.MaxValue;
+    }
+
     public void OnGUI()
     {
+        if (native_status_message != null && native_unavailable_message == null)
+        {
+            if (Time.unscaledTime > native_status_message_until)
+            {
+                native_status_message = null;
+            }
+            else
+            {
+                if (native_status_style == null)
+                    native_status_style = new GUIStyle { fontSize = 24, fontStyle = FontStyle.Bold, wordWrap = true };
+                Rect rect = new Rect(100, 160, Screen.width - 200, Screen.height - 260);
+                native_status_style.normal.textColor = Color.black;
+                GUI.Label(new Rect(rect.x + 3, rect.y + 3, rect.width, rect.height), native_status_message, native_status_style);
+                native_status_style.normal.textColor = Color.red;
+                GUI.Label(rect, native_status_message, native_status_style);
+            }
+        }
         if (native_unavailable_message != null)
         {
             style.fontSize = 28;

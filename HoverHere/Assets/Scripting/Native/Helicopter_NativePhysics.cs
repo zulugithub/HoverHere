@@ -68,6 +68,25 @@ namespace Helisimulator
 
         public string LastError { get; private set; } = string.Empty;
 
+        // first exception of Step (physics thread); the main thread takes it with TakeFault and reports it (no Unity API on the physics thread)
+        private Exception fault;
+
+        /// <summary>
+        /// A physics step failed: the simulation is stopped for good (until the application is restarted). Set by the physics thread, read by
+        /// the main thread.
+        /// </summary>
+        public bool Faulted
+        {
+            get { return System.Threading.Volatile.Read(ref faulted); }
+        }
+        private bool faulted;
+
+        /// <summary>The exception of the failed step, once (null afterwards and while there is none). Main thread.</summary>
+        public Exception TakeFault()
+        {
+            return System.Threading.Interlocked.Exchange(ref fault, null);
+        }
+
         /// <summary>True when hoverhere.dll can be loaded and has the ABI version of the wrapper.</summary>
         public static bool IsLibraryAvailable(out string error)
         {
@@ -321,43 +340,59 @@ namespace Helisimulator
                 {
                     return;
                 }
-                // Parameter changes of the GUI are handed over on the main thread (ApplyParameters), under the same lock as this step.
-                inputs.collective = u_inputs[0];
-                inputs.yaw = u_inputs[1];
-                inputs.pitch = u_inputs[2];
-                inputs.roll = u_inputs[3];
-                inputs.propeller = u_inputs[4];
-                inputs.booster = u_inputs[5];
-                inputs.flight_bank = ode.flight_bank;
-                inputs.motor_enabled = ode.flag_motor_enabled ? 1 : 0;
-                inputs.wheels_raised = ode.wheel_status == Helicopter_ODE.Wheels_Status_Variants.raised ? 1 : 0;
-                inputs.wheel_brake = ode.wheel_brake_target;
-                unsafe
+                try
                 {
-                    fixed (NativeSimInputs* pinned = &inputs)
-                    {
-                        pinned->gear_transition[0] = ode.collision_positions_landing_gear_left_rising_offset;
-                        pinned->gear_transition[1] = ode.collision_positions_landing_gear_right_rising_offset;
-                        pinned->gear_transition[2] = ode.collision_positions_landing_gear_steering_center_rising_offset;
-                        pinned->gear_transition[3] = ode.collision_positions_landing_gear_steering_left_rising_offset;
-                        pinned->gear_transition[4] = ode.collision_positions_landing_gear_steering_right_rising_offset;
-                    }
+                    StepLocked(ode, u_inputs, dt, lastTakestepInFrame, debugLevel);
                 }
-                if (lastTakestepInFrame)
+                catch (Exception e)
                 {
-                    // only the state at the end of the frame is displayed: the large output copy, the mechanism, the ODE fields and the
-                    // debug display are done once per frame (the rest of the frame time interpolates the displayed state inside the library)
-                    sim.Step(dt, ref inputs, ref outputs);
-                    lastTime = outputs.time;
-                    CopyToOde(ode);
-                    ApplyMechanics();
-                    FillDebug(ode, u_inputs, debugLevel);
+                    // the native state is undefined after a failed step: stop the simulation, the main thread shows the error (TakeFault)
+                    ready = false;
+                    LastError = "physics step failed: " + e.Message;
+                    System.Threading.Volatile.Write(ref faulted, true);
+                    System.Threading.Interlocked.CompareExchange(ref fault, e, null);
                 }
-                else
+            }
+        }
+
+        private void StepLocked(Helicopter_ODE ode, double[] u_inputs, double dt, bool lastTakestepInFrame, int debugLevel)
+        {
+            // Parameter changes of the GUI are handed over on the main thread (ApplyParameters), under the same lock as this step.
+            inputs.collective = u_inputs[0];
+            inputs.yaw = u_inputs[1];
+            inputs.pitch = u_inputs[2];
+            inputs.roll = u_inputs[3];
+            inputs.propeller = u_inputs[4];
+            inputs.booster = u_inputs[5];
+            inputs.flight_bank = ode.flight_bank;
+            inputs.motor_enabled = ode.flag_motor_enabled ? 1 : 0;
+            inputs.wheels_raised = ode.wheel_status == Helicopter_ODE.Wheels_Status_Variants.raised ? 1 : 0;
+            inputs.wheel_brake = ode.wheel_brake_target;
+            unsafe
+            {
+                fixed (NativeSimInputs* pinned = &inputs)
                 {
-                    sim.StepNoOutputs(dt, ref inputs);
-                    lastTime += dt;
+                    pinned->gear_transition[0] = ode.collision_positions_landing_gear_left_rising_offset;
+                    pinned->gear_transition[1] = ode.collision_positions_landing_gear_right_rising_offset;
+                    pinned->gear_transition[2] = ode.collision_positions_landing_gear_steering_center_rising_offset;
+                    pinned->gear_transition[3] = ode.collision_positions_landing_gear_steering_left_rising_offset;
+                    pinned->gear_transition[4] = ode.collision_positions_landing_gear_steering_right_rising_offset;
                 }
+            }
+            if (lastTakestepInFrame)
+            {
+                // only the state at the end of the frame is displayed: the large output copy, the mechanism, the ODE fields and the
+                // debug display are done once per frame (the rest of the frame time interpolates the displayed state inside the library)
+                sim.Step(dt, ref inputs, ref outputs);
+                lastTime = outputs.time;
+                CopyToOde(ode);
+                ApplyMechanics();
+                FillDebug(ode, u_inputs, debugLevel);
+            }
+            else
+            {
+                sim.StepNoOutputs(dt, ref inputs);
+                lastTime += dt;
             }
         }
 

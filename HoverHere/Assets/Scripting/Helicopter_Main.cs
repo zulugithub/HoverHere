@@ -423,6 +423,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     public HoverHere.Native.NativeParameterSet native_parameters { get; private set; }
     Helisimulator.Helicopter_NativePhysics native_physics;
     string native_physics_setup_for = "";
+    bool native_physics_fault_reported = false; // a failed physics step is logged and shown once
     public Helicopter_Mainrotor_Mechanics.Helicopter_Mainrotor_Mechanics Helicopter_Mainrotor_Mechanics;
     // tailrotor kinematics
     public Helicopter_Tailrotor_Mechanics.Helicopter_Tailrotor_Mechanics Helicopter_Tailrotor_Mechanics;
@@ -560,6 +561,24 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     {
         if (native_parameters == null)
             return; // hoverhere.dll cannot be used (error logged in Awake): there is no physics
+
+        // an exception on the physics thread (failed native step or anything else in TakeStep): log it once with its stack trace and tell the
+        // user; a failed native step stops the simulation for good (the native state is undefined)
+        if (!native_physics_fault_reported)
+        {
+            System.Exception fault = native_physics != null ? native_physics.TakeFault() : null;
+            if (fault == null)
+                fault = Take_Physics_Thread_Fault();
+            if (fault != null)
+            {
+                native_physics_fault_reported = true;
+                UnityEngine.Debug.LogException(fault);
+                Native_Show_Message("The physics stopped after an error: " + fault.Message + "\nPlease restart the simulator.", 0);
+            }
+        }
+        if (native_physics != null && native_physics.Faulted)
+            return;
+
         if (update_called_cntr < 2 || helicopter_name == "none")
             return;
 

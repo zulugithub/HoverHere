@@ -88,7 +88,23 @@ public abstract class Helicopter_TimestepModel : MonoBehaviour
             {
                 UnityEngine.Debug.Log("Thread is aborted and the code is " + ex.ExceptionState);
             }
+            catch (Exception ex)
+            {
+                // must not end the thread: keep the first exception for the main thread (Take_Physics_Thread_Fault) and go on;
+                // no Unity API here. The short sleep keeps a permanent error from spinning the thread.
+                Interlocked.CompareExchange(ref physics_thread_fault, ex, null);
+                Thread.Sleep(10);
+            }
         }
+    }
+
+    // first exception that escaped TakeStep on the physics thread (main thread: Take_Physics_Thread_Fault)
+    private Exception physics_thread_fault;
+
+    /// <summary>The first exception that escaped TakeStep on the physics thread, once (null afterwards). Main thread.</summary>
+    protected Exception Take_Physics_Thread_Fault()
+    {
+        return Interlocked.Exchange(ref physics_thread_fault, null);
     }
 
     public abstract void TakeStep(float dt, bool last_takestep_in_frame);
