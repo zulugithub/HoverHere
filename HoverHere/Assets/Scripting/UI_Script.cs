@@ -1496,8 +1496,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         
         // generate UI elements from prefabs
         // the physics parameters come from the NativeParameterSet, everything else from the C# parameter classes
-        if (native_parameters != null)
-            native_shadow.Build(native_parameters, helicopter_ODE.par_temp);
+        native_shadow.Build(native_parameters, helicopter_ODE.par_temp); // native_parameters null: only the Unity only rows
 
         if (ui_which_tab_is_selected == Available_Tabs.simulation)
         {

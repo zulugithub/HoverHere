@@ -119,7 +119,10 @@ public sealed class NativeParameterShadow
         return ParameterPins.IsHelicopterFileGroup(meta.Group) ? par.transmitter_and_helicopter.helicopter.pinned_parameters : par.scenery.pinned_parameters;
     }
 
-    /// <summary>Rebuilds all items from the current values of the set and the pins of `par`.</summary>
+    /// <summary>
+    /// Rebuilds all items from the current values of the set and the pins of `par`. `set` null (hoverhere.dll cannot be used): only the Unity only
+    /// rows of the tabs are built.
+    /// </summary>
     public void Build(NativeParameterSet set, Parameter.Parameter par)
     {
         Items.Clear();
@@ -134,7 +137,7 @@ public sealed class NativeParameterShadow
         CollectLegacy(par.scenery, "scenery", legacyOrder["scenery"]);
         CollectLegacy(par.transmitter_and_helicopter.helicopter, "helicopter", legacyOrder["helicopter"]);
 
-        foreach (ParamMeta meta in ModelParamsMeta.Leaves)
+        foreach (ParamMeta meta in set != null ? ModelParamsMeta.Leaves : new ParamMeta[0])
         {
             NativeShadowItem entry = new NativeShadowItem();
             entry.meta = meta;

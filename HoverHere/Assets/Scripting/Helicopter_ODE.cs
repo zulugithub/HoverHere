@@ -284,7 +284,9 @@ namespace Helisimulator
         {
             ODEDebug.veloLH = new Vector3();
 
-            int count = native_parameters.Values.helicopter.collision.positions_usual.count +
+            // native_parameters == null: hoverhere.dll cannot be used, there is no physics (and nothing to debug)
+            int count = native_parameters == null ? 0 :
+                        native_parameters.Values.helicopter.collision.positions_usual.count +
                         native_parameters.Values.helicopter.collision.positions_left.count + 
                         native_parameters.Values.helicopter.collision.positions_right.count +
                         native_parameters.Values.helicopter.collision.positions_steering_center.count +
@@ -315,7 +317,7 @@ namespace Helisimulator
             ODEDebug.propeller_forceO = new Vector3();
             ODEDebug.propeller_torqueO = new Vector3();
 
-            if((native_parameters.Values.helicopter.booster.booster_symmetric != 0) == false)
+            if(native_parameters == null || (native_parameters.Values.helicopter.booster.booster_symmetric != 0) == false)
                 count = 1;
             else
                 count = 2;
@@ -646,8 +648,9 @@ namespace Helisimulator
             Vector3 r_IO_O = Helper.ConvertLeftHandedToRightHandedVector(par.scenery.initial_position.position.vect3); // in world coordinate system, lefthanded converted to righthanded
             Quaternion q__OI = Helper.ConvertLeftHandedToRightHandedQuaternion(Quaternion.Euler(par.scenery.initial_position.orientation.vect3));  // input: Left handed orientation, deg, S312==B213. Then converted to righthanded.  
 
-            Vector3 r_LHI_I = native_parameters.Values.helicopter.reference_to_masscentrum.position.ToVector3(); // in local coordinate system, righthanded
-            Quaternion q__ILH = Helper.B321toQuat(native_parameters.Values.helicopter.reference_to_masscentrum.orientation.ToVector3()); // right handed and deg, B321     (B321 is the same as S123)                           
+            // (without hoverhere.dll there are no physics parameters: the reference point is used)
+            Vector3 r_LHI_I = native_parameters == null ? Vector3.zero : native_parameters.Values.helicopter.reference_to_masscentrum.position.ToVector3(); // in local coordinate system, righthanded
+            Quaternion q__ILH = native_parameters == null ? Quaternion.identity : Helper.B321toQuat(native_parameters.Values.helicopter.reference_to_masscentrum.orientation.ToVector3()); // right handed and deg, B321     (B321 is the same as S123)                           
 
             // r_MO_O = r_IO_O + A__OI(q_OI) * r_MI_I
             r_LHO_O = r_IO_O + Helper.A_LR(q__OI, r_LHI_I); // right handed and [m]
