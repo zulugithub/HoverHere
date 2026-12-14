@@ -4450,8 +4450,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 rotation_LD.x = (float)helicopter_ODE.x_states[32]; // [-] x
                 rotation_LD.y = (float)helicopter_ODE.x_states[33]; // [-] y
                 rotation_LD.z = (float)helicopter_ODE.x_states[34]; // [-] z
-                //mainrotor_object.rotordisk.transform.rotation = Helper.ConvertRightHandedToLeftHandedQuaternion(rotation_LD); // global rotation - with rotation around shaft
-                mainrotor_object.rotordisk.transform.rotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.QuaternionFromMatrix(helicopter_ODE.A_OLDnorot)); // global rotation - without rotation around shaft
+                // global rotation of the BEMT disc (disc -> world of hoverhere.dll, right handed): the disc states have no rotation around the shaft
+                mainrotor_object.rotordisk.transform.rotation = Helper.ConvertRightHandedToLeftHandedQuaternion(rotation_LD);
 
 
             }
