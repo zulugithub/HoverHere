@@ -1025,6 +1025,17 @@ namespace Common
             writer.Close();
         }
 
+        // the XML text IO_XML_Serialize would write (UTF-8, the declaration says utf-8), as a string
+        public static string IO_XML_Serialize_To_String(object item)
+        {
+            XmlSerializer serializer = new XmlSerializer(item.GetType());
+            using (MemoryStream stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, item);
+                return new System.Text.UTF8Encoding(false).GetString(stream.ToArray()).TrimStart('\uFEFF');
+            }
+        }
+
         // read XML from folder
         public static T IO_XML_Deserialize<T>(string path)
         {

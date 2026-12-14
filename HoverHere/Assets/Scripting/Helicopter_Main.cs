@@ -1768,7 +1768,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         /// </summary> 
         // ##################################################################################
         // Save helicopter_ODE.par.transmitter_and_helicopter to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterParametersets\
-        IO_Save_Parameter(helicopter_ODE.par.scenery, folder_saved_parameter_for_sceneries, "default_parameter.xml", HoverHere.Native.HoverHereXmlKind.Scenery, native_parameters != null ? new HoverHere.Native.NativeParameterSet() : null); // save to folder "folder_saved_parameter_for_transmitter_and_helicopter"
+        IO_Save_Parameter(helicopter_ODE.par.scenery, folder_saved_parameter_for_sceneries, "default_parameter.xml", HoverHere.Native.HoverHereXmlKind.Scenery, native_parameters != null ? new HoverHere.Native.NativeParameterSet() : null, true, true); // save to folder "folder_saved_parameter_for_transmitter_and_helicopter"
         string fullpath_default_full_scenery_xml_file = System.IO.Path.Combine(folder_saved_parameter_for_sceneries, "default_parameter.xml");
 
         XmlDocument xmldoc = new XmlDocument();
@@ -1825,7 +1825,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         /// </summary> 
         // ##################################################################################
         // save helicopter_ODE.par.transmitter_and_helicopter to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-        IO_Save_Parameter(helicopter_ODE.par.transmitter_and_helicopter, folder_saved_parameter_for_transmitter_and_helicopter, "default_parameter.xml", HoverHere.Native.HoverHereXmlKind.Helicopter, native_parameters != null ? new HoverHere.Native.NativeParameterSet() : null); // save to folder "folder_saved_parameter_for_transmitter_and_helicopter"
+        IO_Save_Parameter(helicopter_ODE.par.transmitter_and_helicopter, folder_saved_parameter_for_transmitter_and_helicopter, "default_parameter.xml", HoverHere.Native.HoverHereXmlKind.Helicopter, native_parameters != null ? new HoverHere.Native.NativeParameterSet() : null, true, true); // save to folder "folder_saved_parameter_for_transmitter_and_helicopter"
         string fullpath_default_full_parameter_xml_file = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, "default_parameter.xml");
 
         //XmlDocument xmldoc = new XmlDocument();

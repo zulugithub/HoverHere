@@ -606,44 +606,54 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // select_object: the C# parameter class with the Unity only parameters (scenery or transmitter_and_helicopter); kind: the kind of the file. The
     // physics parameters of `physics` (the parameter set of the application, null: no physics parameters) are merged into the file text, the
     // libary writes them (user units, as before) and keeps the Unity only elements of select_object (incl. pinned_parameters).
-    void IO_Save_Parameter(object select_object, string folder, string filename, HoverHere.Native.HoverHereXmlKind kind, HoverHere.Native.NativeParameterSet physics, bool overrides_flag = true)
+    // allow_without_physics: only for the intermediate default_parameter.xml written at start-up (also without hoverhere.dll, the merged
+    // *_default_parameter.xml files need it). A set of the user is never written without the physics values.
+    bool IO_Save_Parameter(object select_object, string folder, string filename, HoverHere.Native.HoverHereXmlKind kind, HoverHere.Native.NativeParameterSet physics, bool overrides_flag = true, bool allow_without_physics = false)
     {
         // setup folder to save parameter setup (as xml)
         string targetDataFile = System.IO.Path.Combine(folder, filename);
 
-        // create directory, if not already existing
-        if (!Directory.Exists(folder))
-            System.IO.Directory.CreateDirectory(folder);
+        if (physics == null && !allow_without_physics)
+        {
+            UnityEngine.Debug.LogError("Parameter file " + targetDataFile + " not saved: hoverhere.dll cannot be used, the physics parameters are missing");
+            Native_Show_Message("Not saved: without hoverhere.dll the file would lack the physics parameters.", 10);
+            return false;
+        }
 
-        //// if file already exists
-        //string[] files = Directory.GetFiles(folder_saved_parameter_for_transmitter_and_helicopter);
-        //foreach (string file in files)
-        //{
-        //    //if filename already exits, 
-        //    if (file == filename)
-        //    {
-        //        filename = filename + ...;
-        //    }
-        //}
+        // The whole file text is made first (Unity only part by the XmlSerializer, the physics parameters merged in by the library) and
+        // written once: a temporary file that replaces the target, so an error never leaves a half written or physics-less file behind.
+        string temporaryFile = targetDataFile + ".tmp";
+        try
+        {
+            // create directory, if not already existing
+            if (!Directory.Exists(folder))
+                System.IO.Directory.CreateDirectory(folder);
 
-        //folder_saved_parameter_for_transmitter_and_helicopter = System.IO.Path.Combine(Application.dataPath, "Resources/SavedHelicopterParametersets/");
-        //UnityEngine.Debug.Log("folder_saved_parameter_for_transmitter_and_helicopter = " + folder_saved_parameter_for_transmitter_and_helicopter);
+            string text = Helper.IO_XML_Serialize_To_String(select_object); //helicopter_ODE.par.transmitter_and_helicopter or helicopter_ODE.par.scenery
+            if (physics != null)
+                text = physics.ToXml(kind, text); // the values of the parameter set, the Unity only elements are kept
 
-        // serialize parameter data as xml-file
-        Helper.IO_XML_Serialize(select_object, targetDataFile, overrides_flag); //helicopter_ODE.par.transmitter_and_helicopter or helicopter_ODE.par.scenery
-
-        // physics parameters: the values of the parameter set replace the ones of the (not maintained) C# classes
-        if (physics != null)
+            File.WriteAllText(temporaryFile, text, new UTF8Encoding(false));
+            if (File.Exists(targetDataFile))
+                File.Replace(temporaryFile, targetDataFile, null);
+            else
+                File.Move(temporaryFile, targetDataFile);
+            return true;
+        }
+        catch (System.Exception e)
         {
             try
             {
-                string unity_only_xml = File.ReadAllText(targetDataFile, Encoding.UTF8);
-                physics.SaveFile(targetDataFile, kind, unity_only_xml);
+                if (File.Exists(temporaryFile))
+                    File.Delete(temporaryFile);
             }
-            catch (System.Exception e)
+            catch (System.Exception)
             {
-                UnityEngine.Debug.LogError("Physics parameters not written to " + targetDataFile + ": " + e.Message);
+                // the temporary file stays, the target is unchanged
             }
+            UnityEngine.Debug.LogError("Parameter file " + targetDataFile + " not saved (the file is unchanged): " + e.Message);
+            Native_Show_Message("Not saved, " + Path.GetFileName(targetDataFile) + " is unchanged: " + e.Message, 10);
+            return false;
         }
     }
     // ##################################################################################
