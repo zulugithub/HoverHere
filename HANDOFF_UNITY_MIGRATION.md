@@ -162,3 +162,22 @@ still uses it), `par_temp`, `par\.`, `RK4Step`, `Helicopter_Rotor_Physics`, `Joh
 * `build_msvc_release.bat` needs `Assets/Plugins/x86_64/` to exist (see Step 0).
 * `HoverHere-master/HoverHere-master/` duplicate folder (not tracked by the local git).
 * The old bridge ignored the `simulation` document (see Gate 1 / step 2); behavior of friction/stiction settings may therefore change once they reach the physics: expected.
+
+## E. Gate 1 results (branch `native-params-migration`, nothing pushed)
+
+**Commits:** `3963105` .meta files (Step 0) · `d89fe25` 1.1 hub `native_parameters` + `UnityPlayerPrefs` + `EnsureCompatible` · `a0e4fa0` 1.2 file loads mirrored into the set · `93031c3` 1.3 bridge reads the set, main-thread `ApplyLive`, busy-waits and `use_native_physics`/C# physics branch removed · `93cb355` 1.4 physics reads come from the set · `cf228ab` 1.5b prefab functions take `(name, kind)` · `868b4e2` 1.5a/c shadow items + push of UI edits · `a7c386a` 1.5d saving merges the set into the XML · `a8764a1` on-screen error without `hoverhere.dll`.
+
+**Differs from the handoff**
+* Sub-step order: hub, file-load mirror, bridge + switch removal (together, the busy-wait protocol depended on the physics thread), reads, UI.
+* `Helicopter_ODE.native_parameters` (set in `Helicopter_Main.Awake`) lets the ODE helpers still in use read the set.
+* `NativeRotorGeometry` (`Native/NativeParamExtensions.cs`): `Mainrotor` and `Rotor` are different structs.
+* UI: the physics items are no longer drawn from the old classes; `NativeParameterShadow.cs` builds `stru_*` items from the set, `Push` hands edits back. Headlines come from the parameter paths. PlayerPref items are stored by `Push`.
+* Pins (`show_in_sim`) of physics items still live in the old C# classes (native writer keeps those sibling elements). 12 schema parameters have no old counterpart and cannot be pinned persistently.
+* Start-up `*_default_parameter.xml` are written from the native defaults + the C# Unity-only part (before: old C# defaults).
+* Old C# physics classes/code remain, unused (Gate 2). Saved files still hold stale old-class physics values, overwritten by the native writer on save.
+
+**Verified (Editor, script-driven):** compile 0 errors; Play runs, sim steps, no errors; shadow edit of `mass_total` reaches the set and the physics snapshot; timescale reaches PlayerPrefs (`__simulation_timescale`); Save writes edited value + pin and both loaders read it back; all 18 start-up default files, shipped files and the user's saved sets load; C++ ctest 13/13.
+
+**NOT verified:** real clicks/rendering of the parameter UI (layout, headline order and duplicates, overlay); `rotor_systems_configuration` dropdown and rebuild; point-list editing (gear, collision points); gear animation, crash detection, sound/rotor animation; the missing-DLL on-screen message; any player build; Linux/macOS.
+
+**Open decision (before Gate 2 deletes the old classes):** where pins live. Options: (a) a Unity-only list of pinned paths (e.g. `pinned_parameters`) in the file's Unity part, with migration from old per-leaf `show_in_sim` on load; (b) pins as a PlayerPref; (c) a `show_in_sim` flag in the schema. Old files with per-leaf `show_in_sim` must keep loading.
