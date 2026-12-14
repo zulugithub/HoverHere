@@ -47,48 +47,37 @@ public sealed class NativeParameterShadow
         return paths;
     }
 
-    /// <summary>True if the parameter at this path ("helicopter/mainrotor/R") is a physics parameter of the NativeParameterSet.</summary>
-    public static bool IsNativePath(string path)
+    /// <summary>
+    /// Parameters whose element name in the old C# classes (and so in the parameter files) is misspelled; the schema keeps the file name as XmlPath
+    /// but names the parameter correctly. old path -> path of the schema.
+    /// </summary>
+    private static readonly Dictionary<string, string> LegacyAlias = new Dictionary<string, string>
     {
-        return NativePaths.Contains(path);
+        { "helicopter/gyro/direct_feadtrough_gyroscope", "helicopter/gyro/direct_feedthrough_gyroscope" },
+        { "helicopter/flybarless/direct_feadtrough_flybarless", "helicopter/flybarless/direct_feedthrough_flybarless" },
+        { "tuning/vortex_ring_state/stength_rising_speed_factor", "tuning/vortex_ring_state/strength_rising_speed_factor" },
+    };
+
+    private static string ToNativePath(string legacyPath)
+    {
+        return LegacyAlias.TryGetValue(legacyPath, out string path) ? path : legacyPath;
     }
 
-    /// <summary>True if the object (a class of the old C# parameters) holds at least one parameter that is not a physics parameter.</summary>
-    public static bool HasUnityOnlyLeaf(object obj, string path)
+    /// <summary>One row of the parameter UI of a tab: a physics parameter (native != null) or a Unity only parameter of the old C# classes.</summary>
+    public sealed class LayoutEntry
     {
-        if (obj == null)
-        {
-            return false;
-        }
-        Type type = obj.GetType();
-        foreach (PropertyInfo prop in type.GetProperties())
-        {
-            if (prop.GetIndexParameters().Length != 0 || prop.Name == "ExtensionData")
-            {
-                continue;
-            }
-            object value = prop.GetValue(obj);
-            if (value is IList)
-            {
-                return true;
-            }
-            string child = path + "/" + prop.Name;
-            if (value is stru_hint)
-            {
-                if (!IsNativePath(child))
-                {
-                    return true;
-                }
-            }
-            else if (value != null && prop.PropertyType.Assembly == type.Assembly && HasUnityOnlyLeaf(value, child))
-            {
-                return true;
-            }
-        }
-        return false;
+        /// <summary>group/sub group/.../name: the headlines of the row are the elements between the first and the last one</summary>
+        public string path;
+        public string name;
+        /// <summary>The item the UI shows and edits (a shadow item for a physics parameter, the old C# item otherwise)</summary>
+        public stru_hint item;
+        public NativeShadowItem native;
     }
 
-    private static void CollectLegacy(object obj, string path, Dictionary<string, stru_hint> map)
+    /// <summary>The rows of the tab of this group, in the order of the parameter UI.</summary>
+    public readonly Dictionary<string, List<LayoutEntry>> Layouts = new Dictionary<string, List<LayoutEntry>>();
+
+    private static void CollectLegacy(object obj, string path, List<KeyValuePair<string, stru_hint>> list)
     {
         if (obj == null)
         {
@@ -109,11 +98,11 @@ public sealed class NativeParameterShadow
             string child = path + "/" + prop.Name;
             if (value is stru_hint hint)
             {
-                map[child] = hint;
+                list.Add(new KeyValuePair<string, stru_hint>(child, hint));
             }
             else if (value != null && prop.PropertyType.Assembly == type.Assembly)
             {
-                CollectLegacy(value, child, map);
+                CollectLegacy(value, child, list);
             }
         }
     }
@@ -131,11 +120,26 @@ public sealed class NativeParameterShadow
     {
         Items.Clear();
 
+        Layouts.Clear();
+        Dictionary<string, List<KeyValuePair<string, stru_hint>>> legacyOrder = new Dictionary<string, List<KeyValuePair<string, stru_hint>>>();
+        legacyOrder["simulation"] = new List<KeyValuePair<string, stru_hint>>();
+        legacyOrder["scenery"] = new List<KeyValuePair<string, stru_hint>>();
+        legacyOrder["helicopter"] = new List<KeyValuePair<string, stru_hint>>();
+        legacyOrder["tuning"] = new List<KeyValuePair<string, stru_hint>>();
+        CollectLegacy(par.simulation, "simulation", legacyOrder["simulation"]);
+        CollectLegacy(par.scenery, "scenery", legacyOrder["scenery"]);
+        CollectLegacy(par.transmitter_and_helicopter.helicopter, "helicopter", legacyOrder["helicopter"]);
+        CollectLegacy(par.transmitter_and_helicopter.tuning, "tuning", legacyOrder["tuning"]);
+
+        // the old item of each physics parameter (carries the show_in_sim flag)
         Dictionary<string, stru_hint> legacy = new Dictionary<string, stru_hint>();
-        CollectLegacy(par.simulation, "simulation", legacy);
-        CollectLegacy(par.scenery, "scenery", legacy);
-        CollectLegacy(par.transmitter_and_helicopter.helicopter, "helicopter", legacy);
-        CollectLegacy(par.transmitter_and_helicopter.tuning, "tuning", legacy);
+        foreach (List<KeyValuePair<string, stru_hint>> list in legacyOrder.Values)
+        {
+            foreach (KeyValuePair<string, stru_hint> pair in list)
+            {
+                legacy[ToNativePath(pair.Key)] = pair.Value;
+            }
+        }
 
         foreach (ParamMeta meta in ModelParamsMeta.Leaves)
         {
@@ -194,6 +198,50 @@ public sealed class NativeParameterShadow
             entry.baseline_show_in_sim = item.show_in_sim;
             Items.Add(entry);
         }
+
+        foreach (KeyValuePair<string, List<KeyValuePair<string, stru_hint>>> group in legacyOrder)
+        {
+            Layouts[group.Key] = BuildLayout(group.Key, group.Value);
+        }
+    }
+
+    /// <summary>
+    /// The physics parameters in schema order, the Unity only parameters of the old classes put in behind the parameter that precedes them in the
+    /// old class (so that every sub group stays in one piece and the old order of the tab is kept).
+    /// </summary>
+    private List<LayoutEntry> BuildLayout(string group, List<KeyValuePair<string, stru_hint>> legacyOrder)
+    {
+        List<LayoutEntry> rows = new List<LayoutEntry>();
+        Dictionary<string, LayoutEntry> byPath = new Dictionary<string, LayoutEntry>();
+        foreach (NativeShadowItem native in Items)
+        {
+            if (native.meta.Group != group)
+            {
+                continue;
+            }
+            LayoutEntry row = new LayoutEntry { path = native.meta.Path, name = native.meta.Name, item = native.item, native = native };
+            rows.Add(row);
+            byPath[row.path] = row;
+        }
+
+        LayoutEntry previous = null;
+        foreach (KeyValuePair<string, stru_hint> pair in legacyOrder)
+        {
+            string path = ToNativePath(pair.Key);
+            if (NativePaths.Contains(path))
+            {
+                byPath.TryGetValue(path, out LayoutEntry nativeRow);
+                if (nativeRow != null)
+                {
+                    previous = nativeRow;
+                }
+                continue;
+            }
+            LayoutEntry row = new LayoutEntry { path = pair.Key, name = pair.Key.Substring(pair.Key.LastIndexOf('/') + 1), item = pair.Value };
+            rows.Insert(previous == null ? 0 : rows.IndexOf(previous) + 1, row);
+            previous = row;
+        }
+        return rows;
     }
 
     private static double Clamp(double value)

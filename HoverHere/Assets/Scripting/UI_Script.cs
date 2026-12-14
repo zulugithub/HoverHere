@@ -655,10 +655,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // save parameter (serialize them into xml)
     // ##################################################################################
-    // UI items of the physics parameters (see NativeParameterShadow), the per user settings and the headlines the legacy walker has drawn
+    // UI items of the physics parameters (see NativeParameterShadow) and the per user settings
     NativeParameterShadow native_shadow = new NativeParameterShadow();
     Helisimulator.UnityPlayerPrefs native_prefs = new Helisimulator.UnityPlayerPrefs();
-    HashSet<string> ui_headlines_drawn = new HashSet<string>();
 
     // the physics part of a parameter file goes into the native parameter set (defaults + file). The C# classes read the rest of the file.
     void Native_Load_Parameter_File(string fullpath, HoverHere.Native.HoverHereXmlKind kind)
@@ -1433,43 +1432,34 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         
         // generate UI elements from prefabs
         // the physics parameters come from the NativeParameterSet, everything else from the C# parameter classes
-        ui_headlines_drawn.Clear();
         if (native_parameters != null)
             native_shadow.Build(native_parameters, helicopter_ODE.par_temp);
 
         if (ui_which_tab_is_selected == Available_Tabs.simulation)
         {
-            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.simulation, 0, "simulation");
-            NativeParameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "simulation");
+            Parameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "simulation");
         }
         if (ui_which_tab_is_selected == Available_Tabs.scenery)
         {
-            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.scenery, 0, "scenery");
-            NativeParameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "scenery");
+            Parameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "scenery");
         }
         if (ui_which_tab_is_selected == Available_Tabs.transmitter)
             ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.transmitter);
         if (ui_which_tab_is_selected == Available_Tabs.helicopter)
         {
-            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter, 0, "helicopter");
-            NativeParameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "helicopter");
+            Parameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "helicopter");
         }
         if (ui_which_tab_is_selected == Available_Tabs.tuning)
         {
-            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.tuning, 0, "tuning");
-            NativeParameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "tuning");
+            Parameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "tuning");
         }
 
         // overlay: the parameters pinned with "show in sim", in the order of the tabs
-        ParameterObject_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, (object)helicopter_ODE.par_temp.simulation, 0, "simulation");
-        NativeParameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "simulation");
-        ParameterObject_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, (object)helicopter_ODE.par_temp.scenery, 0, "scenery");
-        NativeParameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "scenery");
+        Parameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "simulation");
+        Parameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "scenery");
         ParameterObject_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.transmitter);
-        ParameterObject_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter, 0, "helicopter");
-        NativeParameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "helicopter");
-        ParameterObject_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.tuning, 0, "tuning");
-        NativeParameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "tuning");
+        Parameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "helicopter");
+        Parameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "tuning");
 
         // resize rect-transform area now to fit all UI-prefabs into
         ui_scroll_view_content.GetComponent<RectTransform>().sizeDelta = new Vector2(0, prefabs_vertical_position_on_scroll_view_ui + 100);
@@ -1507,9 +1497,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // https://stackoverflow.com/questions/20554103/recursively-get-properties-child-properties-of-a-class 
     // the string output is not used here and could be removed
     // ##################################################################################
-    // native_path: path of obj in the physics parameters ("helicopter", "helicopter/mainrotor", ...), null if obj holds no physics parameters. The
-    // physics parameters are not drawn from the old C# classes but from the NativeParameterSet (NativeParameters_To_UIPrefab)
-    public void ParameterObject_To_UIPrefab(Transform parent_ui_container, Ui_Styles ui_style, object obj, int indent = 0, string native_path = null)
+    public void ParameterObject_To_UIPrefab(Transform parent_ui_container, Ui_Styles ui_style, object obj, int indent = 0)
     {
         //var sb = new StringBuilder();
 
@@ -1532,10 +1520,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 {
                     object prop_value = prop.GetValue(obj);
                     var elems = prop_value as IList;
-
-                    string child_native_path = native_path == null ? null : native_path + "/" + prop.Name;
-                    if (child_native_path != null && prop_value is stru_hint && NativeParameterShadow.IsNativePath(child_native_path))
-                        continue; // physics parameter: drawn from the NativeParameterSet
 
                     if (elems != null)
                     {
@@ -1607,12 +1591,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             {
                                 CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                             }
-                            else if (child_native_path == null || NativeParameterShadow.HasUnityOnlyLeaf(prop_value, child_native_path))
+                            else
                             {
                                 CreatePrefab_Headline_Instance(parent_ui_container, ui_style, prop.Name, prop_value, indent_string);
-                                if (child_native_path != null && ui_style == Ui_Styles.ui_scroll_view_content)
-                                    ui_headlines_drawn.Add(child_native_path);
-                                ParameterObject_To_UIPrefab(parent_ui_container, ui_style, prop_value, indent + 4, child_native_path);  // recursive call
+                                ParameterObject_To_UIPrefab(parent_ui_container, ui_style, prop_value, indent + 4);  // recursive call
                                 //sb.Append(ParameterObject_To_UIPrefab(parent_ui_container, ui_style, prop_value, indent + 4));  // recursive call         
                             }
                         }
@@ -1631,33 +1613,42 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
-    // physics parameters: items of one group (tab) of the NativeParameterSet, in schema order, with headlines from the parameter paths
-    // only_pinned: overlay, draws only the parameters pinned with "show in sim"
+    // the four tabs with physics parameters (simulation, scenery, helicopter, tuning): one row per parameter, physics and Unity only parameters
+    // merged in the order of NativeParameterShadow.Layouts. Every row gets the headlines of its own path (the elements between the group and the
+    // parameter name), so each parameter stands under the headline of its sub group.
+    // overlay style: only the parameters pinned with "show in sim", no headlines
     // ##################################################################################
-    void NativeParameters_To_UIPrefab(Transform parent_ui_container, Ui_Styles ui_style, string group)
+    void Parameters_To_UIPrefab(Transform parent_ui_container, Ui_Styles ui_style, string group)
     {
-        string[] previous = new string[0];
-        foreach (NativeShadowItem entry in native_shadow.Items)
+        if (!native_shadow.Layouts.TryGetValue(group, out List<NativeParameterShadow.LayoutEntry> rows))
+            return;
+
+        string[] headlines_drawn = new string[0]; // the headlines in force, one per level
+        foreach (NativeParameterShadow.LayoutEntry row in rows)
         {
-            if (entry.meta.Group != group)
-                continue;
-            if (ui_style != Ui_Styles.ui_scroll_view_content && !entry.item.show_in_sim)
-                continue;
-
-            string[] segments = entry.meta.Path.Split('/'); // group, headline(s), parameter
-            string headline_path = segments[0];
-            for (int d = 1; d < segments.Length - 1; d++)
+            if (ui_style != Ui_Styles.ui_scroll_view_content)
             {
-                headline_path += "/" + segments[d];
-                bool same_as_before = d < previous.Length - 1;
-                for (int k = 1; same_as_before && k <= d; k++)
-                    same_as_before = previous[k] == segments[k];
-                if (!same_as_before && ui_headlines_drawn.Add(headline_path))
-                    CreatePrefab_Headline_Instance(parent_ui_container, ui_style, segments[d], null, new string(' ', 4 * d));
+                if (row.item.show_in_sim)
+                    CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, row.name, row.item.GetType(), row.item, "");
+                continue;
             }
-            previous = segments;
 
-            CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, entry.meta.Name, entry.item.GetType(), entry.item, new string(' ', 4 * (segments.Length - 1)));
+            string[] segments = row.path.Split('/'); // group, headline(s), parameter
+            int levels = segments.Length - 2;
+            bool same = true;
+            for (int level = 1; level <= levels; level++)
+            {
+                same = same && level <= headlines_drawn.Length && headlines_drawn[level - 1] == segments[level];
+                if (!same)
+                    CreatePrefab_Headline_Instance(parent_ui_container, ui_style, segments[level], null, new string(' ', 4 * level));
+            }
+            if (headlines_drawn.Length != levels || !same)
+            {
+                headlines_drawn = new string[levels];
+                System.Array.Copy(segments, 1, headlines_drawn, 0, levels);
+            }
+
+            CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, row.name, row.item.GetType(), row.item, new string(' ', 4 * (levels + 1)));
         }
     }
     // ##################################################################################
