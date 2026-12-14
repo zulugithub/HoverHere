@@ -507,7 +507,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             if (ui_inputfield_save.text != (helicopter_name + "_default_parameter" + ".xml"))
             {
                 string filename = Save_Check_InputField_Text(ui_inputfield_save.text);
-                IO_Save_Parameter(helicopter_ODE.par.scenery, folder_saved_parameter_for_sceneries, filename);
+                IO_Save_Parameter(helicopter_ODE.par.scenery, folder_saved_parameter_for_sceneries, filename, HoverHere.Native.HoverHereXmlKind.Scenery, native_parameters);
                 UI_Dropdown_Update_Items(folder_saved_parameter_for_sceneries);
                 UI_Dropdown_Select_By_Name(filename);
             }
@@ -517,7 +517,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             if (ui_inputfield_save.text != (scenery_name + "_default_parameter" + ".xml"))
             {
                 string filename = Save_Check_InputField_Text(ui_inputfield_save.text);
-                IO_Save_Parameter(helicopter_ODE.par.transmitter_and_helicopter, folder_saved_parameter_for_transmitter_and_helicopter, filename);
+                IO_Save_Parameter(helicopter_ODE.par.transmitter_and_helicopter, folder_saved_parameter_for_transmitter_and_helicopter, filename, HoverHere.Native.HoverHereXmlKind.Helicopter, native_parameters);
                 UI_Dropdown_Update_Items(folder_saved_parameter_for_transmitter_and_helicopter);
                 UI_Dropdown_Select_By_Name(filename);
             }
@@ -603,7 +603,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // save parameter (serialize them into xml)
     // ##################################################################################
-    void IO_Save_Parameter(object select_object, string folder, string filename, bool overrides_flag = true)
+    // select_object: the C# parameter class with the Unity only parameters (scenery or transmitter_and_helicopter); kind: the kind of the file. The
+    // physics parameters of `physics` (the parameter set of the application, null: no physics parameters) are merged into the file text, the
+    // libary writes them (user units, as before) and keeps the Unity only elements and the show_in_sim flags of select_object.
+    void IO_Save_Parameter(object select_object, string folder, string filename, HoverHere.Native.HoverHereXmlKind kind, HoverHere.Native.NativeParameterSet physics, bool overrides_flag = true)
     {
         // setup folder to save parameter setup (as xml)
         string targetDataFile = System.IO.Path.Combine(folder, filename);
@@ -628,6 +631,20 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         // serialize parameter data as xml-file
         Helper.IO_XML_Serialize(select_object, targetDataFile, overrides_flag); //helicopter_ODE.par.transmitter_and_helicopter or helicopter_ODE.par.scenery
+
+        // physics parameters: the values of the parameter set replace the ones of the (not maintained) C# classes
+        if (physics != null)
+        {
+            try
+            {
+                string unity_only_xml = File.ReadAllText(targetDataFile, Encoding.UTF8);
+                physics.SaveFile(targetDataFile, kind, unity_only_xml);
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogError("Physics parameters not written to " + targetDataFile + ": " + e.Message);
+            }
+        }
     }
     // ##################################################################################
 
