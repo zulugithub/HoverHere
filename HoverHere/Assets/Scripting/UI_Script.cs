@@ -1487,7 +1487,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_bool))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //sb.Append($"{indent_string}   - {prop.Name} val = { ((stru_bool)prop_value).val }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} hint = { ((stru_bool)prop_value).hint }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} comment = { ((stru_bool)prop_value).comment }\n");
@@ -1495,7 +1495,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_int))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //sb.Append($"{indent_string}   - {prop.Name} val = { ((stru_int)prop_value).val }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} min = { ((stru_int)prop_value).min }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} max = { ((stru_int)prop_value).max }\n");
@@ -1505,7 +1505,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_float))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //sb.Append($"{indent_string}   - {prop.Name} val = { ((stru_float)prop_value).val }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} min = { ((stru_float)prop_value).min }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} max = { ((stru_float)prop_value).max }\n");
@@ -1515,7 +1515,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_Vector3))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //sb.Append($"{indent_string}   - {prop.Name} val = { ((stru_Vector3)prop_value).vect3.x} { ((stru_Vector3)prop_value).vect3.y} { ((stru_Vector3)prop_value).vect3.z}\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} hint = { ((stru_Vector3)prop_value).hint }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} comment = { ((stru_Vector3)prop_value).comment }\n");
@@ -1523,7 +1523,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_Vector3_list))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //for (int i = 0; i < ((stru_Vector3_list)prop_value).vect3.Count; i++)
                                 //{
                                 //    sb.Append($"{indent_string}   - {prop.Name} val[{i}] = { ((stru_Vector3_list)prop_value).vect3[i].x} { ((stru_Vector3_list)prop_value).vect3[i].y} { ((stru_Vector3_list)prop_value).vect3[i].z}\n");
@@ -1534,11 +1534,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_list))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                             }
                             else
                             {
-                                CreatePrefab_Headline_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Headline_Instance(parent_ui_container, ui_style, prop.Name, prop_value, indent_string);
                                 ParameterObject_To_UIPrefab(parent_ui_container, ui_style, prop_value, indent + 4);  // recursive call   
                                 //sb.Append(ParameterObject_To_UIPrefab(parent_ui_container, ui_style, prop_value, indent + 4));  // recursive call         
                             }
@@ -1560,7 +1560,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // instantiate headline prefab
     // ##################################################################################
-    void CreatePrefab_Headline_Instance(Transform parent_ui_container, Ui_Styles ui_Style, PropertyInfo prop, object prop_value, string indent_string)
+    void CreatePrefab_Headline_Instance(Transform parent_ui_container, Ui_Styles ui_Style, string name, object prop_value, string indent_string)
     {
         // headlines only on ui_scroll_view_content not on ui_overlaid_parameterlist
         if (ui_Style == Ui_Styles.ui_scroll_view_content)
@@ -1575,7 +1575,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
             Text text_object_name = prefab_object.transform.Find("Text").GetComponent<Text>();
 
-            text_object_name.text = prop.Name.ToUpper();
+            text_object_name.text = name.ToUpper();
         }
     }
     // ##################################################################################
@@ -1587,7 +1587,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // instantiate parameter prefabs, whick prefab is used depends on parameter type (stru_int, stru_float,...)
     // ##################################################################################
-    void CreatePrefab_Parameter_Instance(Transform parent_ui_container, Ui_Styles ui_Style, PropertyInfo prop, object prop_value, string indent_string)
+    void CreatePrefab_Parameter_Instance(Transform parent_ui_container, Ui_Styles ui_Style, string name, Type kind, object prop_value, string indent_string)
     {
         //Type mytype = prop.PropertyType;
         //Component myGameObject = prop_value.GetComponent(mytype);
@@ -1595,17 +1595,17 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         float prefabs_vertical_position = 0;
 
         // TODO better???
-        if (prop.PropertyType == typeof(stru_bool))
+        if (kind == typeof(stru_bool))
             show_in_sim = ((stru_bool)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_int))
+        if (kind == typeof(stru_int))
             show_in_sim = ((stru_int)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_float))
+        if (kind == typeof(stru_float))
             show_in_sim = ((stru_float)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_Vector3))
+        if (kind == typeof(stru_Vector3))
             show_in_sim = ((stru_Vector3)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_Vector3_list))
+        if (kind == typeof(stru_Vector3_list))
             show_in_sim = ((stru_Vector3_list)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_list))
+        if (kind == typeof(stru_list))
             show_in_sim = ((stru_list)prop_value).show_in_sim;
 
 
@@ -1625,7 +1625,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
             // type: bool
-            if (prop.PropertyType == typeof(stru_bool))
+            if (kind == typeof(stru_bool))
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_bool);
@@ -1647,7 +1647,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
                 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 // setup prefab's inputfield_value_object
                 toggle_show_in_sim_object.isOn = ((stru_bool)prop_value).show_in_sim;
@@ -1671,7 +1671,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
             // type: float and int
             //UnityEngine.Debug.Log("uuuu: " + prop.Name + " " + prop.GetValue(par) + " " + prop.GetType() + " " + prop.FieldType);
-            if ( prop.PropertyType == typeof(stru_int) || prop.PropertyType == typeof(stru_float) )
+            if ( kind == typeof(stru_int) || kind == typeof(stru_float) )
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_scalar);
@@ -1693,10 +1693,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
                 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 // setup prefab's inputfield_value_object
-                if (prop.PropertyType == typeof(stru_int))
+                if (kind == typeof(stru_int))
                 {
                     toggle_show_in_sim_object.isOn = ((stru_int)prop_value).show_in_sim;
                     inputfield_value_object.contentType = InputField.ContentType.IntegerNumber;
@@ -1716,7 +1716,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     toggle_show_in_sim_object.onValueChanged.AddListener(delegate { Listener_Toggle_Show_In_Simulation_As_Overlay(text_object_name, toggle_show_in_sim_object, prop_value); });
 
                 }
-                if (prop.PropertyType == typeof(stru_float))
+                if (kind == typeof(stru_float))
                 {
                     toggle_show_in_sim_object.isOn = ((stru_float)prop_value).show_in_sim;
                     inputfield_value_object.contentType = InputField.ContentType.DecimalNumber;
@@ -1740,7 +1740,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
             // type: Vector3
-            if (prop.PropertyType == typeof(stru_Vector3))
+            if (kind == typeof(stru_Vector3))
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_vector3);
@@ -1764,7 +1764,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 toggle_show_in_sim_object.isOn = ((stru_Vector3)prop_value).show_in_sim;
                 inputfield_value_object_x.contentType = InputField.ContentType.DecimalNumber;
@@ -1796,7 +1796,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
             // type: Vector3-list
-            if (prop.PropertyType == typeof(stru_Vector3_list))
+            if (kind == typeof(stru_Vector3_list))
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_vector3_list_setting);
@@ -1818,7 +1818,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
                 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 toggle_show_in_sim_object.isOn = ((stru_Vector3_list)prop_value).show_in_sim;
                 inputfield_value_object_Size.contentType = InputField.ContentType.IntegerNumber;
@@ -1901,7 +1901,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
             // type: list of strings
-            if (prop.PropertyType == typeof(stru_list))
+            if (kind == typeof(stru_list))
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_list);
@@ -1923,7 +1923,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 toggle_show_in_sim_object.isOn = ((stru_list)prop_value).show_in_sim;
         
