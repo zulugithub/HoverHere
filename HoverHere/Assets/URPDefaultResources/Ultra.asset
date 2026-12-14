@@ -17,10 +17,11 @@ MonoBehaviour:
   m_RendererType: 1
   m_RendererData: {fileID: 0}
   m_RendererDataList:
-  - {fileID: 11400000, guid: 7f2aca94d8aa2a649959ad0d4278a7fa, type: 2}
+  - {fileID: 11400000, guid: 3ceee9147d239ff49a3202f9ac7a9eb9, type: 2}
+  - {fileID: 11400000, guid: 83b86cdc0099fb64f969b281be3d6c58, type: 2}
   m_DefaultRendererIndex: 0
   m_RequireDepthTexture: 0
-  m_RequireOpaqueTexture: 1
+  m_RequireOpaqueTexture: 0
   m_OpaqueDownsampling: 1
   m_SupportsTerrainHoles: 1
   m_SupportsHDR: 1
@@ -48,20 +49,20 @@ MonoBehaviour:
   m_AdditionalLightsPerObjectLimit: 4
   m_AdditionalLightShadowsSupported: 1
   m_AdditionalLightsShadowmapResolution: 4096
-  m_AdditionalLightsShadowResolutionTierLow: 512
+  m_AdditionalLightsShadowResolutionTierLow: 256
   m_AdditionalLightsShadowResolutionTierMedium: 1024
   m_AdditionalLightsShadowResolutionTierHigh: 4096
   m_ReflectionProbeBlending: 1
   m_ReflectionProbeBoxProjection: 1
   m_ReflectionProbeAtlas: 1
-  m_ShadowDistance: 2000
+  m_ShadowDistance: 100
   m_ShadowCascadeCount: 4
   m_Cascade2Split: 0.33333334
   m_Cascade3Split: {x: 0.1, y: 0.3}
-  m_Cascade4Split: {x: 0, y: 0.01550001, z: 0.14850001}
-  m_CascadeBorder: 0.20825854
-  m_ShadowDepthBias: 0.01
-  m_ShadowNormalBias: 0.21
+  m_Cascade4Split: {x: 0.076, y: 0.14199999, z: 0.29999998}
+  m_CascadeBorder: 0.41638684
+  m_ShadowDepthBias: 0.91
+  m_ShadowNormalBias: 1.05
   m_AnyShadowsSupported: 1
   m_SoftShadowsSupported: 1
   m_ConservativeEnclosingSphere: 0

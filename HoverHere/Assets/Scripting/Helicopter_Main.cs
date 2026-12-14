@@ -5008,7 +5008,23 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
 
 
+    private void DebugCameraOutput()
+    {
+        Camera[] cameras = FindObjectsOfType<Camera>(true);
 
+        foreach (Camera cam in cameras)
+        {
+            Debug.Log(
+                "CAMERA: " + cam.name +
+                " | Enabled: " + cam.enabled +
+                " | TargetTexture: " +
+                (cam.targetTexture != null
+                    ? cam.targetTexture.name
+                    : "NULL") +
+                " | TargetDisplay: " + cam.targetDisplay
+            );
+        }
+    }
 
 
     // ##################################################################################
@@ -5139,6 +5155,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     UnityEngine.Debug.LogError("Starting Subsystems Failed. Directing to Normal Interaciton Mode...!");
                     StopXR();
                 }
+
+DebugCameraOutput();
 
             }
             else

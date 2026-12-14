@@ -209,46 +209,46 @@ namespace Rotor
                 if (temp != null)
                 {
                     rotor = Helicopter_Selected.transform.Find(rotor_name + "_Model/" + helicopter_name + "_" + rotor_name).gameObject;
-                    foreach (Transform each_child in temp.gameObject.transform)
-                    {
-                        foreach (Material material in each_child.GetComponent<MeshRenderer>().materials)
-                        {
-                            //UnityEngine.Debug.Log("rotor_Blades (Instance) found. Mame: " + material.name + "         "  + helicopter_name + "_rotor_Blades (Instance)");
-                            if (material.name == rotor_name + "_Blades (Instance)" || material.name == helicopter_name + "_" + rotor_name + "_Blades (Instance)")
-                            {
-                                rotor_blades_material.Add(material);
-                                rotor_blades_material[rotor_blades_material.Count - 1].ToFadeMode();
-                                rotor_blades_material[rotor_blades_material.Count - 1].ChangeTransparency(1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val); // alpha setting
-                                break;
-                            }
-                        }
-                    }
+                   //foreach (Transform each_child in temp.gameObject.transform)
+                   //{
+                   //     foreach (Material material in each_child.GetComponent<MeshRenderer>().materials)
+                   //     {
+                   //         //UnityEngine.Debug.Log("rotor_Blades (Instance) found. Mame: " + material.name + "         "  + helicopter_name + "_rotor_Blades (Instance)");
+                   //         if (material.name == rotor_name + "_Blades (Instance)" || material.name == helicopter_name + "_" + rotor_name + "_Blades (Instance)")
+                   //         {
+                   //             rotor_blades_material.Add(material);
+                   //             rotor_blades_material[rotor_blades_material.Count - 1].ToFadeMode();
+                   //             rotor_blades_material[rotor_blades_material.Count - 1].ChangeTransparency(1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val); // alpha setting
+                   //             break;
+                   //         }
+                   //     }
+                   //}
                 }
 
-                // 2.) Check if rotor has rotor-servo-swashplate mechanics model and select blades
-                for (int i = 0; i < 6; i++)
-                {
-                    temp = Helicopter_Selected.transform.Find(rotor_name + "_Mechanics_Model/" + helicopter_name + "_" + rotor_name + "_Blade" + i.ToString());
-                    if (temp != null)
-                    {
-                        foreach (Transform each_child in temp.gameObject.transform)
-                        {
-                            foreach (Material material in each_child.GetComponent<MeshRenderer>().materials)
-                            {
-                                //UnityEngine.Debug.Log("rotor_Blades (Instance) found. Mame: " + material.name + "         "  + helicopter_name + "_rotor_Blades (Instance)");
-                                if (material.name == rotor_name + "_Blades (Instance)" || 
-                                    material.name == helicopter_name + "_" + rotor_name + "_Blades" ||
-                                    material.name == helicopter_name + "_" + rotor_name + "_Blades (Instance)")
-                                {
-                                    rotor_blades_material.Add(material);
-                                    rotor_blades_material[rotor_blades_material.Count - 1].ToFadeMode();
-                                    rotor_blades_material[rotor_blades_material.Count - 1].ChangeTransparency(1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val); // alpha setting
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
+                // // 2.) Check if rotor has rotor-servo-swashplate mechanics model and select blades
+                // for (int i = 0; i < 6; i++)
+                // {
+                //     temp = Helicopter_Selected.transform.Find(rotor_name + "_Mechanics_Model/" + helicopter_name + "_" + rotor_name + "_Blade" + i.ToString());
+                //     if (temp != null)
+                //     {
+                //         foreach (Transform each_child in temp.gameObject.transform)
+                //         {
+                //             foreach (Material material in each_child.GetComponent<MeshRenderer>().materials)
+                //             {
+                //                  //UnityEngine.Debug.Log("rotor_Blades (Instance) found. Mame: " + material.name + "         "  + helicopter_name + "_rotor_Blades (Instance)");
+                //                  if (material.name == rotor_name + "_Blades (Instance)" || 
+                //                      material.name == helicopter_name + "_" + rotor_name + "_Blades" ||
+                //                      material.name == helicopter_name + "_" + rotor_name + "_Blades (Instance)")
+                //                  {
+                //                      rotor_blades_material.Add(material);
+                //                      rotor_blades_material[rotor_blades_material.Count - 1].ToFadeMode();
+                //                      rotor_blades_material[rotor_blades_material.Count - 1].ChangeTransparency(1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val); // alpha setting
+                //                      break;
+                //                  }
+                //             }
+                //         }
+                //     }
+                // }
                 // ##################################################################################
 
 
@@ -303,81 +303,81 @@ namespace Rotor
 
 
 
-                // ##################################################################################
-                // Init deformation of rotor-disk
-                // ##################################################################################
-                //if (rotor_disk_complexity == false)
-                //{
-                    if (rotordisk != null)
-                    {
-                        rotordisk.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.vect3);
+//                 // ##################################################################################
+//                 // Init deformation of rotor-disk
+//                 // ##################################################################################
+//                 //if (rotor_disk_complexity == false)
+//                 //{
+//                     if (rotordisk != null)
+//                     {
+//                         rotordisk.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.vect3);
 
-                        rotordisk_deforming_mesh = rotordisk.GetComponent<MeshFilter>().mesh;
+//                         rotordisk_deforming_mesh = rotordisk.GetComponent<MeshFilter>().mesh;
 
-                        // store the rotordisk verticles-array in a list, but only once at the first call, so they can be reused to reset the rotordisk to the initial deformation
-                        while (helicopter_id >= list__rotordisk_original_vertices.Count)
-                            list__rotordisk_original_vertices.Add(default); // add empty array of Vector3 as list element    
+//                         // store the rotordisk verticles-array in a list, but only once at the first call, so they can be reused to reset the rotordisk to the initial deformation
+//                         while (helicopter_id >= list__rotordisk_original_vertices.Count)
+//                             list__rotordisk_original_vertices.Add(default); // add empty array of Vector3 as list element    
 
-                        if (list__rotordisk_original_vertices[helicopter_id] == null)
-                            list__rotordisk_original_vertices[helicopter_id] = rotordisk_deforming_mesh.vertices.Deep_Clone();
+//                         if (list__rotordisk_original_vertices[helicopter_id] == null)
+//                             list__rotordisk_original_vertices[helicopter_id] = rotordisk_deforming_mesh.vertices.Deep_Clone();
 
-                        rotordisk_original_vertices = list__rotordisk_original_vertices[helicopter_id].Deep_Clone();
-                        rotordisk_radial_distance_to_center = new float[rotordisk_original_vertices.Length];
-                        rotordisk_displaced_vertices = new Vector3[rotordisk_original_vertices.Length];
-                        for (int i = 0; i < rotordisk_original_vertices.Length; i++)
-                        {
-                            rotordisk_displaced_vertices[i] = rotordisk_original_vertices[i];
-                            rotordisk_radial_distance_to_center[i] = rotordisk_original_vertices[i].magnitude; // distance to center
-                        }
-                    }
-                //}
-                //else
-                //{
-                    if(rotordisk_complex != null)
-                    {                        
-                        SSB_Mesh = rotordisk_complex.GetComponent<MeshFilter>().mesh;
-                        SSB_Material = rotordisk_complex_material;
-                       /*SSB_BaseOpacity = SSB_Material.HasProperty("_Opacity") ? SSB_Material.GetFloat("_Opacity") : 1f;
+//                         rotordisk_original_vertices = list__rotordisk_original_vertices[helicopter_id].Deep_Clone();
+//                         rotordisk_radial_distance_to_center = new float[rotordisk_original_vertices.Length];
+//                         rotordisk_displaced_vertices = new Vector3[rotordisk_original_vertices.Length];
+//                         for (int i = 0; i < rotordisk_original_vertices.Length; i++)
+//                         {
+//                             rotordisk_displaced_vertices[i] = rotordisk_original_vertices[i];
+//                             rotordisk_radial_distance_to_center[i] = rotordisk_original_vertices[i].magnitude; // distance to center
+//                         }
+//                     }
+//                 //}
+//                 //else
+//                 //{
+//                     if(rotordisk_complex != null)
+//                     {                        
+//                         SSB_Mesh = rotordisk_complex.GetComponent<MeshFilter>().mesh;
+//                         SSB_Material = rotordisk_complex_material;
+//                        /*SSB_BaseOpacity = SSB_Material.HasProperty("_Opacity") ? SSB_Material.GetFloat("_Opacity") : 1f;
 
-                        if (rotor_name == "Mainrotor")
-                        {
-                            Shader blurShader = Resources.Load<Shader>("SSBRotorBlur");
-                            if (blurShader == null)
-                            {
-                                Debug.LogError("Could not load the main-rotor blur shader from Resources/SSBRotorBlur.shader.", rotordisk_complex);
-                            }
-                            else
-                            {
-                                Texture mainTexture = SSB_Material.GetTexture("_MainTex");
-                                Color baseColor = SSB_Material.GetColor("_Color");
-                                float useColorMap = SSB_Material.GetFloat("_UseColorMap");
-                                float useOpacityMap = SSB_Material.GetFloat("_UseOpacityMap");
-                                float metallic = SSB_Material.GetFloat("_Metallic");
-                                float glossiness = SSB_Material.GetFloat("_Glossiness");
+//                         if (rotor_name == "Mainrotor")
+//                         {
+//                             Shader blurShader = Resources.Load<Shader>("SSBRotorBlur");
+//                             if (blurShader == null)
+//                             {
+//                                 Debug.LogError("Could not load the main-rotor blur shader from Resources/SSBRotorBlur.shader.", rotordisk_complex);
+//                             }
+//                             else
+//                             {
+//                                 Texture mainTexture = SSB_Material.GetTexture("_MainTex");
+//                                 Color baseColor = SSB_Material.GetColor("_Color");
+//                                 float useColorMap = SSB_Material.GetFloat("_UseColorMap");
+//                                 float useOpacityMap = SSB_Material.GetFloat("_UseOpacityMap");
+//                                 float metallic = SSB_Material.GetFloat("_Metallic");
+//                                 float glossiness = SSB_Material.GetFloat("_Glossiness");
 
-                                SSB_Material.shader = blurShader;
-                                SSB_Material.SetTexture("_MainTex", mainTexture);
-                                SSB_Material.SetColor("_Color", baseColor);
-                                SSB_Material.SetFloat("_Opacity", SSB_BaseOpacity);
-                                SSB_Material.SetFloat("_UseColorMap", useColorMap);
-                                SSB_Material.SetFloat("_UseOpacityMap", useOpacityMap);
-                                SSB_Material.SetFloat("_Metallic", metallic);
-                                SSB_Material.SetFloat("_Glossiness", glossiness);
-                            }
-                        }
+//                                 SSB_Material.shader = blurShader;
+//                                 SSB_Material.SetTexture("_MainTex", mainTexture);
+//                                 SSB_Material.SetColor("_Color", baseColor);
+//                                 SSB_Material.SetFloat("_Opacity", SSB_BaseOpacity);
+//                                 SSB_Material.SetFloat("_UseColorMap", useColorMap);
+//                                 SSB_Material.SetFloat("_UseOpacityMap", useOpacityMap);
+//                                 SSB_Material.SetFloat("_Metallic", metallic);
+//                                 SSB_Material.SetFloat("_Glossiness", glossiness);
+//                             }
+//                         }
 
-                        SSB_Material.enableInstancing = true;
-*/
-                        // create array of materials for SSB (SimpleSpinBlur)
-                        SSB_Materials = new Material[SSB_Samples + 1];
-                        for (int i = 0; i <= SSB_Samples; i++)
-                        {
-                           // SSB_Materials[i] = new Material(SSB_Material);
-                            SSB_Materials[i] = SSB_Material;
-                        }
-                    }
-                //}
-                // ##################################################################################
+//                         SSB_Material.enableInstancing = true;
+// */
+//                         // create array of materials for SSB (SimpleSpinBlur)
+//                         SSB_Materials = new Material[SSB_Samples + 1];
+//                         for (int i = 0; i <= SSB_Samples; i++)
+//                         {
+//                            // SSB_Materials[i] = new Material(SSB_Material);
+//                             SSB_Materials[i] = SSB_Material;
+//                         }
+//                     }
+//                 //}
+//                 // ##################################################################################
 
 
 
@@ -594,7 +594,7 @@ namespace Rotor
         // ##################################################################################
         // pass the rotor state to the RotorBlurController (angles in deg, same tilt convention as the rotor disk below)
         // ##################################################################################
-        private void Update_Rotor_Blur_Controller(bool rotor_disk_complexity, int rotor_type, Helisimulator.Helicopter_ODE helicopter_ODE, stru_rotor par_rotor, float omega, float flapping_a_s_LH, float flapping_b_s_LH, float cone_angle)
+        private void Update_Rotor_Blur_Controller(bool rotor_disk_complexity, int rotor_type, Helisimulator.Helicopter_ODE helicopter_ODE, stru_rotor par_rotor, float omega, float Omega, float flapping_a_s_LH, float flapping_b_s_LH, float cone_angle)
         {
             if (rotor_blur_controller == null)
                 return;
@@ -616,6 +616,7 @@ namespace Rotor
                                 rotor_type == 1 ? helicopter_ODE.ODEDebug.Theta_col_tr :
                                                   helicopter_ODE.ODEDebug.Theta_col_pr; // [rad]
 
+            rotor_blur_controller.rotor_rotation_angle_phi = Omega * Helper.Rad_to_Deg; // rad
             rotor_blur_controller.rpm = Mathf.Abs(omega) * Helper.RadPerSec_to_Rpm;
             rotor_blur_controller.flap_A_deg = flapping_a_s_LH * Mathf.Rad2Deg;
             rotor_blur_controller.flap_B_deg = flapping_b_s_LH * Mathf.Rad2Deg;
@@ -662,7 +663,7 @@ namespace Rotor
                     cone_angle = 0; 
                 }
 
-                Update_Rotor_Blur_Controller(rotor_disk_complexity, rotor_type, helicopter_ODE, par_rotor, omega, flapping_a_s_LH, flapping_b_s_LH, cone_angle);
+                Update_Rotor_Blur_Controller(rotor_disk_complexity, rotor_type, helicopter_ODE, par_rotor, omega, Omega, flapping_a_s_LH, flapping_b_s_LH, cone_angle);
                 // ##################################################################################
 
 
@@ -700,7 +701,7 @@ namespace Rotor
                 {
                     if (rotordisk_complex != null)
                     {
-                        SSB_Material.ChangeTransparency(0f);
+                        //SSB_Material.ChangeTransparency(0f);
 
                         //////////////////////////////////////////////////////////////////////////
                         // at flat camera_angles decrease transparency
@@ -754,60 +755,60 @@ namespace Rotor
                             blur_transparency = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.propeller_blur_transparency.val;
                         }
 
-                        // 
-                        if (XRSettings.enabled)
-                        {
-                            blur_n_blades /= 2.0f;
-                            blur_transparency *= 1.6f; // [-]
-                        }
+//                         // 
+//                         if (XRSettings.enabled)
+//                         {
+//                             blur_n_blades /= 2.0f;
+//                             blur_transparency *= 1.6f; // [-]
+//                         }
 
-                        //if blur_n_blades is smaller than 360, than increase the transparency
-                        //blur_transparency *= (SSB_Samples / (float)blur_n_blades); // [-]
+//                         //if blur_n_blades is smaller than 360, than increase the transparency
+//                         //blur_transparency *= (SSB_Samples / (float)blur_n_blades); // [-]
 
-                        // blade transparency changes over one rotation to mimic single blured blades
-                        float alpha_amplitude = Helper.Step(Mathf.Abs(omega * Helper.RadPerSec_to_Rpm), 800 * blur_rpm_factor, 1, 1200 * blur_rpm_factor, 0); // depends on rpm  --> transparency between blades
-                        float alpha_pow = Helper.Step(Mathf.Abs(omega * Helper.RadPerSec_to_Rpm), 400 * blur_rpm_factor, 20, 1200 * blur_rpm_factor, 4)/ par_rotor.b.val; // depends on rpm  --> how sharp the blade blur seams
+//                         // blade transparency changes over one rotation to mimic single blured blades
+//                         float alpha_amplitude = Helper.Step(Mathf.Abs(omega * Helper.RadPerSec_to_Rpm), 800 * blur_rpm_factor, 1, 1200 * blur_rpm_factor, 0); // depends on rpm  --> transparency between blades
+//                         float alpha_pow = Helper.Step(Mathf.Abs(omega * Helper.RadPerSec_to_Rpm), 400 * blur_rpm_factor, 20, 1200 * blur_rpm_factor, 4)/ par_rotor.b.val; // depends on rpm  --> how sharp the blade blur seams
 
-                        // calculate and create maximum 360 blades 
-                        float random_phi = UnityEngine.Random.Range(-(Mathf.PI * 4.0f) / blur_n_blades, (Mathf.PI * 4.0f) / blur_n_blades); // [rad] little variation of blade angle phi to try to break repeating pattern of n_blades
-                        const float blur_sample_opacity_scale = 0.01f;
-                        const float mainrotor_sample_opacity = 0.015f;
-                        for (int i = 0; i < blur_n_blades; i++)
-                        {  /*  
-#if UNITY_EDITOR
-                            SSB_Materials[i].SetFloat("_Metallic", SSB_Material.GetFloat("_Metallic"));
-                            SSB_Materials[i].SetFloat("_Glossiness", SSB_Material.GetFloat("_Glossiness"));
-#endif
-                            // calculate transparency's alpha value for each blade
-                            float alpha = ((1 - alpha_by_camera_angle) * (10.00000000000f / (float)blur_n_blades) +
-                                Mathf.Abs((2.00000000f / (float)blur_n_blades) + alpha_offset) *   
-                                (Mathf.Pow(Mathf.Abs(Mathf.Sin(((float)i / (float)blur_n_blades) * par_rotor.b.val * Mathf.PI + rpm_offset)), alpha_pow) * alpha_amplitude + (1f - alpha_amplitude))) *
-                                blur_sample_opacity_scale;
+//                         // calculate and create maximum 360 blades 
+//                         float random_phi = UnityEngine.Random.Range(-(Mathf.PI * 4.0f) / blur_n_blades, (Mathf.PI * 4.0f) / blur_n_blades); // [rad] little variation of blade angle phi to try to break repeating pattern of n_blades
+//                         const float blur_sample_opacity_scale = 0.01f;
+//                         const float mainrotor_sample_opacity = 0.015f;
+//                         for (int i = 0; i < blur_n_blades; i++)
+//                         {  /*  
+// #if UNITY_EDITOR
+//                             SSB_Materials[i].SetFloat("_Metallic", SSB_Material.GetFloat("_Metallic"));
+//                             SSB_Materials[i].SetFloat("_Glossiness", SSB_Material.GetFloat("_Glossiness"));
+// #endif
+//                             // calculate transparency's alpha value for each blade
+//                             float alpha = ((1 - alpha_by_camera_angle) * (10.00000000000f / (float)blur_n_blades) +
+//                                 Mathf.Abs((2.00000000f / (float)blur_n_blades) + alpha_offset) *   
+//                                 (Mathf.Pow(Mathf.Abs(Mathf.Sin(((float)i / (float)blur_n_blades) * par_rotor.b.val * Mathf.PI + rpm_offset)), alpha_pow) * alpha_amplitude + (1f - alpha_amplitude))) *
+//                                 blur_sample_opacity_scale;
 
-                            float sampleOpacity = alpha * fade_disk_transparency * blur_transparency * SSB_BaseOpacity;
-                            if (rotor_type == 0)
-                                sampleOpacity = mainrotor_sample_opacity * blur_transparency * SSB_BaseOpacity;
-                            SSB_Materials[i].ChangeTransparency(sampleOpacity);
- */
-                            float phi = ((float)i / (float)blur_n_blades) * (Mathf.PI * 2.0f); // [rad] rotation around hub
-                            float cyclic_angle = Theta_col * 1.50000000f; // [rad] collectiv signal
-                            cyclic_angle += Mathf.Sin(phi) * flapping_a_s_LH * 1.50000000f; // flapping     angle change occures 90° before flapping, therefore use sin instead of cos
-                            cyclic_angle += Mathf.Cos(phi) * flapping_b_s_LH * 1.50000000f; // flapping
+//                             float sampleOpacity = alpha * fade_disk_transparency * blur_transparency * SSB_BaseOpacity;
+//                             if (rotor_type == 0)
+//                                 sampleOpacity = mainrotor_sample_opacity * blur_transparency * SSB_BaseOpacity;
+//                             SSB_Materials[i].ChangeTransparency(sampleOpacity);
+//  */
+//                             float phi = ((float)i / (float)blur_n_blades) * (Mathf.PI * 2.0f); // [rad] rotation around hub
+//                             float cyclic_angle = Theta_col * 1.50000000f; // [rad] collectiv signal
+//                             cyclic_angle += Mathf.Sin(phi) * flapping_a_s_LH * 1.50000000f; // flapping     angle change occures 90° before flapping, therefore use sin instead of cos
+//                             cyclic_angle += Mathf.Cos(phi) * flapping_b_s_LH * 1.50000000f; // flapping
                            
-                            // rotation order
-                            // 5.) flapping_a_s_LH around z
-                            // 4.) -flapping_b_s_LH around x
-                            // 3.) -cyclic_angle around x
-                            // 2.) phi around y
-                            // 1.) cone_angle around z
-                            Quaternion q = rotordisk_complex.transform.parent.rotation * 
-                                           Quaternion.Euler(-flapping_b_s_LH * Mathf.Rad2Deg, 0f, flapping_a_s_LH * Mathf.Rad2Deg) * 
-                                           Quaternion.Euler(-cyclic_angle * Mathf.Rad2Deg, (phi + random_phi) * Mathf.Rad2Deg, 0f) * 
-                                           Quaternion.Euler(0f, 0f, cone_angle * Mathf.Rad2Deg);
+//                             // rotation order
+//                             // 5.) flapping_a_s_LH around z
+//                             // 4.) -flapping_b_s_LH around x
+//                             // 3.) -cyclic_angle around x
+//                             // 2.) phi around y
+//                             // 1.) cone_angle around z
+//                             Quaternion q = rotordisk_complex.transform.parent.rotation * 
+//                                            Quaternion.Euler(-flapping_b_s_LH * Mathf.Rad2Deg, 0f, flapping_a_s_LH * Mathf.Rad2Deg) * 
+//                                            Quaternion.Euler(-cyclic_angle * Mathf.Rad2Deg, (phi + random_phi) * Mathf.Rad2Deg, 0f) * 
+//                                            Quaternion.Euler(0f, 0f, cone_angle * Mathf.Rad2Deg);
 
-                            // generate mesh
-                            Graphics.DrawMesh(SSB_Mesh, rotordisk_complex.transform.position, q, SSB_Materials[i], 0, null, 0);
-                        }
+//                             // generate mesh
+//                             Graphics.DrawMesh(SSB_Mesh, rotordisk_complex.transform.position, q, SSB_Materials[i], 0, null, 0);
+//                         }
 
 
                     }

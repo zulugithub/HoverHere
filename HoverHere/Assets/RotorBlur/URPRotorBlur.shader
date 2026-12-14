@@ -7,23 +7,13 @@ Shader "HoverHere/URPRotorBlur"
 
         [Header(Reflections and Shading)]
         _SpecColor("Specular Color", Color) = (1, 1, 1, 1)
-        _SpecIntensity("Specular Intensity", Range(0, 100)) = 20.0
-        _EnvReflectionIntensity("Environment Reflection", Range(0, 2)) = 0.25
-        _Smoothness("Reflection Smoothness", Range(0.05, 0.999)) = 0.999
-        _DiffuseStrength("Diffuse Strength", Range(0, 2)) = 0.2
-        _AmbientStrength("Ambient Strength", Range(0, 2)) = 0.1
-
-
-
-        [Header(Manual Spread Alpha)]
-        _InstanceCount("Instance Count", Float) = 2
-        _BladeCount("Blade Count", Float) = 2
-        _SamplesPerBlade("Samples Per Blade", Float) = 1
-        _SampleAlpha("Sample Alpha", Float) = 1
-        _UseInstanceAlphaArray("Use Instance Alpha Array", Float) = 0
-        _CameraAngleAlpha("Camera Angle Alpha", Range(0, 1)) = 1.0
-        _FadeDiskAlpha("Fade Disk Alpha", Range(0, 1)) = 1.0
-        _BlurTransparency("Blur Transparency", Range(0, 1)) = 1.0
+        _SpecIntensity("Specular Intensity", Range(0, 5000)) = 2500.0
+        _SpecSharpness("Specular Sharpness", Range(1, 100000)) = 50000
+        _Smoothness("Reflection Smoothness", Range(0.05, 2.0)) = 1.0
+        _DiffuseStrength("Diffuse Strength", Range(0, 10)) = 5
+        _AmbientStrength("Ambient Strength", Range(0, 1)) = 0.4
+        _EnvReflectionIntensity("Environment Reflection", Range(0, 0.1)) = 0.00
+       // _Alpha("External Rotor Alpha", Range(0, 0.1)) = 0.020
     }
 
     SubShader
@@ -73,7 +63,7 @@ Shader "HoverHere/URPRotorBlur"
                 float2 uv         : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS   : TEXCOORD2;
-                half   instAlpha  : TEXCOORD3;
+                //half   instAlpha  : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -87,35 +77,15 @@ Shader "HoverHere/URPRotorBlur"
 
                 half4  _SpecColor;
                 half   _SpecIntensity;
-                half   _EnvReflectionIntensity;
+                half   _SpecSharpness;
                 half   _Smoothness;
                 half   _DiffuseStrength;
                 half   _AmbientStrength;
+                half   _EnvReflectionIntensity;
 
-                float  _ExternalRotorAlpha; 
-                float  _InstanceCount;
-                float  _BladeCount;
-                float  _SamplesPerBlade;
-                float  _SampleAlpha;
-                float  _UseInstanceAlphaArray;
-                float  _CameraAngleAlpha;
-                float  _FadeDiskAlpha;
-                float  _BlurTransparency;
-                float  _InstanceAlphaArray[MAX_ROTOR_INSTANCES];
+               // float  _Alpha; 
+              //  float  _InstanceAlphaArray[MAX_ROTOR_INSTANCES];
             CBUFFER_END
-
-            half ComputeRotorInstanceAlpha(uint instId)
-            {
-                float perInstance = _SampleAlpha;
-                if (_UseInstanceAlphaArray > 0.5)
-                {
-                    uint clampedId = min(instId, (uint)(MAX_ROTOR_INSTANCES - 1));
-                    perInstance = _InstanceAlphaArray[clampedId];
-                }
-
-                float alpha = perInstance * saturate(_BlurTransparency) * _CameraAngleAlpha * _FadeDiskAlpha * saturate(_ExternalRotorAlpha);
-                return saturate((half)alpha);
-            }
 
             Varyings Vert(Attributes input)
             {
@@ -137,7 +107,6 @@ Shader "HoverHere/URPRotorBlur"
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normInputs.normalWS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                output.instAlpha = ComputeRotorInstanceAlpha(instId);
 
                 return output;
             }
@@ -152,8 +121,8 @@ Shader "HoverHere/URPRotorBlur"
 
                 float3 N = normalize(input.normalWS);
                 float3 V = GetWorldSpaceNormalizeViewDir(input.positionWS);
-                // > 0 means the surface normal is pointing toward the camera
-                half facing = saturate(dot(N, V));
+                // // > 0 means the surface normal is pointing toward the camera
+                // half facing = saturate(dot(N, V));
                 // Optional: completely discard fragments facing away from the camera
                 if (dot(N, V) <= 0.0) discard;
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
@@ -166,7 +135,8 @@ Shader "HoverHere/URPRotorBlur"
 
                 float3 H = normalize(L + V);
                 half NdotH = saturate(dot(N, H));
-                float exponent = lerp(8.0, 180.0, saturate(_Smoothness));
+                //float exponent = lerp(8.0, 500.0, saturate((_SpecSharpness - 0.05) / 1.95));
+                float exponent = max(_SpecSharpness, 1.0);
                 half specPower = pow(max(NdotH, 1e-4), exponent);
                 half3 directSpec = _SpecColor.rgb * mainLight.color * mainLight.shadowAttenuation
                                * specPower * _SpecIntensity;
@@ -177,7 +147,8 @@ Shader "HoverHere/URPRotorBlur"
                 half3 environmentSpec = environment * _SpecColor.rgb * _EnvReflectionIntensity;
 
                 half3 color = diffuse + ambient + directSpec + environmentSpec;
-                half alpha = saturate(texSample.a * _BaseColor.a * input.instAlpha);
+                //half alpha = saturate(texSample.a * _BaseColor.a * saturate(_Alpha));
+                half alpha = saturate(texSample.a * _BaseColor.a);
 
                 return half4(color, alpha);
             }
