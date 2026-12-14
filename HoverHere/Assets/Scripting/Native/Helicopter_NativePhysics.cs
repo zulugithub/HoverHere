@@ -206,26 +206,29 @@ namespace Helisimulator
         /// <summary>
         /// Hands changed parameters to the running simulation (no reset). Main thread only, call it every frame: it does nothing while the parameter
         /// set has not changed. When the change needs a new model (rotor system changed) NeedsRebuild is set and the caller calls Initialize again.
+        /// Returns false when the library rejected the parameters (LastError): the simulation keeps running with the previous ones, and they are
+        /// tried again with the next change of the set.
         /// </summary>
-        public void ApplyParameters(NativeParameterSet parameters)
+        public bool ApplyParameters(NativeParameterSet parameters)
         {
-            if (parameters.Revision == appliedRevision)
+            if (parameters.Revision == appliedRevision || parameters.Revision == rejectedRevision)
             {
-                return;
+                return true;
             }
             lock (sync)
             {
                 if (sim == null)
                 {
-                    return;
+                    return true;
                 }
-                appliedRevision = parameters.Revision;
-                applied = parameters.Values;
-                System.Threading.Volatile.Write(ref timescale, applied.simulation.physics.timescale);
                 try
                 {
                     if (parameters.ApplyLive(sim, out string message))
                     {
+                        // only parameters the library accepted are the "applied" ones (debug display, timescale, Reset)
+                        appliedRevision = parameters.Revision;
+                        applied = parameters.Values;
+                        System.Threading.Volatile.Write(ref timescale, applied.simulation.physics.timescale);
                         LastError = message;
                     }
                     else
@@ -233,13 +236,29 @@ namespace Helisimulator
                         LastError = message;
                         NeedsRebuild = true; // rotor system changed: Helicopter_Main builds a new model
                     }
+                    return true;
                 }
                 catch (Exception e)
                 {
-                    LastError = e.Message;  // invalid parameters: the simulation keeps running with the previous ones
+                    // invalid parameters: the simulation keeps running with the previous ones. The rejected set is still stored in the library
+                    // (a later Reset would build the model with it), so the parameters that worked are handed back.
+                    rejectedRevision = parameters.Revision;
+                    LastError = "parameters not applied: " + e.Message;
+                    try
+                    {
+                        sim.SetParameters(in applied);
+                        sim.UpdateParameters();
+                    }
+                    catch (Exception)
+                    {
+                        // the next Reset rebuilds the model from `applied`
+                    }
+                    return false;
                 }
             }
         }
+
+        private int rejectedRevision = -1;
 
         /// <summary>Sends the ground mesh of the ODE object to the library when it has changed (new scenery). Call from the main thread.</summary>
         public void UpdateGroundMeshIfChanged(Helicopter_ODE ode)
@@ -301,12 +320,24 @@ namespace Helisimulator
             return mesh;
         }
 
-        /// <summary>Places the helicopter at the initial position of the scenery (same call as Helicopter_ODE.Set_Initial_Conditions).</summary>
-        public void Reset(Helicopter_ODE ode)
+        /// <summary>
+        /// Places the helicopter at the initial position of the scenery (same call as Helicopter_ODE.Set_Initial_Conditions). Returns false (reason
+        /// in LastError) when the library refused; the simulation then keeps its state.
+        /// </summary>
+        public bool Reset(Helicopter_ODE ode)
         {
             lock (sync)
             {
-                ResetLocked(ode);
+                try
+                {
+                    ResetLocked(ode);
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    LastError = "reset failed: " + e.Message;
+                    return false;
+                }
             }
         }
 

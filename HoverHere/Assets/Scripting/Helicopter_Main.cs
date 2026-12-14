@@ -617,7 +617,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         {
             native_physics.AttachMechanics(Helicopter_Mainrotor_Mechanics, Helicopter_Tailrotor_Mechanics);
             native_physics.UpdateGroundMeshIfChanged(helicopter_ODE);
-            native_physics.ApplyParameters(native_parameters); // changed parameters (GUI, loaded files) -> running simulation, no reset
+            // changed parameters (GUI, loaded files) -> running simulation, no reset
+            if (!native_physics.ApplyParameters(native_parameters))
+            {
+                UnityEngine.Debug.LogWarning("hoverhere.dll: " + native_physics.LastError);
+                Native_Show_Message("The physics did not accept the changed parameters, it keeps the previous ones:\n" + native_physics.LastError, 10);
+            }
         }
     }
     // ##################################################################################
@@ -740,9 +745,20 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         time = 0; // [sec]
 
         // reset to inintial state in ordinay differetial quations thread
-        helicopter_ODE.Set_Initial_Conditions();
-        if (native_physics != null && native_physics.IsReady)
-            native_physics.Reset(helicopter_ODE);
+        try
+        {
+            helicopter_ODE.Set_Initial_Conditions();
+            if (native_physics != null && native_physics.IsReady && !native_physics.Reset(helicopter_ODE))
+            {
+                UnityEngine.Debug.LogError("hoverhere.dll: " + native_physics.LastError);
+                Native_Show_Message("The physics could not be reset: " + native_physics.LastError, 10);
+            }
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogException(e);
+            Native_Show_Message("The simulation could not be reset: " + e.Message, 10);
+        }
 
         // anti stutter - extrapolation of last two ODE-thread results
         //IO_AntiStutter__Preset_ODE_Thread_Transforms();
