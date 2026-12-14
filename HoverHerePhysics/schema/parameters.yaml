@@ -27,6 +27,7 @@ unity_only:
   heli:
     - "transmitter"
     - "helicopter/name"
+    - "helicopter/pinned_parameters"
     - "helicopter/visual_effects/mainrotor_idle_deformation"
     - "helicopter/visual_effects/mainrotor_running_deformation"
     - "helicopter/visual_effects/mainrotor_blur_transparency"
@@ -43,6 +44,7 @@ unity_only:
     - "helicopter/visual_effects/debug_torque_arrow_scale"
     - "helicopter/visual_effects/vortex_ring_visualize"
   scenery:
+    - "pinned_parameters"
     - "camera_height"
     - "ambient_sound_volume"
     - "initial_position"
