@@ -1422,11 +1422,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     public void UI_Update_Parameter_Settings_UI()
     {
+        // debug lines showing contact forces and helicopter forces/torques (destroyed before the debug lists are rebuilt below)
+        Destroy_Debug_Line_GameObjects();
+
         // take over what the user changed in the UI items of the physics parameters (before anything is rebuilt)
         Native_Push_UI_Edits();
-
-        // debug lines showing contact forces and helicopter forces/torques
-        Destroy_Debug_Line_GameObjects();
 
         // make the edited C# parameter objects the active ones (the physics thread does not read them, see IO_Load_Transmitter_And_Helicopter_Parameter)
         helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
@@ -1727,13 +1727,14 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
 
 
-    // hands the values the user changed in the UI items to the NativeParameterSet (the physics thread gets them with the next ApplyParameters)
+    // hands the values the user changed in the UI items to the NativeParameterSet (the physics thread gets them with the next ApplyParameters).
+    // A changed point list changes the number of debug lines: the caller (UI_Update_Parameter_Settings_UI) destroys the debug lines before and
+    // rebuilds the debug lists and lines after this call.
     void Native_Push_UI_Edits()
     {
         if (native_parameters == null)
             return;
-        if (native_shadow.Push(native_parameters, native_prefs, helicopter_ODE.par_temp, out bool point_list_changed) && point_list_changed)
-            Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
+        native_shadow.Push(native_parameters, native_prefs, helicopter_ODE.par_temp, out bool point_list_changed);
     }
     // ##################################################################################
 
