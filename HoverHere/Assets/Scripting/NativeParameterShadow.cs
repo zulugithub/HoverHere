@@ -1,0 +1,322 @@
+// ############################################################################
+// Free RC helicopter Simulator
+// Bridge between the parameter UI (which works with the stru_float / stru_int / ... items of Helicopter_Parameter.cs) and the physics parameters,
+// which live in the NativeParameterSet (generated from HoverHerePhysics/schema/parameters.yaml).
+//
+//   Build(set, par)   one "shadow" stru_* item per physics parameter, filled from the set; the UI draws and edits these items
+//   Push(set, prefs)  hands the values the user changed in the shadow items to the set (and the per user settings to the PlayerPrefs)
+//
+// The old C# parameter classes still carry the show_in_sim flag (pinned to the overlay) of the physics parameters: it is read from and written
+// back to the item with the same path ("helicopter/mainrotor/R" is par.transmitter_and_helicopter.helicopter.mainrotor.R).
+// ############################################################################
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Reflection;
+using HoverHere.Native;
+using Parameter;
+using UnityEngine;
+
+public sealed class NativeShadowItem
+{
+    public ParamMeta meta;
+    /// <summary>stru_float, stru_int, stru_bool, stru_list, stru_Vector3 or stru_Vector3_list</summary>
+    public stru_hint item;
+    /// <summary>Counterpart in the old C# parameter classes, carries the show_in_sim flag; null if there is none</summary>
+    public stru_hint legacy;
+    /// <summary>The values as shown (float precision, like the UI items), to find out what the user changed</summary>
+    public double[] baseline;
+    public bool baseline_show_in_sim;
+}
+
+public sealed class NativeParameterShadow
+{
+    private static readonly HashSet<string> NativePaths = BuildPaths();
+
+    public readonly List<NativeShadowItem> Items = new List<NativeShadowItem>();
+
+    private static HashSet<string> BuildPaths()
+    {
+        HashSet<string> paths = new HashSet<string>();
+        foreach (ParamMeta meta in ModelParamsMeta.Leaves)
+        {
+            paths.Add(meta.Path);
+        }
+        return paths;
+    }
+
+    /// <summary>True if the parameter at this path ("helicopter/mainrotor/R") is a physics parameter of the NativeParameterSet.</summary>
+    public static bool IsNativePath(string path)
+    {
+        return NativePaths.Contains(path);
+    }
+
+    /// <summary>True if the object (a class of the old C# parameters) holds at least one parameter that is not a physics parameter.</summary>
+    public static bool HasUnityOnlyLeaf(object obj, string path)
+    {
+        if (obj == null)
+        {
+            return false;
+        }
+        Type type = obj.GetType();
+        foreach (PropertyInfo prop in type.GetProperties())
+        {
+            if (prop.GetIndexParameters().Length != 0 || prop.Name == "ExtensionData")
+            {
+                continue;
+            }
+            object value = prop.GetValue(obj);
+            if (value is IList)
+            {
+                return true;
+            }
+            string child = path + "/" + prop.Name;
+            if (value is stru_hint)
+            {
+                if (!IsNativePath(child))
+                {
+                    return true;
+                }
+            }
+            else if (value != null && prop.PropertyType.Assembly == type.Assembly && HasUnityOnlyLeaf(value, child))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void CollectLegacy(object obj, string path, Dictionary<string, stru_hint> map)
+    {
+        if (obj == null)
+        {
+            return;
+        }
+        Type type = obj.GetType();
+        foreach (PropertyInfo prop in type.GetProperties())
+        {
+            if (prop.GetIndexParameters().Length != 0 || prop.Name == "ExtensionData")
+            {
+                continue;
+            }
+            object value = prop.GetValue(obj);
+            if (value is IList)
+            {
+                continue;
+            }
+            string child = path + "/" + prop.Name;
+            if (value is stru_hint hint)
+            {
+                map[child] = hint;
+            }
+            else if (value != null && prop.PropertyType.Assembly == type.Assembly)
+            {
+                CollectLegacy(value, child, map);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // set -> items
+    // ------------------------------------------------------------------------------------------------------------------------------
+    private static double AsFloat(double value)
+    {
+        return (float)value;
+    }
+
+    /// <summary>Rebuilds all items from the current values of the set.</summary>
+    public void Build(NativeParameterSet set, Parameter.Parameter par)
+    {
+        Items.Clear();
+
+        Dictionary<string, stru_hint> legacy = new Dictionary<string, stru_hint>();
+        CollectLegacy(par.simulation, "simulation", legacy);
+        CollectLegacy(par.scenery, "scenery", legacy);
+        CollectLegacy(par.transmitter_and_helicopter.helicopter, "helicopter", legacy);
+        CollectLegacy(par.transmitter_and_helicopter.tuning, "tuning", legacy);
+
+        foreach (ParamMeta meta in ModelParamsMeta.Leaves)
+        {
+            NativeShadowItem entry = new NativeShadowItem();
+            entry.meta = meta;
+            legacy.TryGetValue(meta.Path, out entry.legacy);
+
+            int components = set.ComponentCount(meta);
+            entry.baseline = new double[components];
+            for (int c = 0; c < components; c++)
+            {
+                entry.baseline[c] = meta.Kind == ParamKind.Real || meta.Kind == ParamKind.Vec3 || meta.Kind == ParamKind.Bank || meta.Kind == ParamKind.PointList
+                                        ? AsFloat(set.Get(meta, c))
+                                        : set.Get(meta, c);
+            }
+
+            stru_hint item;
+            switch (meta.Kind)
+            {
+                case ParamKind.Real:
+                    item = new stru_float { val = (float)entry.baseline[0], min = (float)Clamp(meta.Min), max = (float)Clamp(meta.Max) };
+                    break;
+                case ParamKind.Int:
+                    item = new stru_int { val = (int)entry.baseline[0], min = (int)Math.Max(int.MinValue, Clamp(meta.Min)), max = (int)Math.Min(int.MaxValue, Clamp(meta.Max)) };
+                    break;
+                case ParamKind.Bool:
+                    item = new stru_bool { val = entry.baseline[0] != 0.0 };
+                    break;
+                case ParamKind.Enum:
+                    item = new stru_list { val = (int)entry.baseline[0], str = new List<string>(meta.Options) };
+                    break;
+                case ParamKind.Vec3:
+                case ParamKind.Bank:
+                    item = new stru_Vector3 { vect3 = new Vector3((float)entry.baseline[0], (float)entry.baseline[1], (float)entry.baseline[2]) };
+                    break;
+                case ParamKind.PointList:
+                {
+                    List<Vector3> points = new List<Vector3>(components / 3);
+                    for (int i = 0; i + 2 < components; i += 3)
+                    {
+                        points.Add(new Vector3((float)entry.baseline[i], (float)entry.baseline[i + 1], (float)entry.baseline[i + 2]));
+                    }
+                    item = new stru_Vector3_list { vect3 = points };
+                    break;
+                }
+                default:
+                    continue;
+            }
+            item.hint = meta.Doc;
+            item.comment = string.Empty;
+            item.unit = meta.Unit;
+            item.calculated = meta.Calculated;
+            item.save_under_player_prefs = false;  // the per user settings are stored by Push
+            item.show_in_sim = entry.legacy != null && entry.legacy.show_in_sim;
+            entry.item = item;
+            entry.baseline_show_in_sim = item.show_in_sim;
+            Items.Add(entry);
+        }
+    }
+
+    private static double Clamp(double value)
+    {
+        return double.IsNegativeInfinity(value) ? float.MinValue : double.IsPositiveInfinity(value) ? float.MaxValue : value;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // items -> set
+    // ------------------------------------------------------------------------------------------------------------------------------
+    private static double[] Read(NativeShadowItem entry)
+    {
+        switch (entry.item)
+        {
+            case stru_float f:
+                return new double[] { f.val };
+            case stru_int i:
+                return new double[] { i.val };
+            case stru_bool b:
+                return new double[] { b.val ? 1.0 : 0.0 };
+            case stru_list l:
+                return new double[] { l.val };
+            case stru_Vector3 v:
+                return new double[] { v.vect3.x, v.vect3.y, v.vect3.z };
+            case stru_Vector3_list list:
+            {
+                double[] values = new double[3 * list.vect3.Count];
+                for (int k = 0; k < list.vect3.Count; k++)
+                {
+                    values[3 * k] = list.vect3[k].x;
+                    values[3 * k + 1] = list.vect3[k].y;
+                    values[3 * k + 2] = list.vect3[k].z;
+                }
+                return values;
+            }
+            default:
+                return entry.baseline;
+        }
+    }
+
+    /// <summary>The value the user typed: a float shown in the UI as 0.1 is the double 0.1, not 0.10000000149.</summary>
+    private static double ToDouble(ParamMeta meta, double shown)
+    {
+        if (meta.Kind == ParamKind.Real || meta.Kind == ParamKind.Vec3 || meta.Kind == ParamKind.Bank || meta.Kind == ParamKind.PointList)
+        {
+            return double.Parse(((float)shown).ToString("R", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        }
+        return shown;
+    }
+
+    private static bool Same(double[] a, double[] b)
+    {
+        if (a.Length != b.Length)
+        {
+            return false;
+        }
+        for (int i = 0; i < a.Length; i++)
+        {
+            if (a[i] != b[i])
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Writes what the user changed in the items since Build into the set (and the per user settings into `prefs`) and the pinned flags back to
+    /// the old parameter classes. Returns true if a physics value changed; `point_list_changed` tells that a point list (gear, collision points)
+    /// has another content.
+    /// </summary>
+    public bool Push(NativeParameterSet set, IParameterPrefs prefs, out bool point_list_changed)
+    {
+        bool changed = false;
+        point_list_changed = false;
+        foreach (NativeShadowItem entry in Items)
+        {
+            if (entry.item.show_in_sim != entry.baseline_show_in_sim)
+            {
+                if (entry.legacy != null)
+                {
+                    entry.legacy.show_in_sim = entry.item.show_in_sim;
+                }
+                entry.baseline_show_in_sim = entry.item.show_in_sim;
+            }
+
+            if (entry.meta.Calculated)
+            {
+                continue;
+            }
+            double[] current = Read(entry);
+            if (Same(current, entry.baseline))
+            {
+                continue;
+            }
+
+            if (entry.meta.Kind == ParamKind.PointList)
+            {
+                int count = set.SetPointCount(entry.meta, current.Length / 3);
+                point_list_changed = true;
+                for (int c = 0; c < 3 * count; c++)
+                {
+                    set.Set(entry.meta, c, ToDouble(entry.meta, current[c]));
+                }
+            }
+            else
+            {
+                for (int c = 0; c < current.Length; c++)
+                {
+                    if (current[c] != entry.baseline[c])
+                    {
+                        set.Set(entry.meta, c, ToDouble(entry.meta, current[c]));
+                    }
+                }
+            }
+            entry.baseline = current;
+            changed = true;
+
+            if (entry.meta.PlayerPref)
+            {
+                set.SavePref(entry.meta, prefs);
+            }
+        }
+        return changed;
+    }
+}
