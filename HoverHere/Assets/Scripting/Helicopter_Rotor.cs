@@ -131,7 +131,7 @@ namespace Rotor
         //    MMMMMMMM               MMMMMMMM    eeeeeeeeeeeeee            ttttttttttt  hhhhhhh     hhhhhhh   ooooooooooo      ddddddddd   ddddd  sssssssssss   
         // ##################################################################################
         #region methods
-        public void Init_Rotor_Data(bool rotor_disk_complexity, ref Helisimulator.Helicopter_ODE helicopter_ODE, ref GameObject Helicopter_Selected, ref string helicopter_name, stru_rotor par_rotor, string rotor_name, int helicopter_id)
+        public void Init_Rotor_Data(bool rotor_disk_complexity, ref Helisimulator.Helicopter_ODE helicopter_ODE, ref GameObject Helicopter_Selected, ref string helicopter_name, NativeRotorGeometry par_rotor, string rotor_name, int helicopter_id)
         {
             // reset first: this object is reused for every helicopter
             Transform rotor_blur_root = Helicopter_Selected.transform.Find(rotor_name + "_Blur");
@@ -421,7 +421,7 @@ namespace Rotor
 
                 // Set the position of the coordinate system, that holds the 3d-model of the rotor. The rotation (rpm) is done by rotating this
                 // coordiante system around it's orign, but the "localRotation" angle (computation done at "rotate rotor blades") is expressed in unity the helicopters local coordiante system.
-                rotorsystem.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.vect3);
+                rotorsystem.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.ToVector3());
                 // ##################################################################################
 
 
@@ -462,13 +462,13 @@ namespace Rotor
         // ##################################################################################
         // change rotor visibility as a function of rotation velocity
         // ##################################################################################
-        public void Update_Rotor_Visiblitiy(bool rotor_disk_complexity, ref Helisimulator.Helicopter_ODE helicopter_ODE, stru_rotor par_rotor, float Theta_col, ref float omega)
+        public void Update_Rotor_Visiblitiy(bool rotor_disk_complexity, ref Helisimulator.Helicopter_ODE helicopter_ODE, NativeRotorGeometry par_rotor, float Theta_col, ref float omega)
         {
             if (rotor_object != null)
             {
                 const float rotational_speed_where_visiblity_is_full_transparent_const = 800.0f; // [rpm]
 
-                float rotational_speed_where_visiblity_is_full_transparent = rotational_speed_where_visiblity_is_full_transparent_const / par_rotor.b.val; // [rpm]
+                float rotational_speed_where_visiblity_is_full_transparent = rotational_speed_where_visiblity_is_full_transparent_const / par_rotor.b; // [rpm]
                 float rotor_disk_transparency = (1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val);  // [0...1]
                 float normalized_speed_for_rotorvisibility, fade_disk_transparency, fade_blade_transparency;
 
@@ -523,7 +523,7 @@ namespace Rotor
         // ##################################################################################
         // rotor and stall sound 
         // ##################################################################################   [rad/sec]
-        public void Update_Rotor_Audio(int mainrotor0_tailrotor1, ref Helisimulator.Helicopter_ODE helicopter_ODE, ref GameObject helicopters_available, stru_rotor rotor, ref float omega, Vector3 position, Vector3 velocity, float rotor_sound_recorded_rpm, float sound_volume_rotor, float sound_volume_rotor_stall, bool gl_pause_flag)
+        public void Update_Rotor_Audio(int mainrotor0_tailrotor1, ref Helisimulator.Helicopter_ODE helicopter_ODE, ref GameObject helicopters_available, NativeRotorGeometry rotor, ref float omega, Vector3 position, Vector3 velocity, float rotor_sound_recorded_rpm, float sound_volume_rotor, float sound_volume_rotor_stall, bool gl_pause_flag)
         {
             if (rotor_object != null)
             {
@@ -544,12 +544,12 @@ namespace Rotor
 
                     rotor_audio_source_rotor.volume = Helper.Step(Mathf.Abs(omega), rotor_sound_recorded_rpm * 6 * Mathf.Deg2Rad * 0.010000000000f, 0, rotor_sound_recorded_rpm * 6 * Mathf.Deg2Rad * 0.600000000000f, rotation_factor);   // reduce at very low rpm the sound volume
                     rotor_audio_source_rotor.volume *= sound_volume_rotor;
-                    rotor_audio_source_rotor.volume *= (helicopter_ODE.par.transmitter_and_helicopter.helicopter.sound_volume.val / 100f) * pause_activated_reduces_audio_volume * (helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f);
+                    rotor_audio_source_rotor.volume *= ((float)helicopter_ODE.native_parameters.Values.helicopter.sound_volume / 100f) * pause_activated_reduces_audio_volume * (helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f);
 
                     if (mainrotor0_tailrotor1==1) // TODO remove and add parameter to paramter-list
                     {
                         // conical volume control
-                        Vector3 audio_cone_direction_motor_L = Helper.ConvertLeftHandedToRightHandedVector(rotor.dirLH.vect3); // in heli's local coordinate system - L, (left handed)        TODO into paramerter
+                        Vector3 audio_cone_direction_motor_L = Helper.ConvertLeftHandedToRightHandedVector(rotor.dirLH.ToVector3()); // in heli's local coordinate system - L, (left handed)        TODO into paramerter
                         var audio_cone_direction_motor_R = helicopters_available.transform.TransformDirection(audio_cone_direction_motor_L); // world coordiante system - R, (left handed)
                         float audio_cone_angle = Vector3.Angle(-helicopters_available.transform.position, audio_cone_direction_motor_R); // [deg] angle between two vector
                         float audio_volume = Helper.Step(audio_cone_angle, 20f, 1.00f, 60f, 0.20f, 120f, 160f, 1.00f); // smooth transition  TODO into paramerter
@@ -579,12 +579,12 @@ namespace Rotor
         // ##################################################################################
         // complete rotor rotation (rotor shaft and mechanic with blades, but without rotordisk)
         // ##################################################################################
-        public void Update_Rotor_Rotation(stru_rotor par_rotor, ref float Omega)
+        public void Update_Rotor_Rotation(NativeRotorGeometry par_rotor, ref float Omega)
         {
             if (rotorsystem != null)
                 rotorsystem.transform.localRotation =
-                  Quaternion.AngleAxis(Omega * Mathf.Rad2Deg, Helper.ConvertRightHandedToLeftHandedVector(par_rotor.dirLH.vect3)) *
-                  (Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.vect3)));
+                  Quaternion.AngleAxis(Omega * Mathf.Rad2Deg, Helper.ConvertRightHandedToLeftHandedVector(par_rotor.dirLH.ToVector3())) *
+                  (Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.ToVector3())));
         }
         // ##################################################################################
 
@@ -594,7 +594,7 @@ namespace Rotor
         // ##################################################################################
         // pass the rotor state to the RotorBlurController (angles in deg, same tilt convention as the rotor disk below)
         // ##################################################################################
-        private void Update_Rotor_Blur_Controller(bool rotor_disk_complexity, int rotor_type, Helisimulator.Helicopter_ODE helicopter_ODE, stru_rotor par_rotor, float omega, float Omega, float flapping_a_s_LH, float flapping_b_s_LH, float cone_angle)
+        private void Update_Rotor_Blur_Controller(bool rotor_disk_complexity, int rotor_type, Helisimulator.Helicopter_ODE helicopter_ODE, NativeRotorGeometry par_rotor, float omega, float Omega, float flapping_a_s_LH, float flapping_b_s_LH, float cone_angle)
         {
             if (rotor_blur_controller == null)
                 return;
@@ -608,8 +608,8 @@ namespace Rotor
 
             // same placement as the rotor model: position and orientation of the rotor axis from the parameters
             blur_object.transform.SetLocalPositionAndRotation(
-                Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.vect3),
-                Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.vect3)));
+                Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.ToVector3()),
+                Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.ToVector3())));
 
             // collective pitch, in BEMT mode the mean of the virtual blade angles
             float blade_angle = rotor_type == 0 ? helicopter_ODE.ODEDebug.Theta_col_mr :
@@ -630,7 +630,7 @@ namespace Rotor
         // ##################################################################################
         // rotor deformation
         // ##################################################################################
-        public void Update_Rotor_Deformation(bool rotor_disk_complexity, int rotor_type, ref Helisimulator.Helicopter_ODE helicopter_ODE, stru_rotor par_rotor, float flapping_a_s_LH, float flapping_b_s_LH, float omega, float Omega, float Theta_col, Camera camera)
+        public void Update_Rotor_Deformation(bool rotor_disk_complexity, int rotor_type, ref Helisimulator.Helicopter_ODE helicopter_ODE, NativeRotorGeometry par_rotor, float flapping_a_s_LH, float flapping_b_s_LH, float omega, float Omega, float Theta_col, Camera camera)
         {
             if (rotor_object != null)
             {
@@ -658,7 +658,7 @@ namespace Rotor
                 }
 
                 // tailrotor should not have cone angle (only in tandem rotor config)
-                if ((rotor_type>0) && (helicopter_ODE.par.transmitter_and_helicopter.helicopter.rotor_systems_configuration.val==0))
+                if ((rotor_type>0) && (helicopter_ODE.native_parameters.Values.helicopter.rotor_systems_configuration==0))
                 {
                     cone_angle = 0; 
                 }
@@ -691,7 +691,7 @@ namespace Rotor
                         //rotordisk_deforming_mesh.RecalculateNormals();
 
                         // tilting due to flapping of rotor disk
-                        Quaternion rotor_axis_orientation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.vect3));
+                        Quaternion rotor_axis_orientation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.ToVector3()));
                         rotordisk.transform.localRotation =
                             Quaternion.Euler(-flapping_b_s_LH * Mathf.Rad2Deg, 0f, flapping_a_s_LH * Mathf.Rad2Deg) *
                             rotor_axis_orientation; // Unity uses left handed Euler rotation, space fixed = extrinsic S312 (= intrinsic = body fixed B213)  
@@ -718,7 +718,7 @@ namespace Rotor
                      
                         // if rpm is very low, hide rotor
                         const float rotational_speed_where_visiblity_is_full_transparent_const = 550.0f; // [rpm]
-                        float rotational_speed_where_visiblity_is_full_transparent = rotational_speed_where_visiblity_is_full_transparent_const / par_rotor.b.val; // [rpm]
+                        float rotational_speed_where_visiblity_is_full_transparent = rotational_speed_where_visiblity_is_full_transparent_const / par_rotor.b; // [rpm]
                         float normalized_speed_for_rotorvisibility = Mathf.Clamp(Mathf.Abs(omega) / (rotational_speed_where_visiblity_is_full_transparent * Common.Helper.Rpm_to_RadPerSec), 0.00f, 1f);
                         float fade_disk_transparency = Helper.Step(normalized_speed_for_rotorvisibility, 0.6f, 0, 1.0f, 1);
 
@@ -727,11 +727,11 @@ namespace Rotor
                         float rpm_offset = -Omega / 10.0000000000000f; //
 
                         // tailrotor should have rotation offset (important for tandem rotors)
-                        if ((rotor_type > 0) && (helicopter_ODE.par.transmitter_and_helicopter.helicopter.rotor_systems_configuration.val == 1))
+                        if ((rotor_type > 0) && (helicopter_ODE.native_parameters.Values.helicopter.rotor_systems_configuration == 1))
                             rpm_offset += Mathf.PI * 0.5f;
 
-                        rotordisk_complex.transform.parent.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.vect3));
-                        rotordisk_complex.transform.parent.localPosition = Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.vect3);
+                        rotordisk_complex.transform.parent.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.ToVector3()));
+                        rotordisk_complex.transform.parent.localPosition = Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.ToVector3());
 
                         // tune values with parameter
                         float blur_rpm_factor = 1, blur_transparency = 1, blur_n_blades = 180;

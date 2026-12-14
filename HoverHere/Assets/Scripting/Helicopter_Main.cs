@@ -731,10 +731,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         Reset_Animation_Wheels(Wheels_Status_Variants.lowered);
 
         // reset pusher propeller at Chayenne tail or Airwolf's rocket booster
-        if (helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.propeller.rotor_exists.val)
+        if ((native_parameters.Values.helicopter.propeller.rotor_exists != 0))
             u_inputs[4] = 0;
 
-        if (helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.booster.booster_exists.val)
+        if ((native_parameters.Values.helicopter.booster.booster_exists != 0))
         {
             u_inputs[5] = 0;
 
@@ -982,7 +982,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         helicopter_setup_missile_gameobject = Resources.Load(setup_foldername + "Prefabs/" + helicopter_name + "_setup_00" + helicopter_canopy_material_ID + "_Missile Variant", typeof(GameObject)) as GameObject;
 
         u_inputs[5] = 0;
-        if (helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.booster.booster_exists.val)
+        if ((native_parameters.Values.helicopter.booster.booster_exists != 0))
         {
             Transform go_;
             GameObject Helicopter_Selected_ = helicopters_available.transform.Find(helicopter_name).gameObject;
@@ -1682,6 +1682,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             HoverHere.Native.HoverHereParams.EnsureCompatible();
             native_parameters = new HoverHere.Native.NativeParameterSet();
             native_parameters.LoadPrefs(new Helisimulator.UnityPlayerPrefs());
+            helicopter_ODE.native_parameters = native_parameters;
             UnityEngine.Debug.Log("hoverhere.dll parameter schema OK (" + HoverHere.Native.HoverHereParams.LibrarySchemaFingerprint + ", " + HoverHere.Native.HoverHereParams.LibraryStructSize + " bytes)");
         }
         catch (System.Exception e)
@@ -2224,8 +2225,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
                 // enable wheel brake and speed brake, if helicopter has landing-gears to avoid rolling after startup
-                if (helicopter_ODE.par.transmitter_and_helicopter.helicopter.collision.positions_left_type.val == 1 ||
-                   helicopter_ODE.par.transmitter_and_helicopter.helicopter.collision.positions_right_type.val == 1) // 0:skids 1:gear 
+                if (native_parameters.Values.helicopter.collision.positions_left_type == 1 ||
+                   native_parameters.Values.helicopter.collision.positions_right_type == 1) // 0:skids 1:gear 
                 {
                     // enable wheel brake
                     if (helicopter_ODE.par.simulation.gameplay.wheel_brake_on_after_heli_change.val)
@@ -2287,8 +2288,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 if (Mainrotor_Mechanics_Model != null)
                 {
                     Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available = true;
-                    Mainrotor_Mechanics_Model.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor.posLH.vect3);
-                    Mainrotor_Mechanics_Model.transform.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor.oriLH.vect3));
+                    Mainrotor_Mechanics_Model.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.mainrotor.posLH.ToVector3());
+                    Mainrotor_Mechanics_Model.transform.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(native_parameters.Values.helicopter.mainrotor.oriLH.ToVector3()));
                 }
                 else
                 {
@@ -2305,8 +2306,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 if (Tailrotor_Mechanics_Model != null)
                 {
                     Helicopter_Tailrotor_Mechanics.rotor_3d_mechanics_geometry_available = true;
-                    Tailrotor_Mechanics_Model.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(helicopter_ODE.par.transmitter_and_helicopter.helicopter.tailrotor.posLH.vect3);
-                    Tailrotor_Mechanics_Model.transform.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(helicopter_ODE.par.transmitter_and_helicopter.helicopter.tailrotor.oriLH.vect3));
+                    Tailrotor_Mechanics_Model.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.tailrotor.posLH.ToVector3());
+                    Tailrotor_Mechanics_Model.transform.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(native_parameters.Values.helicopter.tailrotor.oriLH.ToVector3()));
                 }
                 else
                 {
@@ -2355,9 +2356,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             rotor_disk_complexity = helicopter_ODE.par_temp.simulation.graphic_quality_VR.rotor_disk_complexity_VR.val;
 
         helicopter_object = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.GetChild(0).gameObject;
-        mainrotor_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor, "Mainrotor", helicopter_id);
-        tailrotor_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, helicopter_ODE.par.transmitter_and_helicopter.helicopter.tailrotor, "Tailrotor", helicopter_id);
-        propeller_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, helicopter_ODE.par.transmitter_and_helicopter.helicopter.propeller, "Propeller", helicopter_id);
+        mainrotor_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.mainrotor), "Mainrotor", helicopter_id);
+        tailrotor_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.tailrotor), "Tailrotor", helicopter_id);
+        propeller_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.propeller), "Propeller", helicopter_id);
 
 
         // list of materials 
@@ -2654,7 +2655,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // 
         // ##################################################################################
         // game timescale,... (ODE has its independent calculation)
-        Time.timeScale = helicopter_ODE.par.simulation.physics.timescale.val;
+        Time.timeScale = (float)native_parameters.Values.simulation.physics.timescale;
 
         //int v_sync = Helper.Clamp(helicopter_ODE.par.simulation.v_sync);
         //if (v_sync != v_sync_old)
@@ -2749,7 +2750,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // frame FixedUpdate() is called. 
         if (QualitySettings.vSyncCount > 0) // if V_sync on
         {
-            Time.fixedDeltaTime = (float)(refresh_rate_sec * 1  * (double)helicopter_ODE.par.simulation.physics.timescale.val);
+            Time.fixedDeltaTime = (float)(refresh_rate_sec * 1  * (double)(float)native_parameters.Values.simulation.physics.timescale);
         }
         else
         {
@@ -3125,7 +3126,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
                     if (UnityEngine.InputSystem.Keyboard.current.bKey.wasPressedThisFrame)
                     {
-                        if (helicopter_ODE.par.transmitter_and_helicopter.helicopter.collision.positions_left_type.val == 1)  // 1:gear  0: skids
+                        if (native_parameters.Values.helicopter.collision.positions_left_type == 1)  // 1:gear  0: skids
                         {
                             // wheel brake
                             if (wheel_brake_status == Wheel_Brake_Status_Variants.disabled)
@@ -3263,10 +3264,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     // pusher propeller at Chayenne tail or Airwolf's rocket booster
                     if (UnityEngine.InputSystem.Keyboard.current.upArrowKey.wasPressedThisFrame)
                     {
-                        if (helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.propeller.rotor_exists.val)
+                        if ((native_parameters.Values.helicopter.propeller.rotor_exists != 0))
                             u_inputs[4] = 1;
 
-                        if (helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.booster.booster_exists.val && helicopter_canopy_material_ID==0)
+                        if ((native_parameters.Values.helicopter.booster.booster_exists != 0) && helicopter_canopy_material_ID==0)
                         {
                             u_inputs[5] = 1;
 
@@ -3288,10 +3289,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     if (UnityEngine.InputSystem.Keyboard.current.leftArrowKey.wasPressedThisFrame || UnityEngine.InputSystem.Keyboard.current.rightArrowKey.wasPressedThisFrame)
                     {
 
-                        if (helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.propeller.rotor_exists.val)
+                        if ((native_parameters.Values.helicopter.propeller.rotor_exists != 0))
                             u_inputs[4] = 0;
 
-                        if (helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.booster.booster_exists.val)
+                        if ((native_parameters.Values.helicopter.booster.booster_exists != 0))
                         {
                             u_inputs[5] = 0;
 
@@ -3308,7 +3309,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     }
                     if (UnityEngine.InputSystem.Keyboard.current.downArrowKey.wasPressedThisFrame)
                     {
-                        if (helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.propeller.rotor_exists.val)
+                        if ((native_parameters.Values.helicopter.propeller.rotor_exists != 0))
                             u_inputs[4] = -1;
                     }
 
@@ -3863,15 +3864,15 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
                 // add an y-offset to the collision points for the landing gear collision detection, if the landing gear gets raised.
                 float smoothTime; // [s]
-                smoothTime = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_gear.val + helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_bay.val;
+                smoothTime = (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_gear + (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_bay;
                 helicopter_ODE.collision_positions_landing_gear_left_rising_offset = Mathf.SmoothDamp(helicopter_ODE.collision_positions_landing_gear_left_rising_offset, collision_positions_landing_gear_left_rising_offset_target, ref collision_positions_landing_gear_left_rising_offset_velocity, smoothTime);
-                smoothTime = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_gear.val + helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_bay.val;
+                smoothTime = (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_gear + (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_bay;
                 helicopter_ODE.collision_positions_landing_gear_right_rising_offset = Mathf.SmoothDamp(helicopter_ODE.collision_positions_landing_gear_right_rising_offset, collision_positions_landing_gear_right_rising_offset_target, ref collision_positions_landing_gear_right_rising_offset_velocity, smoothTime);
-                smoothTime = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_gear.val + helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_bay.val; // todo TAIL-wheel
+                smoothTime = (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_gear + (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_bay; // todo TAIL-wheel
                 helicopter_ODE.collision_positions_landing_gear_steering_center_rising_offset = Mathf.SmoothDamp(helicopter_ODE.collision_positions_landing_gear_steering_center_rising_offset, collision_positions_landing_gear_steering_center_rising_offset_target, ref collision_positions_landing_gear_steering_center_rising_offset_velocity, smoothTime);
-                smoothTime = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_gear.val + helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_bay.val; // todo TAIL-wheel
+                smoothTime = (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_gear + (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_bay; // todo TAIL-wheel
                 helicopter_ODE.collision_positions_landing_gear_steering_left_rising_offset = Mathf.SmoothDamp(helicopter_ODE.collision_positions_landing_gear_steering_left_rising_offset, collision_positions_landing_gear_steering_left_rising_offset_target, ref collision_positions_landing_gear_steering_left_rising_offset_velocity, smoothTime);
-                smoothTime = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_gear.val + helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_transition_time_bay.val; // todo TAIL-wheel
+                smoothTime = (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_gear + (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_transition_time_bay; // todo TAIL-wheel
                 helicopter_ODE.collision_positions_landing_gear_steering_right_rising_offset = Mathf.SmoothDamp(helicopter_ODE.collision_positions_landing_gear_steering_right_rising_offset, collision_positions_landing_gear_steering_right_rising_offset_target, ref collision_positions_landing_gear_steering_right_rising_offset_velocity, smoothTime);
 
 
@@ -3913,12 +3914,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 }
 
                 // wheel/gear rotation 
-                float wheel_radius = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.landing_gear_main_radius.val; //[m] TODO seams that diameter has to be entered here, but why???
+                float wheel_radius = (float)native_parameters.Values.helicopter.visual_effects.landing_gear_main_radius; //[m] TODO seams that diameter has to be entered here, but why???
                 if (wheel_radius > 0)
                 {
-                    if (helicopter_ODE.par.transmitter_and_helicopter.helicopter.collision.positions_left_type.val == 1) // [0:skids, 1:gear] 
+                    if (native_parameters.Values.helicopter.collision.positions_left_type == 1) // [0:skids, 1:gear] 
                         animator_wheels_left.SetFloat("Wheel_Rolling", Mathf.Abs(((helicopter_ODE.wheel_rolling_distance_left - 10000) / ((2 * wheel_radius * Mathf.PI)))) % 1.0f);
-                    if (helicopter_ODE.par.transmitter_and_helicopter.helicopter.collision.positions_right_type.val == 1) // [0:skids, 1:gear] 
+                    if (native_parameters.Values.helicopter.collision.positions_right_type == 1) // [0:skids, 1:gear] 
                         animator_wheels_right.SetFloat("Wheel_Rolling", Mathf.Abs(((helicopter_ODE.wheel_rolling_distance_right - 10000) / ((2 * wheel_radius * Mathf.PI)))) % 1.0f);
                     if (animator_wheels_steering_center != null)
                         animator_wheels_steering_center.SetFloat("Wheel_Rolling", Mathf.Abs(((helicopter_ODE.wheel_rolling_distance_steering_center - 10000) / ((2 * wheel_radius * Mathf.PI)))) % 1.0f);
@@ -4068,13 +4069,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             current_mo = (float)helicopter_ODE.I_mo; // [A]
             omega_mo = (float)helicopter_ODE.x_states[17] * RIGHT2LEFT_HANDED; // [rad/sec] brushless motor rotation speed
             omega_mr = (float)helicopter_ODE.x_states[19] * RIGHT2LEFT_HANDED; // [rad/sec] mainrotor rotation speed 
-            omega_tr = ((float)helicopter_ODE.x_states[19] / helicopter_ODE.par.transmitter_and_helicopter.helicopter.transmission.n_mr2tr.val) * RIGHT2LEFT_HANDED; // [rad/sec] tailrotor rotation speed 
-            omega_pr = ((float)helicopter_ODE.x_states[19] / helicopter_ODE.par.transmitter_and_helicopter.helicopter.transmission.n_mr2pr.val) * RIGHT2LEFT_HANDED; // [rad/sec] propeller rotation speed 
+            omega_tr = ((float)helicopter_ODE.x_states[19] / (float)native_parameters.Values.helicopter.transmission.n_mr2tr) * RIGHT2LEFT_HANDED; // [rad/sec] tailrotor rotation speed 
+            omega_pr = ((float)helicopter_ODE.x_states[19] / (float)native_parameters.Values.helicopter.transmission.n_mr2pr) * RIGHT2LEFT_HANDED; // [rad/sec] propeller rotation speed 
 
             Omega_mo_ += (float)helicopter_ODE.x_states[17] * Time.deltaTime * RIGHT2LEFT_HANDED; // [rad]      [rad/sec] brushless motor rotational speed, integrated here. Do not use x_states[18]==Omega_mo, because during freewheeling motor angle Omega_mo (times gearbox) is set to mainrotor rotation angle.
             Omega_mr = (float)helicopter_ODE.x_states[20] * RIGHT2LEFT_HANDED; // [rad] mainrotor rotation angle
-            Omega_tr = ((float)helicopter_ODE.x_states[20] / helicopter_ODE.par.transmitter_and_helicopter.helicopter.transmission.n_mr2tr.val) * RIGHT2LEFT_HANDED; // [rad] tailrotor rotation angle 
-            Omega_pr = ((float)helicopter_ODE.x_states[20] / helicopter_ODE.par.transmitter_and_helicopter.helicopter.transmission.n_mr2pr.val) * RIGHT2LEFT_HANDED; // [rad] propeller rotation angle 
+            Omega_tr = ((float)helicopter_ODE.x_states[20] / (float)native_parameters.Values.helicopter.transmission.n_mr2tr) * RIGHT2LEFT_HANDED; // [rad] tailrotor rotation angle 
+            Omega_pr = ((float)helicopter_ODE.x_states[20] / (float)native_parameters.Values.helicopter.transmission.n_mr2pr) * RIGHT2LEFT_HANDED; // [rad] propeller rotation angle 
             // ##################################################################################
 
 
@@ -4244,9 +4245,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         // rotate rotor model (shaft with blades)
         // ##################################################################################
-        mainrotor_object.Update_Rotor_Rotation(helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor, ref Omega_mr);
-        tailrotor_object.Update_Rotor_Rotation(helicopter_ODE.par.transmitter_and_helicopter.helicopter.tailrotor, ref Omega_tr);
-        propeller_object.Update_Rotor_Rotation(helicopter_ODE.par.transmitter_and_helicopter.helicopter.propeller, ref Omega_pr);
+        mainrotor_object.Update_Rotor_Rotation(NativeRotorGeometry.From(native_parameters.Values.helicopter.mainrotor), ref Omega_mr);
+        tailrotor_object.Update_Rotor_Rotation(NativeRotorGeometry.From(native_parameters.Values.helicopter.tailrotor), ref Omega_tr);
+        propeller_object.Update_Rotor_Rotation(NativeRotorGeometry.From(native_parameters.Values.helicopter.propeller), ref Omega_pr);
         // ##################################################################################
 
 
@@ -4255,9 +4256,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         // change rotor visiblitiy as a function of rotation velocity
         // ##################################################################################
-        mainrotor_object.Update_Rotor_Visiblitiy(rotor_disk_complexity, ref helicopter_ODE, helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor, (float)helicopter_ODE.Theta_col_mr, ref omega_mr);
-        tailrotor_object.Update_Rotor_Visiblitiy(rotor_disk_complexity, ref helicopter_ODE, helicopter_ODE.par.transmitter_and_helicopter.helicopter.tailrotor, (float)helicopter_ODE.Theta_col_tr, ref omega_tr);
-        propeller_object.Update_Rotor_Visiblitiy(rotor_disk_complexity, ref helicopter_ODE, helicopter_ODE.par.transmitter_and_helicopter.helicopter.propeller, (float)helicopter_ODE.Theta_col_pr, ref omega_pr);
+        mainrotor_object.Update_Rotor_Visiblitiy(rotor_disk_complexity, ref helicopter_ODE, NativeRotorGeometry.From(native_parameters.Values.helicopter.mainrotor), (float)helicopter_ODE.Theta_col_mr, ref omega_mr);
+        tailrotor_object.Update_Rotor_Visiblitiy(rotor_disk_complexity, ref helicopter_ODE, NativeRotorGeometry.From(native_parameters.Values.helicopter.tailrotor), (float)helicopter_ODE.Theta_col_tr, ref omega_tr);
+        propeller_object.Update_Rotor_Visiblitiy(rotor_disk_complexity, ref helicopter_ODE, NativeRotorGeometry.From(native_parameters.Values.helicopter.propeller), (float)helicopter_ODE.Theta_col_pr, ref omega_pr);
         // ##################################################################################
 
 
@@ -4273,8 +4274,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         }
         if (maingear_to_rotate != null)
         {
-            maingear_to_rotate.transform.localRotation = Quaternion.AngleAxis(Omega_mo_ * helicopter_ODE.par.transmitter_and_helicopter.helicopter.transmission.n_mo2mr.val * Mathf.Rad2Deg, Helper.ConvertRightHandedToLeftHandedVector(helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor.dirLH.vect3)) *
-                  (Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor.oriLH.vect3))); // [deg]
+            maingear_to_rotate.transform.localRotation = Quaternion.AngleAxis(Omega_mo_ * (float)native_parameters.Values.helicopter.transmission.n_mo2mr * Mathf.Rad2Deg, Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.mainrotor.dirLH.ToVector3())) *
+                  (Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(native_parameters.Values.helicopter.mainrotor.oriLH.ToVector3()))); // [deg]
         }
         // ##################################################################################
 
@@ -4284,8 +4285,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         // heli- and stall sound 
         // ##################################################################################
-        mainrotor_object.Update_Rotor_Audio(0, ref helicopter_ODE, ref helicopters_available, helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor, ref omega_mr, position, velocity, helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor_sound_recorded_rpm.val, helicopter_ODE.sound_volume_mainrotor, helicopter_ODE.sound_volume_mainrotor_stall, gl_pause_flag);
-        tailrotor_object.Update_Rotor_Audio(1, ref helicopter_ODE, ref helicopters_available, helicopter_ODE.par.transmitter_and_helicopter.helicopter.tailrotor, ref omega_tr, position, velocity, helicopter_ODE.par.transmitter_and_helicopter.helicopter.tailrotor_sound_recorded_rpm.val, helicopter_ODE.sound_volume_tailrotor, helicopter_ODE.sound_volume_tailrotor_stall, gl_pause_flag);
+        mainrotor_object.Update_Rotor_Audio(0, ref helicopter_ODE, ref helicopters_available, NativeRotorGeometry.From(native_parameters.Values.helicopter.mainrotor), ref omega_mr, position, velocity, (float)native_parameters.Values.helicopter.mainrotor_sound_recorded_rpm, helicopter_ODE.sound_volume_mainrotor, helicopter_ODE.sound_volume_mainrotor_stall, gl_pause_flag);
+        tailrotor_object.Update_Rotor_Audio(1, ref helicopter_ODE, ref helicopters_available, NativeRotorGeometry.From(native_parameters.Values.helicopter.tailrotor), ref omega_tr, position, velocity, (float)native_parameters.Values.helicopter.tailrotor_sound_recorded_rpm, helicopter_ODE.sound_volume_tailrotor, helicopter_ODE.sound_volume_tailrotor_stall, gl_pause_flag);
         //propeller_object.Update_Rotor_Audio(ref helicopter_ODE,  ref omega_pr, position, velocity, gl_pause_flag);
         // ##################################################################################
 
@@ -4297,7 +4298,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         audio_source_motor.velocityUpdateMode = AudioVelocityUpdateMode.Dynamic; // unity's doppler effect 
 
-        audio_source_motor.pitch = Mathf.Abs((omega_mo / (helicopter_ODE.par.transmitter_and_helicopter.helicopter.transmission.n_mo2mr.val)) / (helicopter_ODE.par.transmitter_and_helicopter.helicopter.motor_sound_recorded_rpm.val * 6 * Mathf.Deg2Rad));
+        audio_source_motor.pitch = Mathf.Abs((omega_mo / ((float)native_parameters.Values.helicopter.transmission.n_mo2mr)) / ((float)native_parameters.Values.helicopter.motor_sound_recorded_rpm * 6 * Mathf.Deg2Rad));
         audio_source_motor.volume = audio_source_motor.pitch * Helper.Step(Mathf.Abs(current_mo), 0, 0.700000000000f, 30.000000000000f, 1.0f ); // TODO into parameter
 
         // unity's doppler effect still sounds weird in build therefore a custum equation is implemented here (doppler effect has to be set to 0 in unity)
@@ -4327,7 +4328,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         
         // limit sound by master volume settings
         float pause_activated_reduces_audio_volume = gl_pause_flag ? 0.0f : 1.0f;
-        audio_source_motor.volume *= (helicopter_ODE.par.transmitter_and_helicopter.helicopter.sound_volume.val / 100f) * pause_activated_reduces_audio_volume * (helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f);
+        audio_source_motor.volume *= ((float)native_parameters.Values.helicopter.sound_volume / 100f) * pause_activated_reduces_audio_volume * (helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f);
         
         ambient_audio_source.volume = (helicopter_ODE.par.scenery.ambient_sound_volume.val / 100f) * (helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f);  //  * opened_parameter_menu_reduced_audio_volume
         // ##################################################################################
@@ -4372,11 +4373,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         // mainrotorblades deformation 
         // ##################################################################################
-        mainrotor_object.Update_Rotor_Deformation(rotor_disk_complexity, 0, ref helicopter_ODE, (stru_rotor)helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor, 
+        mainrotor_object.Update_Rotor_Deformation(rotor_disk_complexity, 0, ref helicopter_ODE, NativeRotorGeometry.From(native_parameters.Values.helicopter.mainrotor), 
             flapping_a_s_mr_L, flapping_b_s_mr_L, omega_mr, Omega_mr, (float)helicopter_ODE.Theta_col_mr, main_camera);
-        tailrotor_object.Update_Rotor_Deformation(rotor_disk_complexity, 1,ref helicopter_ODE, (stru_rotor)helicopter_ODE.par.transmitter_and_helicopter.helicopter.tailrotor, 
+        tailrotor_object.Update_Rotor_Deformation(rotor_disk_complexity, 1,ref helicopter_ODE, NativeRotorGeometry.From(native_parameters.Values.helicopter.tailrotor), 
             flapping_a_s_tr_L, flapping_b_s_tr_L, omega_tr, Omega_tr, (float)helicopter_ODE.Theta_col_tr, main_camera);
-        propeller_object.Update_Rotor_Deformation(rotor_disk_complexity, 2,ref helicopter_ODE, (stru_rotor)helicopter_ODE.par.transmitter_and_helicopter.helicopter.propeller,
+        propeller_object.Update_Rotor_Deformation(rotor_disk_complexity, 2,ref helicopter_ODE, NativeRotorGeometry.From(native_parameters.Values.helicopter.propeller),
             flapping_a_s_pr_L, flapping_b_s_pr_L, omega_pr, Omega_pr, (float)helicopter_ODE.Theta_col_pr, main_camera);
         // ##################################################################################         
 
@@ -4395,7 +4396,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             //Helicopter_Rotor_Physics.Rotor_Disc_BEMT_Calculations(ref helicopter_ODE, (stru_rotor)helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor, mainrotor_object.rotordisk_BEMT, ref T_stiffLR_CH, ref T_stiffLR_LD);
 
             // mainrotor_object.rotordisk_BEMT...
-            mainrotor_object.rotordisk.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor.posLH.vect3);
+            mainrotor_object.rotordisk.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.mainrotor.posLH.ToVector3());
             Quaternion rotation_LD = mainrotor_object.rotordisk.transform.rotation;
             rotation_LD.w = (float)helicopter_ODE.x_states[31]; // [-] w
             rotation_LD.x = (float)helicopter_ODE.x_states[32]; // [-] x
@@ -4519,7 +4520,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         if (ui_debug_panel_state > 1)
         {
             // ci = sqrt( (T/A) * 1/(2*tho) )
-            float vi_theoretical_hover = Mathf.Sqrt((helicopter_ODE.par.transmitter_and_helicopter.helicopter.mass_total.val * 9.81f) / (Mathf.Pow(helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor.R.val, 2) * Mathf.PI) * (1 / (2.0f * helicopter_ODE.par.scenery.weather.rho_air.val)));
+            float vi_theoretical_hover = Mathf.Sqrt(((float)native_parameters.Values.helicopter.mass_total * 9.81f) / (Mathf.Pow((float)native_parameters.Values.helicopter.mainrotor.R, 2) * Mathf.PI) * (1 / (2.0f * (float)native_parameters.Values.scenery.weather.rho_air)));
 
             // "thread_ODE_deltat = " + (thread_ODE_deltat*1000).ToString() + "msec" +      (refresh_rate_sec_found_flag ? "*" : "")
             ui_debug_text.text = ui_string_connected_input_devices_names + "  er" + error_counter.ToString() + " xr" + (XRSettings.enabled ? 1 : 0) + "\n" +  
@@ -4611,7 +4612,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         ui_informations_overlay.engine = helicopter_ODE.flag_motor_enabled ? 1 : 0;
         ui_informations_overlay.autorotation = helicopter_ODE.flag_freewheeling ? 1 : 0;
-        ui_informations_overlay.engine_restart_time = 1-Mathf.Clamp01((Time.time - helicopter_ODE.engine_restart_time_stopped_time) / helicopter_ODE.par.transmitter_and_helicopter.helicopter.governor.engine_restart_time.val);
+        ui_informations_overlay.engine_restart_time = 1-Mathf.Clamp01((Time.time - helicopter_ODE.engine_restart_time_stopped_time) / (float)native_parameters.Values.helicopter.governor.engine_restart_time);
         ui_informations_overlay.brakes = helicopter_ODE.wheel_brake_strength;
         ui_informations_overlay.vortex_ring_state = helicopter_ODE.ODEDebug.vortex_ring_state_mr;
         ui_informations_overlay.turbulence = helicopter_ODE.ODEDebug.turbulence_mr;
@@ -4622,7 +4623,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         ui_informations_overlay.mainrotor_cyclic = helicopter_ODE.ODEDebug.Theta_col_mr * Helper.Rad_to_Deg; 
         ui_informations_overlay.tailrotor_cyclic = helicopter_ODE.ODEDebug.Theta_col_tr * Helper.Rad_to_Deg;
         ui_informations_overlay.speed = helicopter_ODE.ODEDebug.veloLH.magnitude;
-        ui_informations_overlay.target_rpm = helicopter_ODE.par.transmitter_and_helicopter.helicopter.governor.target_rpm.vect3[helicopter_ODE.flight_bank]; ;
+        ui_informations_overlay.target_rpm = (float)native_parameters.Values.helicopter.governor.target_rpm[helicopter_ODE.flight_bank]; ;
         ui_informations_overlay.bank = helicopter_ODE.flight_bank+1;
         // ##################################################################################
 

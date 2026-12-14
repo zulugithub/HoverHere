@@ -246,6 +246,8 @@ namespace Helisimulator
 
         public bool flag_load_new_parameter_in_ODE_thread = false;
         public Parameter.Parameter par_temp = new Parameter.Parameter();
+        /// <summary>The physics parameters (owned by Helicopter_Main, set in its Awake). The C# physics classes in par / par_temp are obsolete and go away with the C# physics.</summary>
+        public HoverHere.Native.NativeParameterSet native_parameters;
         public Parameter.Parameter par = new Parameter.Parameter();
 
         public double[] x_states;
@@ -291,12 +293,12 @@ namespace Helisimulator
         {
             ODEDebug.veloLH = new Vector3();
 
-            int count = par_temp.transmitter_and_helicopter.helicopter.collision.positions_usual.vect3.Count +
-                        par_temp.transmitter_and_helicopter.helicopter.collision.positions_left.vect3.Count + 
-                        par_temp.transmitter_and_helicopter.helicopter.collision.positions_right.vect3.Count +
-                        par_temp.transmitter_and_helicopter.helicopter.collision.positions_steering_center.vect3.Count +
-                        par_temp.transmitter_and_helicopter.helicopter.collision.positions_steering_left.vect3.Count +
-                        par_temp.transmitter_and_helicopter.helicopter.collision.positions_steering_right.vect3.Count;
+            int count = native_parameters.Values.helicopter.collision.positions_usual.count +
+                        native_parameters.Values.helicopter.collision.positions_left.count + 
+                        native_parameters.Values.helicopter.collision.positions_right.count +
+                        native_parameters.Values.helicopter.collision.positions_steering_center.count +
+                        native_parameters.Values.helicopter.collision.positions_steering_left.count +
+                        native_parameters.Values.helicopter.collision.positions_steering_right.count;
 
             ODEDebug.contact_positionR = new List<Vector3>(new Vector3[count]);
             ODEDebug.contact_forceR1 = new List<Vector3>(new Vector3[count]);
@@ -322,7 +324,7 @@ namespace Helisimulator
             ODEDebug.propeller_forceO = new Vector3();
             ODEDebug.propeller_torqueO = new Vector3();
 
-            if(par_temp.transmitter_and_helicopter.helicopter.booster.booster_symmetric.val == false)
+            if((native_parameters.Values.helicopter.booster.booster_symmetric != 0) == false)
                 count = 1;
             else
                 count = 2;
@@ -794,9 +796,9 @@ namespace Helisimulator
             x_states[16] = 0; // [rad] mainrotor roll flapping angle b_s (lateral direction)
 
             // brushless governor
-            float omega_mo_target = (par.transmitter_and_helicopter.helicopter.transmission.invert_mainrotor_rotation_direction.val ? -1.0f : 1.0f) *
-                                    (par.transmitter_and_helicopter.helicopter.transmission.n_mo2mr.val) *
-                                    (par.transmitter_and_helicopter.helicopter.governor.target_rpm.vect3[flight_bank] / (60.0f / (2.0f * Mathf.PI))); // [rad/sec] "governor_target_rpm" is mainrotor speed 
+            float omega_mo_target = ((native_parameters.Values.helicopter.transmission.invert_mainrotor_rotation_direction != 0) ? -1.0f : 1.0f) *
+                                    ((float)native_parameters.Values.helicopter.transmission.n_mo2mr) *
+                                    ((float)native_parameters.Values.helicopter.governor.target_rpm[flight_bank] / (60.0f / (2.0f * Mathf.PI))); // [rad/sec] "governor_target_rpm" is mainrotor speed 
             if (flag_motor_enabled == false)
             { 
                 omega_mo_target = 0;
@@ -823,7 +825,7 @@ namespace Helisimulator
             omegaLH = Vector3.zero;
             omega_mo = omega_mo_target * 1; // [rad/sec]  reson for factor "2": At init the speed controller input speed are equal thus the controller commands 0 Volt that brakres the motor. Therefore the motor speed falls ver fast to a low rpm, that initializes mainrotor oscialltions.
             Omega_mo = 0; // [rad]
-            omega_mr = omega_mo_target * (1 / par.transmitter_and_helicopter.helicopter.transmission.n_mo2mr.val); // [rad/sec]
+            omega_mr = omega_mo_target * (1 / (float)native_parameters.Values.helicopter.transmission.n_mo2mr); // [rad/sec]
             Omega_mr = 0; // [rad]
             //omega_mo = 0; // [rad/sec]
             //Omega_mo = 0; // [rad]
@@ -889,7 +891,7 @@ namespace Helisimulator
                 Fuselage_Model(last_takestep_in_frame, out force_fuselageLH, out force_fuselageO);
                 Mainrotor_Thrust_and_Torque_with_Precalculations(0, (float)0.001, 0, force_fuselageLH, out thrust_mr, out torque_mr, out v_i_mr, out dflapping_a_s_mr_LR__int_dt, out dflapping_b_s_mr_LR__int_dt);
                 Tailrotor_Thrust_and_Torque_with_Precalculations(0, (float)0.001, 0, force_fuselageLH, out thrust_tr, out torque_tr, out v_i_tr, out dflapping_a_s_tr_LR__int_dt, out dflapping_b_s_tr_LR__int_dt);
-                if (par.transmitter_and_helicopter.helicopter.propeller.rotor_exists.val)
+                if ((native_parameters.Values.helicopter.propeller.rotor_exists != 0))
                     Propeller_Thrust_and_Torque_with_Precalculations(0, (float)0.001, 0, force_fuselageLH, out thrust_pr, out torque_pr, out v_i_pr);
                 else
                 {
@@ -943,9 +945,9 @@ namespace Helisimulator
             x_states[21] = DELTA_omega_mo___int; // [rad] mainrotorspeed controller's int part (from PI)  
 
             // flybarless controller 
-            x_states[22] = par.transmitter_and_helicopter.helicopter.flybarless.initial_roll_angle.val * Helper.Deg_to_Rad;// -0.065; // [rad/sec] flybarless error value integral
+            x_states[22] = (float)native_parameters.Values.helicopter.flybarless.initial_roll_angle * Helper.Deg_to_Rad;// -0.065; // [rad/sec] flybarless error value integral
             x_states[23] = 0; // [rad/sec] gyro error value integral
-            x_states[24] = par.transmitter_and_helicopter.helicopter.flybarless.initial_pitch_angle.val * Helper.Deg_to_Rad;// 0.075; // [rad/sec] flybarless error value integral
+            x_states[24] = (float)native_parameters.Values.helicopter.flybarless.initial_pitch_angle * Helper.Deg_to_Rad;// 0.075; // [rad/sec] flybarless error value integral
 
             // servo movement damping
             x_states[25] = 0;  // [rad] damping of mainrotor collective movement - Collective
@@ -958,9 +960,9 @@ namespace Helisimulator
 
             // correct orientation according to heli's initial position and rotor-hub local orientation  (oriLH: B321)
             Quaternion q__DO =
-                Quaternion.Euler(par.transmitter_and_helicopter.helicopter.mainrotor.oriLH.vect3.x, 0, 0) *
-                Quaternion.Euler(0, par.transmitter_and_helicopter.helicopter.mainrotor.oriLH.vect3.y, 0) *
-                Quaternion.Euler(0, 0, par.transmitter_and_helicopter.helicopter.mainrotor.oriLH.vect3.z) *
+                Quaternion.Euler(native_parameters.Values.helicopter.mainrotor.oriLH.ToVector3().x, 0, 0) *
+                Quaternion.Euler(0, native_parameters.Values.helicopter.mainrotor.oriLH.ToVector3().y, 0) *
+                Quaternion.Euler(0, 0, native_parameters.Values.helicopter.mainrotor.oriLH.ToVector3().z) *
                 q_LHO;
 
             if (Helicopter_Main.mainrotor_simplified0_or_BEMT1 == 0)
@@ -1038,8 +1040,8 @@ namespace Helisimulator
             Vector3 r_IO_O = Helper.ConvertLeftHandedToRightHandedVector(par.scenery.initial_position.position.vect3); // in world coordinate system, lefthanded converted to righthanded
             Quaternion q__OI = Helper.ConvertLeftHandedToRightHandedQuaternion(Quaternion.Euler(par.scenery.initial_position.orientation.vect3));  // input: Left handed orientation, deg, S312==B213. Then converted to righthanded.  
 
-            Vector3 r_LHI_I = par.transmitter_and_helicopter.helicopter.reference_to_masscentrum.position.vect3; // in local coordinate system, righthanded
-            Quaternion q__ILH = Helper.B321toQuat(par.transmitter_and_helicopter.helicopter.reference_to_masscentrum.orientation.vect3); // right handed and deg, B321     (B321 is the same as S123)                           
+            Vector3 r_LHI_I = native_parameters.Values.helicopter.reference_to_masscentrum.position.ToVector3(); // in local coordinate system, righthanded
+            Quaternion q__ILH = Helper.B321toQuat(native_parameters.Values.helicopter.reference_to_masscentrum.orientation.ToVector3()); // right handed and deg, B321     (B321 is the same as S123)                           
 
             // r_MO_O = r_IO_O + A__OI(q_OI) * r_MI_I
             r_LHO_O = r_IO_O + Helper.A_LR(q__OI, r_LHI_I); // right handed and [m]
@@ -1066,7 +1068,7 @@ namespace Helisimulator
         {
             flag_motor_enabled = true;
 
-            if((Time.time - engine_restart_time_stopped_time) > par.transmitter_and_helicopter.helicopter.governor.engine_restart_time.val)
+            if((Time.time - engine_restart_time_stopped_time) > (float)native_parameters.Values.helicopter.governor.engine_restart_time)
                 flag_motor_start_slow_or_fast = flag_motor_start_speed.slow;
             else
                 flag_motor_start_slow_or_fast = flag_motor_start_speed.fast;
