@@ -1688,6 +1688,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         catch (System.Exception e)
         {
             native_parameters = null;
+            native_unavailable_message = "hoverhere.dll cannot be used - there is no physics.\n" + e.Message;
             UnityEngine.Debug.LogError("hoverhere.dll cannot be used: " + e.Message);
         }
 

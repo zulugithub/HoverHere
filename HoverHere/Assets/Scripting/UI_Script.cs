@@ -782,9 +782,23 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     //                                                                                                                                                        ggg::::::ggg    
     // ##################################################################################                                                                        gggggg       
     #region ui_handling
-    GUIStyle style = new GUIStyle(); 
+    GUIStyle style = new GUIStyle();
+    // set in Awake if hoverhere.dll is missing or of another version: the simulator cannot run without it, tell the user on screen
+    string native_unavailable_message = null;
     public void OnGUI()
     {
+        if (native_unavailable_message != null)
+        {
+            style.fontSize = 28;
+            style.fontStyle = FontStyle.Bold;
+            style.wordWrap = true;
+            style.normal.textColor = Color.black;
+            GUI.Label(new Rect(104, 104, Screen.width - 200, Screen.height - 200), native_unavailable_message, style);
+            style.normal.textColor = Color.red;
+            GUI.Label(new Rect(100, 100, Screen.width - 200, Screen.height - 200), native_unavailable_message, style);
+            style.wordWrap = false;
+        }
+
         // show version number
         if (Time.time < 8)
         {
