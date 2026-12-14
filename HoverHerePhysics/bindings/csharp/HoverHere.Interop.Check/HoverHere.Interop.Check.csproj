@@ -16,6 +16,11 @@
   <ItemGroup>
     <Compile Include="..\..\..\..\HoverHere\Assets\Scripting\Native\HoverHereNative.cs" Link="Native\HoverHereNative.cs" />
     <Compile Include="..\..\..\..\HoverHere\Assets\Scripting\Native\HoverHereNative.Structs.g.cs" Link="Native\HoverHereNative.Structs.g.cs" />
+    <Compile Include="..\..\..\..\HoverHere\Assets\Scripting\Native\ModelParams.g.cs" Link="Native\ModelParams.g.cs" />
+    <Compile Include="..\..\..\..\HoverHere\Assets\Scripting\Native\ModelParamsMeta.g.cs" Link="Native\ModelParamsMeta.g.cs" />
+    <Compile Include="..\..\..\..\HoverHere\Assets\Scripting\Native\ModelParamsAccess.cs" Link="Native\ModelParamsAccess.cs" />
+    <Compile Include="..\..\..\..\HoverHere\Assets\Scripting\Native\HoverHereParams.cs" Link="Native\HoverHereParams.cs" />
+    <Compile Include="..\..\..\..\HoverHere\Assets\Scripting\Native\NativeParameterSet.cs" Link="Native\NativeParameterSet.cs" />
   </ItemGroup>
 
 </Project>

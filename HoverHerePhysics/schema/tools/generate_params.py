@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from emit_cpp import emit_documents, emit_model, fingerprint  # noqa: E402
-from emit_csharp import emit_csharp  # noqa: E402
+from emit_csharp import emit_csharp, emit_csharp_meta  # noqa: E402
 from schema_lint import lint_against_seed, lint_model  # noqa: E402
 from schema_model import Model, SchemaError, load_units  # noqa: E402
 
@@ -28,7 +28,8 @@ SCHEMA_FILES = {"params": SCHEMA_DIR / "parameters.yaml", "mechanics": SCHEMA_DI
 
 PARAMS_INCLUDE = "physics/include/hoverhere/params"
 PARAMS_SRC = "physics/src/params"
-CSHARP_OUT = "bindings/csharp/HoverHere.Native"
+# The generated C# files live in the Unity project (next to the P/Invoke wrapper); the .NET check projects compile them from there.
+CSHARP_OUT = "../HoverHere/Assets/Scripting/Native"
 
 
 def load_all():
@@ -59,6 +60,7 @@ def generated_files(units, models) -> dict[str, str]:
         {"MainrotorMechanics": "mainrotor_mechanics_descriptors", "TailrotorMechanics": "tailrotor_mechanics_descriptors"},
         {"MainrotorMechanics": "make_default_mainrotor_mechanics", "TailrotorMechanics": "make_default_tailrotor_mechanics"})
     files[f"{CSHARP_OUT}/ModelParams.g.cs"] = emit_csharp(models["params"], fp)
+    files[f"{CSHARP_OUT}/ModelParamsMeta.g.cs"] = emit_csharp_meta(models["params"], fp)
     return files
 
 

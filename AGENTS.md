@@ -17,7 +17,7 @@
 
 2. **Thread Safety:** The physics calculation kernel (30+ coupled first-order ODEs solved via explicit Runge–Kutta for rigid body dynamics, main rotor flapping, brushless motor/shafts/blades, and FBL/gyro/governor controllers) runs on a **separate high-frequency thread**. Never call Unity main-thread-only APIs (`Transform`, `GameObject`, `Debug.Log` inside tight loops, etc.) directly from the physics thread.
 
-3. **Auto-Generated Parameter UI:** Simulation and helicopter parameters are stored in a unified C# parameter structure and persisted to `Application.persistentDataPath`. The in-game parameter menu builds automatically from this structure—do not manually duplicate UI elements for new parameters.
+3. **Auto-Generated Parameter UI:** Physics parameters are defined once in `HoverHerePhysics/schema/parameters.yaml` (generated C++ structs and C# `ModelParams`/metadata); parameters that are no physics stay in `Helicopter_Parameter.cs`. Both are persisted to `Application.persistentDataPath`. The in-game parameter menu builds automatically from these definitions—do not manually duplicate UI elements for new parameters.
 
 4. **Collision \& Environments:** Skymaps and collision meshes (`collision\_object.obj` for blade resets, `collision\_landing\_object.obj` with AABB + dual-point skid contact detection) live under `HoverHere/Assets/StreamingAssets/Skymaps/`.
 

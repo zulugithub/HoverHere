@@ -124,7 +124,7 @@ Everything lives in the namespace `hoverhere`; headers are in `physics/include/h
 | `control` | `IFlightController`, `FblController` (flybarless + tail gyro), `ServoBank` |
 | `collision` | `GroundMesh` (triangle soup with a hash grid, no heap allocation per query) and `GroundCollision` (spring-damper, friction with stiction anchors, brake, gear raising, crash latch) |
 | `simulation` | `HelicopterSim`: composes all of the above, runs the loop described above, owns the physics thread |
-| `io` | `param_loader`: reads the XML parameter files with **pugixml** into the parameter structs |
+| `io` | `param_loader`: reads the XML parameter files with **pugixml** into the parameter structs; `param_writer`: the inverse, writes them (full or reduced, optionally merged into an existing document) |
 | `c_api` | C ABI `hoverhere.dll` / `libhoverhere.so` (`sim_api.h`, `sim_types.h`) |
 
 ### Rotor models (`aero`)
@@ -177,6 +177,14 @@ hh_sim_create -> hh_sim_load_xml (helicopter, optionally scenery and the two mec
 memory stay). The Unity side is `HoverHereNative.cs` / `HoverHereNative.Structs.g.cs`; the optional native path is in
 `Helicopter_NativePhysics.cs`.
 
+**Parameter sets.** Besides the XML files the physics parameters cross the C API as one block: the generated struct `ModelParams`
+(`schema/parameters.yaml`, user units) handed over as raw bytes, with the stateless functions `hh_params_init_defaults`,
+`hh_params_load_xml_text` (overlay), `hh_params_to_xml_text` (full, reduced, or merged into the caller's document), `hh_params_update_calculated`
+and `hh_params_validate`, and `hh_sim_set_parameters` / `hh_sim_get_parameters` for the simulation. `hh_params_struct_size` and
+`hh_params_schema_fingerprint` let a binding check that its copy of the struct comes from the same schema. A parameter UI therefore needs no
+parameter classes of its own: the C# side has the struct (`ModelParams.g.cs`), a metadata table with unit, documentation, bounds and options of every
+parameter (`ModelParamsMeta.g.cs`) and the typed access helpers (`ModelParamsAccess.cs`, `NativeParameterSet.cs`).
+
 ---
 
 ## Parameter pipeline
@@ -188,19 +196,27 @@ schema/parameters.yaml, mechanics.yaml, units.yaml
         |  schema/tools/generate_params.py generate        (Python >= 3.9 + PyYAML)
         v
 generated: params/model_params.{hpp,cpp}, mechanics_params.{hpp,cpp}, param_documents.{hpp,cpp}     (C++ structs, descriptor tables)
-           bindings/csharp/HoverHere.Native/ModelParams.g.cs                                           (C# mirror)
-        |  io/param_loader (pugixml)
+           HoverHere/Assets/Scripting/Native/ModelParams.g.cs                                          (C# mirror of ModelParams)
+           HoverHere/Assets/Scripting/Native/ModelParamsMeta.g.cs                                      (C# metadata: unit, doc, bounds, options, offset)
+        |  io/param_loader, io/param_writer (pugixml)
         v
-XML parameter files of the helicopters  ->  ModelParams (user units)  ->  compile  ->  ModelParamsSI  ->  HelicopterSim
-        ^
-        |  hh_sim_load_xml + hh_sim_update_parameters         live update from the Unity GUI, no reset
+XML parameter files of the helicopters  <->  ModelParams (user units)  ->  compile  ->  ModelParamsSI  ->  HelicopterSim
+        ^                                           ^
+        |  hh_sim_load_xml + hh_sim_update_parameters       |  hh_params_* (defaults, overlay, write, calculated, validate)
+        |  or  hh_sim_set_parameters + hh_sim_update_parameters   live update from a parameter UI, no reset
 ```
 
 - Each parameter is one leaf in the schema with unit, default, bounds and a documentation text. Parameters that only exist in the
-  C++ port carry `cpp_only: true`. The generated files must never be edited by hand; **regenerate after every schema change**.
+  C++ port carry `cpp_only: true`, parameters the Unity application keeps per user (not in the helicopter file) carry `player_pref: true`.
+  The generated files must never be edited by hand; **regenerate after every schema change**. The generated C# files are written straight
+  into the Unity project (next to `HoverHereNative.cs`); copy nothing by hand.
 - The XML files are *overlays on the defaults*. Unknown or misplaced elements and out of range values are warnings
   (`hh_sim_get_message`), not errors. `hoverhere_params_check <dir>` lists them for a directory of shipped files, and
   `schema/tools/fix_param_xml.py` repairs the known cases.
+- `io::write_parameters_to_text` writes the same layout back. A file written by it is read back to exactly the same values (tested for
+  every shipped file). `WriteOptions::base_xml` merges the physics parameters into an existing document, so the application can keep the
+  elements that are no physics (camera, lighting, ...) in its own classes and still produce one file per helicopter. Calculated parameters
+  are never written.
 - Regenerate and check:
 
 ```bash
@@ -266,10 +282,10 @@ The CTest suite (`ctest --preset <preset>`):
 
 | Test | Content |
 |---|---|
-| `unit_tests` | the doctest executable `hoverhere_tests`: frames, RK4, clock, rigid body, drivetrain, kinematics, classic and BEMT rotor, aerodynamics, collision, flight controller, parameter loader, whole simulation (about 185 test cases) |
+| `unit_tests` | the doctest executable `hoverhere_tests`: frames, RK4, clock, rigid body, drivetrain, kinematics, classic and BEMT rotor, aerodynamics, collision, flight controller, parameter loader and writer, the parameter set functions of the C API, whole simulation (about 205 test cases) |
 | `smoke` | `hoverhere_headless_test --smoke`: math, version, the C API lifecycle from a C translation unit |
 | `headless_hover` | a hover through the headless runner |
-| `csharp_layout_blob`, `csharp_layout`, `csharp_interop` | the C# mirror of the structs against the real DLL (needs the .NET SDK) |
+| `csharp_layout_blob`, `csharp_layout`, `csharp_interop` | the C# mirror of the structs and the parameter metadata against the real DLL, the parameter set API and the Unity-free parameter model (`NativeParameterSet`) through P/Invoke (needs the .NET SDK) |
 | `schema_*` | schema lint, generator self test, generated files up to date, C# sync (need PyYAML / .NET) |
 
 Run a subset of the unit tests with doctest filters, e.g. `build/msvc/bin/Debug/hoverhere_tests.exe -tc="*Pitt*"`.
@@ -370,7 +386,7 @@ physics/            the engine (include/hoverhere/<module>, src/<module>)
 io/                 XML parameter loader
 c_api/              C ABI (hoverhere.dll) and the layout table
 schema/             parameter schema and the Python generator / lint tools
-bindings/csharp/    generated C# parameter classes and the C# interop checks
+bindings/csharp/    .NET check projects of the C# side (struct layout, metadata, interop); the generated C# files themselves are in the Unity project
 tools/headless/     maneuver runner (hoverhere_headless_test) and plot scripts
 tools/params_check/ lists misplaced or unknown elements of parameter files
 tools/csharp_reference/  the original C# code as a reference tool (golden files, schema seed)

@@ -31,6 +31,7 @@ namespace HoverHere.Native.Check
         {
             CheckLayout();
             CheckBlittable();
+            CheckMeta();
             if (args.Length > 0)
             {
                 CheckBlob(File.ReadAllBytes(args[0]));
@@ -86,6 +87,55 @@ namespace HoverHere.Native.Check
             {
                 Check(false, "ModelParams is not blittable: " + e.Message);
             }
+        }
+
+        // the metadata table agrees with the layout table and with the real C# field types, so a generic UI can rely on it
+        private static void CheckMeta()
+        {
+            Check(ModelParamsMeta.Leaves.Length == ModelParamsLayout.Leaves.Length, "metadata has " + ModelParamsMeta.Leaves.Length + " parameters, the layout " + ModelParamsLayout.Leaves.Length);
+            Check(ModelParamsMeta.SchemaFingerprint.Length == 16, "schema fingerprint " + ModelParamsMeta.SchemaFingerprint);
+            System.Collections.Generic.HashSet<string> seen = new System.Collections.Generic.HashSet<string>();
+            int playerPrefs = 0;
+            for (int i = 0; i < Math.Min(ModelParamsMeta.Leaves.Length, ModelParamsLayout.Leaves.Length); i++)
+            {
+                ParamMeta meta = ModelParamsMeta.Leaves[i];
+                (string path, int offset, int size) = ModelParamsLayout.Leaves[i];
+                Check(meta.Path == path, "metadata " + i + " is " + meta.Path + ", the layout has " + path);
+                Check(meta.Offset == offset, meta.Path + ": metadata offset " + meta.Offset + " instead of " + offset);
+                Check(seen.Add(meta.Path), meta.Path + " appears twice");
+                Check(meta.Name == path.Substring(path.LastIndexOf('/') + 1) && path.StartsWith(meta.Group + "/", StringComparison.Ordinal), meta.Path + ": name and group");
+                Check(meta.Min <= meta.Max, meta.Path + ": min > max");
+                Check(!string.IsNullOrEmpty(meta.Doc), meta.Path + ": no documentation");
+                playerPrefs += meta.PlayerPref ? 1 : 0;
+
+                Type type = typeof(ModelParams);
+                foreach (string name in path.Split('/'))
+                {
+                    type = type.GetField(name).FieldType;
+                }
+                ParamKind expected;
+                if (type == typeof(double)) expected = ParamKind.Real;
+                else if (type == typeof(byte)) expected = ParamKind.Bool;
+                else if (type == typeof(Vec3d)) expected = ParamKind.Vec3;
+                else if (type == typeof(Bank3d)) expected = ParamKind.Bank;
+                else if (type.Name.StartsWith("Vec3List", StringComparison.Ordinal)) expected = ParamKind.PointList;
+                else expected = meta.Kind == ParamKind.Enum ? ParamKind.Enum : ParamKind.Int;  // int: integer or enum
+                Check(meta.Kind == expected, meta.Path + ": kind " + meta.Kind + " but the C# field is " + type.Name);
+                if (meta.Kind == ParamKind.Enum)
+                {
+                    Check(meta.Options != null && meta.Options.Length >= 2 && meta.Max == meta.Options.Length - 1 && meta.Min == 0, meta.Path + ": enum options");
+                }
+                else
+                {
+                    Check(meta.Options == null, meta.Path + ": options on a non enum");
+                }
+                Check(meta.Kind != ParamKind.PointList || meta.Capacity == (size - 8) / 24, meta.Path + ": list capacity " + meta.Capacity);
+                Check(meta.Kind == ParamKind.PointList || meta.Capacity == 1, meta.Path + ": capacity " + meta.Capacity);
+            }
+            Check(playerPrefs == 4, playerPrefs + " parameters are kept in the player prefs, expected 4 (timescale, V_h, U_max, stiction_factor)");
+            Check(ModelParamsAccess.Find("helicopter/mainrotor/R").Unit == "m", "unit of helicopter/mainrotor/R");
+            Check(ModelParamsAccess.Find("helicopter/accumulator/voltage").Calculated, "voltage is a calculated parameter");
+            Check(ModelParamsAccess.Find("simulation/physics/timescale").PlayerPref, "timescale is a player pref");
         }
 
         private static void CheckBlob(byte[] bytes)

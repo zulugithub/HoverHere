@@ -35,7 +35,7 @@ extern "C" {
 #endif
 
 /* Incremented on every incompatible change of function signatures or struct layouts. */
-#define HH_ABI_VERSION 2u
+#define HH_ABI_VERSION 3u
 
 typedef enum hh_result {
     HH_OK = 0,
@@ -45,7 +45,8 @@ typedef enum hh_result {
     HH_ERROR_INVALID_STATE = 4,      /* e.g. step while the physics thread runs, or no model yet */
     HH_ERROR_IO = 5,                 /* a file could not be read */
     HH_ERROR_PARSE = 6,              /* the XML is malformed or has the wrong kind */
-    HH_ERROR_MODEL = 7               /* the parameters do not describe a physical model */
+    HH_ERROR_MODEL = 7,              /* the parameters do not describe a physical model */
+    HH_ERROR_BUFFER_TOO_SMALL = 8    /* the output buffer is too small, the needed size is returned in the length argument */
 } hh_result;
 
 /* Output structs carry the caller's sizeof() in struct_size so the library can stay compatible with older callers. */
@@ -62,11 +63,13 @@ typedef enum hh_xml_kind {
     HH_XML_AUTO = -1,                /* by the root element of the file */
     HH_XML_HELICOPTER = 0,           /* <helicopter>_parameter_file.xml */
     HH_XML_SCENERY = 1,              /* scenery parameter file (gravity, air, wind) */
+    HH_XML_SIMULATION = 2,           /* simulation settings (time scale, friction model); only the parameter set functions use it */
     HH_XML_MAINROTOR_MECHANICS = 3,  /* <helicopter>_mainrotor_mechanics.xml */
     HH_XML_TAILROTOR_MECHANICS = 4   /* <helicopter>_tailrotor_mechanics.xml */
 } hh_xml_kind;
 
 enum { HH_MESH_FLIP_WINDING = 1 };   /* flags of hh_sim_set_ground_mesh */
+enum { HH_XML_WRITE_REDUCED = 1 };   /* flags of hh_params_to_xml_text: write only the values that differ from the defaults */
 
 typedef struct hh_sim hh_sim;
 
@@ -92,6 +95,48 @@ HH_API hh_result hh_sim_clear_setup(hh_sim* sim);
 HH_API hh_result hh_sim_load_xml(hh_sim* sim, const char* path, int32_t kind);
 HH_API hh_result hh_sim_load_xml_text(hh_sim* sim, const char* xml, const char* source_name, int32_t kind);
 HH_API hh_result hh_sim_set_options(hh_sim* sim, const hh_sim_options* options);
+
+/* Parameter sets. A parameter set is the complete block of physics parameters in the units of the parameter files (deg, rpm, mm, ...): the
+ * generated struct ModelParams (schema/parameters.yaml), handed over as raw bytes. The caller owns the memory; its layout is described by the
+ * generated C# struct ModelParams.g.cs, and hh_params_struct_size / hh_params_schema_fingerprint let a binding check that it was generated from
+ * the same schema as the library. All functions that take a parameter set fail with HH_ERROR_INVALID_ARGUMENT when params_size differs from
+ * hh_params_struct_size(). The functions are stateless and may be called from any thread.
+ *
+ * Messages: `message` (may be null) receives the diagnostics as a zero terminated UTF-8 text, truncated to message_capacity; the full length
+ * is returned in out_message_length (may be null). */
+HH_API const char* hh_params_schema_fingerprint(void);
+HH_API uint32_t hh_params_struct_size(void);
+
+/* The default values of all parameters; the calculated parameters (gear ratios, motor constants, rotor axes, ...) are filled in. */
+HH_API hh_result hh_params_init_defaults(void* params, uint32_t params_size);
+
+/* Applies a parameter file as an overlay on the values in `params` (kind: HH_XML_AUTO, HELICOPTER, SCENERY or SIMULATION), then refreshes the
+ * calculated parameters. Warnings (unknown elements, out of range values) do not fail the call. On HH_ERROR_PARSE `params` is unchanged. */
+HH_API hh_result hh_params_load_xml_text(void* params, uint32_t params_size, const char* xml, const char* source_name, int32_t kind,
+                                         char* message, int32_t message_capacity, int32_t* out_message_length);
+
+/* Writes the parameters of one document kind (HELICOPTER, SCENERY or SIMULATION) as XML text (UTF-8, zero terminated). base_xml may be null
+ * or an existing document of the same kind: its other elements (for example the Unity only parameters) are kept and the physics parameters
+ * are inserted or updated. flags: HH_XML_WRITE_REDUCED. out_length receives the length without the terminating zero. When the buffer is too
+ * small (or null) the result is HH_ERROR_BUFFER_TOO_SMALL and out_length is the needed length; a typical document is below 64 KB. On other
+ * errors (HH_ERROR_PARSE: base_xml is no document of this kind, HH_ERROR_MODEL: a value is not finite) the buffer receives the error text. */
+HH_API hh_result hh_params_to_xml_text(const void* params, uint32_t params_size, int32_t kind, const char* base_xml, uint32_t flags,
+                                       char* buffer, int32_t capacity, int32_t* out_length);
+
+/* Recomputes the calculated parameters from the input parameters (call after every change of an input parameter). */
+HH_API hh_result hh_params_update_calculated(void* params, uint32_t params_size);
+
+/* Checks every parameter against the bounds of the schema. HH_OK with the number of violations in out_violation_count (0: all fine); the
+ * message lists one violation per line. Out of range values are allowed and only reported. */
+HH_API hh_result hh_params_validate(const void* params, uint32_t params_size, char* message, int32_t message_capacity,
+                                    int32_t* out_violation_count);
+
+/* Replaces the physics parameters of the simulation (all parameter files at once, same as hh_sim_load_xml for helicopter, scenery and
+ * simulation). Like the XML files they are applied by the next hh_sim_reset or hh_sim_update_parameters. The mechanics files are not part of
+ * the parameter set (hh_sim_load_xml*). */
+HH_API hh_result hh_sim_set_parameters(hh_sim* sim, const void* params, uint32_t params_size);
+/* The parameters the simulation is set up with (the files and parameter sets loaded so far, user units, calculated parameters filled in). */
+HH_API hh_result hh_sim_get_parameters(hh_sim* sim, void* params, uint32_t params_size);
 
 /* Live tuning: applies the parameter files loaded since the last reset (hh_sim_load_xml*) to the RUNNING simulation. Nothing is reset: state,
  * rotor filters, controller integrators, servo positions and contact memory stay; masses, inertia, rotor, drivetrain, controller gains,

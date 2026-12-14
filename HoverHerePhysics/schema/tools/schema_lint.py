@@ -241,6 +241,8 @@ def lint_against_seed(model: Model, units: dict[str, Unit], seed_path: Path, rel
                     out.append(Issue("warning", "C904", f.path, f"{key} {getattr(leaf, key)} differs from C# {s[key]}"))
         if leaf.type == "enum" and [str(o) for o in leaf.options] != s["options"]:
             out.append(Issue("warning", "C906", f.path, f"options {leaf.options} differ from C# {s['options']}"))
+        if leaf.player_pref != bool(s.get("save_under_player_prefs")):
+            out.append(Issue("warning", "C908", f.path, f"player_pref={leaf.player_pref} but C# has save_under_player_prefs={s.get('save_under_player_prefs')}"))
 
     # every C# parameter must be classified: in the schema or in unity_only
     for path, s in leaves.items():

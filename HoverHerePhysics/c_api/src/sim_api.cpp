@@ -1,5 +1,6 @@
 #include "hoverhere/sim_api.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <fstream>
@@ -9,8 +10,11 @@
 #include <span>
 #include <sstream>
 #include <string>
+#include <type_traits>
+#include <vector>
 
 #include "hoverhere/io/param_loader.hpp"
+#include "hoverhere/io/param_writer.hpp"
 #include "hoverhere/simulation/helicopter_sim.hpp"
 #include "hoverhere/version.hpp"
 
@@ -46,6 +50,48 @@ hh_result guarded(Body&& body) noexcept
     return size >= needed;
 }
 
+// ---- parameter sets ---------------------------------------------------------------------------------------------------------------
+static_assert(std::is_trivially_copyable_v<hp::ModelParams>, "the parameter set crosses the C boundary as raw bytes");
+
+[[nodiscard]] bool params_size_ok(const uint32_t size) noexcept
+{
+    return size == sizeof(hp::ModelParams);
+}
+
+// The caller's block may be unaligned for the C++ type, so it is copied.
+[[nodiscard]] hp::ModelParams read_params(const void* const bytes) noexcept
+{
+    hp::ModelParams params;
+    std::memcpy(static_cast<void*>(&params), bytes, sizeof params);
+    return params;
+}
+
+void write_params(void* const bytes, const hp::ModelParams& params) noexcept
+{
+    std::memcpy(bytes, static_cast<const void*>(&params), sizeof params);
+}
+
+// Zero terminated, truncated copy into the caller's buffer; the full length is reported.
+void copy_text(const std::string& text, char* const buffer, const int32_t capacity, int32_t* const out_length) noexcept
+{
+    if (out_length != nullptr) {
+        *out_length = static_cast<int32_t>(text.size());
+    }
+    if (buffer != nullptr && capacity > 0) {
+        const auto n = std::min(text.size(), static_cast<std::size_t>(capacity - 1));
+        std::memcpy(buffer, text.data(), n);
+        buffer[n] = '\0';
+    }
+}
+
+[[nodiscard]] std::optional<hp::ParamDocument> parameter_document(const int32_t kind) noexcept
+{
+    if (kind == HH_XML_HELICOPTER || kind == HH_XML_SCENERY || kind == HH_XML_SIMULATION) {
+        return static_cast<hp::ParamDocument>(kind);
+    }
+    return std::nullopt;
+}
+
 // Builds the model when needed. Returns HH_OK when the simulation is configured.
 hh_result ensure_configured(hh_sim& s)
 {
@@ -69,7 +115,8 @@ hh_result load_text(hh_sim& s, const std::string& xml, const std::string& source
             s.message = source + ": not a HoverHere parameter file (unknown root element)";
             return HH_ERROR_PARSE;
         }
-    } else if (kind == HH_XML_HELICOPTER || kind == HH_XML_SCENERY || kind == HH_XML_MAINROTOR_MECHANICS || kind == HH_XML_TAILROTOR_MECHANICS) {
+    } else if (kind == HH_XML_HELICOPTER || kind == HH_XML_SCENERY || kind == HH_XML_SIMULATION || kind == HH_XML_MAINROTOR_MECHANICS ||
+               kind == HH_XML_TAILROTOR_MECHANICS) {
         document = static_cast<hp::ParamDocument>(kind);
     } else {
         s.message = "unknown document kind";
@@ -252,6 +299,153 @@ hh_result hh_sim_set_options(hh_sim* const sim, const hh_sim_options* const opti
     return guarded([&] {
         sim->options = *options;
         sim->dirty = true;
+        return HH_OK;
+    });
+}
+
+const char* hh_params_schema_fingerprint(void)
+{
+    static const std::string fingerprint(hp::kSchemaFingerprint);
+    return fingerprint.c_str();
+}
+
+uint32_t hh_params_struct_size(void)
+{
+    return static_cast<uint32_t>(sizeof(hp::ModelParams));
+}
+
+hh_result hh_params_init_defaults(void* const params, const uint32_t params_size)
+{
+    if (params == nullptr || !params_size_ok(params_size)) {
+        return HH_ERROR_INVALID_ARGUMENT;
+    }
+    return guarded([&] {
+        hp::ModelParams defaults = hp::make_default_params();
+        hp::update_calculated(defaults);
+        write_params(params, defaults);
+        return HH_OK;
+    });
+}
+
+hh_result hh_params_load_xml_text(void* const params, const uint32_t params_size, const char* const xml, const char* const source_name,
+                                  const int32_t kind, char* const message, const int32_t message_capacity, int32_t* const out_message_length)
+{
+    if (params == nullptr || xml == nullptr || !params_size_ok(params_size)) {
+        return HH_ERROR_INVALID_ARGUMENT;
+    }
+    return guarded([&] {
+        const std::string source = source_name != nullptr ? source_name : "xml";
+        std::optional<hp::ParamDocument> document;
+        if (kind == HH_XML_AUTO) {
+            document = io::detect_document(xml);
+            if (!document) {
+                copy_text(source + ": not a HoverHere parameter file (unknown root element)", message, message_capacity, out_message_length);
+                return HH_ERROR_PARSE;
+            }
+        } else {
+            document = parameter_document(kind);
+        }
+        if (!document || (*document != hp::ParamDocument::Heli && *document != hp::ParamDocument::Scenery &&
+                          *document != hp::ParamDocument::Simulation)) {
+            copy_text(source + ": only helicopter, scenery and simulation files are parameter sets", message, message_capacity, out_message_length);
+            return kind == HH_XML_AUTO ? HH_ERROR_PARSE : HH_ERROR_INVALID_ARGUMENT;
+        }
+
+        hp::ModelParams target = read_params(params);
+        const io::LoadReport report = io::load_parameters_from_text(xml, source, *document, target);
+        copy_text(report.format(), message, message_capacity, out_message_length);
+        if (!report.ok()) {
+            return HH_ERROR_PARSE;
+        }
+        hp::update_calculated(target);
+        write_params(params, target);
+        return HH_OK;
+    });
+}
+
+hh_result hh_params_to_xml_text(const void* const params, const uint32_t params_size, const int32_t kind, const char* const base_xml,
+                                const uint32_t flags, char* const buffer, const int32_t capacity, int32_t* const out_length)
+{
+    const std::optional<hp::ParamDocument> document = parameter_document(kind);
+    if (params == nullptr || !params_size_ok(params_size) || !document || (buffer == nullptr && capacity != 0) || capacity < 0) {
+        return HH_ERROR_INVALID_ARGUMENT;
+    }
+    return guarded([&] {
+        io::WriteOptions options;
+        options.reduced = (flags & HH_XML_WRITE_REDUCED) != 0;
+        if (base_xml != nullptr) {
+            options.base_xml = base_xml;
+        }
+        const io::WriteResult written = io::write_parameters_to_text(read_params(params), *document, options);
+        if (!written.ok()) {
+            copy_text(written.error, buffer, capacity, out_length);
+            return written.status == io::WriteStatus::BadValue ? HH_ERROR_MODEL : HH_ERROR_PARSE;
+        }
+        if (out_length != nullptr) {
+            *out_length = static_cast<int32_t>(written.text.size());
+        }
+        if (static_cast<std::size_t>(capacity) <= written.text.size()) {
+            return HH_ERROR_BUFFER_TOO_SMALL;
+        }
+        copy_text(written.text, buffer, capacity, out_length);
+        return HH_OK;
+    });
+}
+
+hh_result hh_params_update_calculated(void* const params, const uint32_t params_size)
+{
+    if (params == nullptr || !params_size_ok(params_size)) {
+        return HH_ERROR_INVALID_ARGUMENT;
+    }
+    return guarded([&] {
+        hp::ModelParams p = read_params(params);
+        hp::update_calculated(p);
+        write_params(params, p);
+        return HH_OK;
+    });
+}
+
+hh_result hh_params_validate(const void* const params, const uint32_t params_size, char* const message, const int32_t message_capacity,
+                             int32_t* const out_violation_count)
+{
+    if (params == nullptr || !params_size_ok(params_size)) {
+        return HH_ERROR_INVALID_ARGUMENT;
+    }
+    return guarded([&] {
+        const std::vector<hp::Violation> violations = hp::validate(read_params(params));
+        std::string text;
+        for (const hp::Violation& v : violations) {
+            text += hp::describe(v) + "\n";
+        }
+        copy_text(text, message, message_capacity, nullptr);
+        if (out_violation_count != nullptr) {
+            *out_violation_count = static_cast<int32_t>(violations.size());
+        }
+        return HH_OK;
+    });
+}
+
+hh_result hh_sim_set_parameters(hh_sim* const sim, const void* const params, const uint32_t params_size)
+{
+    if (sim == nullptr || params == nullptr || !params_size_ok(params_size)) {
+        return HH_ERROR_INVALID_ARGUMENT;
+    }
+    return guarded([&] {
+        sim->setup.params = read_params(params);
+        sim->dirty = true;
+        return HH_OK;
+    });
+}
+
+hh_result hh_sim_get_parameters(hh_sim* const sim, void* const params, const uint32_t params_size)
+{
+    if (sim == nullptr || params == nullptr || !params_size_ok(params_size)) {
+        return HH_ERROR_INVALID_ARGUMENT;
+    }
+    return guarded([&] {
+        hp::ModelParams p = sim->setup.params;
+        hp::update_calculated(p);
+        write_params(params, p);
         return HH_OK;
     });
 }
