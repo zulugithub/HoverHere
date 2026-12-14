@@ -244,7 +244,7 @@ namespace Helisimulator
         #region parameter
 
         public Parameter.Parameter par_temp = new Parameter.Parameter();
-        /// <summary>The physics parameters (owned by Helicopter_Main, set in its Awake). The C# physics classes in par / par_temp are obsolete and go away with the C# physics.</summary>
+        /// <summary>The physics parameters (owned by Helicopter_Main, set in its Awake). par / par_temp hold the Unity-only parameters (the physics parameters live here).</summary>
         public HoverHere.Native.NativeParameterSet native_parameters;
         public Parameter.Parameter par = new Parameter.Parameter();
 
@@ -408,10 +408,6 @@ namespace Helisimulator
         // ##################################################################################
         // read state variables
         // ##################################################################################
-        private double q0; // [-] w quaternion orientation real
-        private double q1; // [-] x quaternion orientation imag i
-        private double q2; // [-] y quaternion orientation imag j
-        private double q3; // [-] z quaternion orientation imag k
 
 
 
@@ -496,30 +492,12 @@ namespace Helisimulator
         // ##################################################################################
         // rotor's ground effect
         // ##################################################################################
-        private float ground_effect_mainrotor_hub_distance_to_ground; // [m]
-        private Vector3 ground_effect_mainrotor_triangle_normalR; // [-]
         // ##################################################################################
 
         // ##################################################################################
         // mainrotor-disc BEMT  
         // ##################################################################################
-        private Vector3 T_stiffLR_CH = new Vector3(0, 0, 0); // [Nm]
-        private Vector3 T_stiffLR_LD = new Vector3(0, 0, 0); // [Nm]
-        private Vector3 T_dampLR_LD = new Vector3(0, 0, 0); // [Nm]
         public Matrix4x4 A_OLDnorot;
-        public Vector3[,] r_LBO_O = new Vector3[4, 10]; // [m]
-        public Vector3[,] dr_LBO_O_dt = new Vector3[4, 10]; // [m/s]
-        public Vector3[,] dr_LBO_LB_dt = new Vector3[4, 10]; // [m/s]
-        public Vector3[,] F_LB_O_thrust = new Vector3[4, 10]; // [N]
-        public Vector3[,] F_LB_O_torque = new Vector3[4, 10]; // [Nm]
-        public Vector3 F_thrustsumLD_O = new Vector3(); // [N]
-        public Vector3 F_torquesumLD_LD = new Vector3(); // [Nm]
-        public Vector3 F_thrustsumLD_LD = new Vector3(); // [N]
-        public float[,] Vi_LD = new float[4, 10]; // [m/sec]
-        public float[,] Vi_LD_smoothdamp = new float[4, 10]; // [m/sec]
-        public float[,] Vi_LD_smoothdamp_diff = new float[4, 10]; // [m/sec]
-        public float[,] Vi_LD_smoothdamp_velocity = new float[4, 10]; // [m/sec]
-        public float Vi_mean; // [m/sec]
         private float[] beta = new float[10];
         // ##################################################################################
 

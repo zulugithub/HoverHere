@@ -621,10 +621,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 time = physics.SimulationTime;
             }
 
-            //int ODE_repeat_factor = 4; // times x
-            //double time_temp = time;
-            //for (int i = 0; i < ODE_repeat_factor; i++)
-            //    helicopter_ODE.RK4Step_DISC(ref helicopter_ODE.x_states, u_inputs, ref time_temp, dt / (float)ODE_repeat_factor * helicopter_ODE.par.simulation.physics.timescale.val, 31, 37);
 
 
             stopwatch.Stop();
@@ -2666,7 +2662,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         //        helicopter_ODE.par_temp.simulation.target_frame_rate.calculated = true;
         //    else
         //        helicopter_ODE.par_temp.simulation.target_frame_rate.calculated = false;
-        //    helicopter_ODE.flag_load_new_parameter_in_ODE_thread = true;
         //    UI_Update_Parameter_Settings_UI();
         //    v_sync_old = v_sync;
         //}
@@ -4390,10 +4385,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         //if(Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available == true)
         if (mainrotor_simplified0_or_BEMT1 == 1)
         {
-            //Vector3 T_stiffLR_CH = new Vector3(0,0,0);
-            //Vector3 T_stiffLR_LD = new Vector3(0,0,0);
 
-            //Helicopter_Rotor_Physics.Rotor_Disc_BEMT_Calculations(ref helicopter_ODE, (stru_rotor)helicopter_ODE.par.transmitter_and_helicopter.helicopter.mainrotor, mainrotor_object.rotordisk_BEMT, ref T_stiffLR_CH, ref T_stiffLR_LD);
 
             // mainrotor_object.rotordisk_BEMT...
             mainrotor_object.rotordisk.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.mainrotor.posLH.ToVector3());
@@ -4406,8 +4398,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             mainrotor_object.rotordisk.transform.rotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.QuaternionFromMatrix(helicopter_ODE.A_OLDnorot)); // global rotation - without rotation around shaft
 
 
-            //helicopter_ODE.T_stiffLR_CH;
-            //helicopter_ODE.T_stiffLR_LD;
         }
         // ##################################################################################
 
