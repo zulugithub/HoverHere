@@ -520,6 +520,12 @@ namespace Helisimulator
             return new Vector3((float)a[3 * index], (float)a[3 * index + 1], (float)a[3 * index + 2]);
         }
 
+        // buffers of ApplyMechanics (always called under `sync`; the mechanics objects copy the values, they keep no reference to the arrays)
+        private readonly Vector3[] servoB = new Vector3[3], rodC = new Vector3[3];
+        private readonly float[] sigma = new float[3], beta = new float[2];
+        private readonly Vector3[] mainD = new Vector3[2], mainE = new Vector3[2], mainAxis = new Vector3[2], mainF = new Vector3[2], mainG = new Vector3[2], mainH = new Vector3[2];
+        private readonly Vector3[] tailG = new Vector3[2], tailH = new Vector3[2], tailHingeAxis = new Vector3[2], tailBladeAxis = new Vector3[2];
+
         private unsafe void ApplyMechanics()
         {
             fixed (NativeSimOutputs* o = &outputs)
@@ -527,43 +533,37 @@ namespace Helisimulator
                 if (mainMechanics != null && o->mainrotor_mechanics.valid == 1)
                 {
                     NativeMainrotorMechanics* m = &o->mainrotor_mechanics;
-                    Vector3[] servoB = new Vector3[3];
-                    Vector3[] rodC = new Vector3[3];
-                    float[] sigma = new float[3];
                     for (int i = 0; i < 3; i++)
                     {
                         servoB[i] = V(m->servo_arm_B, i);
                         rodC[i] = V(m->rod_C, i);
                         sigma[i] = (float)o->servo_actual[i];
                     }
-                    Vector3[] D = new Vector3[2], E = new Vector3[2], axis = new Vector3[2], F = new Vector3[2], G = new Vector3[2], H = new Vector3[2];
-                    float[] beta = new float[2];
                     for (int i = 0; i < 2; i++)
                     {
-                        D[i] = V(m->swashplate_D, i);
-                        E[i] = V(m->blade_E, i);
-                        axis[i] = V(m->blade_axis, i);
-                        F[i] = V(m->driver_F, i);
-                        G[i] = V(m->driver_G, i);
-                        H[i] = V(m->driver_H, i);
+                        mainD[i] = V(m->swashplate_D, i);
+                        mainE[i] = V(m->blade_E, i);
+                        mainAxis[i] = V(m->blade_axis, i);
+                        mainF[i] = V(m->driver_F, i);
+                        mainG[i] = V(m->driver_G, i);
+                        mainH[i] = V(m->driver_H, i);
                         beta[i] = (float)m->blade_beta[i];
                     }
                     // normal of the swashplate: the y-axis of its frame A_OLK (row major, column 1)
                     Vector3 normal = new Vector3((float)m->swashplate_A_OLK[1], (float)m->swashplate_A_OLK[4], (float)m->swashplate_A_OLK[7]);
-                    mainMechanics.Apply_Native_Kinematics(sigma, servoB, rodC, V(m->swashplate_K, 0), normal, D, E, axis, beta, F, G, H, (float)o->mainrotor_angle);
+                    mainMechanics.Apply_Native_Kinematics(sigma, servoB, rodC, V(m->swashplate_K, 0), normal, mainD, mainE, mainAxis, beta, mainF, mainG, mainH, (float)o->mainrotor_angle);
                 }
                 if (tailMechanics != null && o->tailrotor_mechanics.valid == 1)
                 {
                     NativeTailrotorMechanics* m = &o->tailrotor_mechanics;
-                    Vector3[] G = new Vector3[2], H = new Vector3[2], hingeAxis = new Vector3[2], bladeAxis = new Vector3[2];
                     for (int i = 0; i < 2; i++)
                     {
-                        G[i] = V(m->hinge_G, i);
-                        H[i] = V(m->pitch_link_H, i);
-                        hingeAxis[i] = V(m->hinge_axis, i);
-                        bladeAxis[i] = V(m->blade_axis, i);
+                        tailG[i] = V(m->hinge_G, i);
+                        tailH[i] = V(m->pitch_link_H, i);
+                        tailHingeAxis[i] = V(m->hinge_axis, i);
+                        tailBladeAxis[i] = V(m->blade_axis, i);
                     }
-                    tailMechanics.Apply_Native_Kinematics((float)o->servo_actual[3], V(m->servo_arm_B, 0), V(m->rod_C, 0), V(m->sleeve_K, 0), G, H, hingeAxis, bladeAxis,
+                    tailMechanics.Apply_Native_Kinematics((float)o->servo_actual[3], V(m->servo_arm_B, 0), V(m->rod_C, 0), V(m->sleeve_K, 0), tailG, tailH, tailHingeAxis, tailBladeAxis,
                                                           (float)o->tailrotor_angle);
                 }
             }

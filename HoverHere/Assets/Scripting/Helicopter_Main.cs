@@ -422,7 +422,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     /// <summary>The physics parameters of the running application (hoverhere.dll schema, user units). Main thread only; null if hoverhere.dll cannot be used.</summary>
     public HoverHere.Native.NativeParameterSet native_parameters { get; private set; }
     Helisimulator.Helicopter_NativePhysics native_physics;
-    string native_physics_setup_for = "";
+    // helicopter and rotor model the native model was built for (null: build it); compared every frame without building a key string
+    string native_physics_setup_helicopter = null;
+    int native_physics_setup_rotor_model = -1;
     bool native_physics_fault_reported = false; // a failed physics step is logged and shown once
     int native_physics_attempt_revision = -1; // native_parameters.Revision of the last Initialize: a failed build is retried after a parameter change
     public Helicopter_Mainrotor_Mechanics.Helicopter_Mainrotor_Mechanics Helicopter_Mainrotor_Mechanics;
@@ -583,16 +585,16 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         if (update_called_cntr < 2 || helicopter_name == "none")
             return;
 
-        string setup_key = helicopter_name + "|" + mainrotor_simplified0_or_BEMT1;
         if (native_physics != null && native_physics.NeedsRebuild)
-            native_physics_setup_for = ""; // the rotor system was changed in the GUI: build a new native model
+            native_physics_setup_helicopter = null; // the rotor system was changed in the GUI: build a new native model
         // a failed build is retried once the parameters have changed (not every frame)
         bool retry = native_physics != null && !native_physics.IsReady && native_parameters.Revision != native_physics_attempt_revision;
-        if (native_physics == null || native_physics_setup_for != setup_key || retry)
+        if (native_physics == null || native_physics_setup_helicopter != helicopter_name || native_physics_setup_rotor_model != mainrotor_simplified0_or_BEMT1 || retry)
         {
             if (native_physics == null)
                 native_physics = new Helisimulator.Helicopter_NativePhysics();
-            native_physics_setup_for = setup_key; // also after an error: do not retry every frame
+            native_physics_setup_helicopter = helicopter_name; // also after an error: do not retry every frame
+            native_physics_setup_rotor_model = mainrotor_simplified0_or_BEMT1;
             native_physics_attempt_revision = native_parameters.Revision;
 
             TextAsset main_mechanics = (TextAsset)Resources.Load(helicopter_name + "_mainrotor_mechanics", typeof(TextAsset));
