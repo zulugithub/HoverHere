@@ -655,6 +655,15 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         }
     }
 
+    // runs `action` while the physics thread is not stepping (objects both threads touch, e.g. the ODEDebug lists)
+    void Native_Run_Locked(System.Action action)
+    {
+        if (native_physics != null)
+            native_physics.RunLocked(action);
+        else
+            action();
+    }
+
     void IO_Load_Scenery_Parameter(string fullpath)
     {
         // deserialize parameter file
@@ -686,37 +695,15 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         Native_Load_Parameter_File(fullpath, HoverHere.Native.HoverHereXmlKind.Helicopter);
 
-        // thread safe setting of parameter
-        if (gl_pause_flag == false)
-        {
-            // if game is running the ODE-thread updates the parameter
-            // serialize in a frist step into temp-object
-            helicopter_ODE.par_temp.transmitter_and_helicopter = Helper.IO_XML_Deserialize<Parameter.stru_transmitter_and_helicopter>(fullpath);
-            // Get settings for "simulation"-structure from PlayerPrefs 
-            helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
-
-            // flag signals in ODE-thread, that new data is available
-            helicopter_ODE.flag_load_new_parameter_in_ODE_thread = true;
-
-            // wait until ODE-thread have handled the parameter. it sets flag_load_new_parameter_in_ODE_thread = true
-            while (helicopter_ODE.flag_load_new_parameter_in_ODE_thread == true){}
-        }
-        else
-        {
-            // if game is paused the ODE-thread is sleeping, therefore update the parameter direct here
-            helicopter_ODE.par_temp.transmitter_and_helicopter = Helper.IO_XML_Deserialize<Parameter.stru_transmitter_and_helicopter>(fullpath);
-            // Get settings for "simulation"-structure from PlayerPrefs 
-            helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
-            helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
-            helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
-            helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
-
-            //UnityEngine.Debug.Log(" helicopter_ODE.par " + helicopter_ODE.par.transmitter_and_helicopter.helicopter.sound_volume.val + "  " + helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.sound_volume.val);
-           
-            ////helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
-            helicopter_ODE.Update_ODE_Debug_Variables();
-            helicopter_ODE.flag_load_new_parameter_in_ODE_thread = false;
-        }
+        // The physics thread does not read the C# parameter objects any more (the physics parameters live in native_parameters and are handed
+        // to the library by Native_Physics_Update on the main thread), so the objects are simply replaced here: no flag, no waiting.
+        helicopter_ODE.par_temp.transmitter_and_helicopter = Helper.IO_XML_Deserialize<Parameter.stru_transmitter_and_helicopter>(fullpath);
+        // Get settings for "simulation"-structure from PlayerPrefs
+        helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
+        helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
+        helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
+        helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
+        Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
 
         // debug lines showing contact forces and helicopter forces/torques
         Create_Debug_Line_GameObjects();
@@ -1326,25 +1313,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // debug lines showing contact forces and helicopter forces/torques
         Destroy_Debug_Line_GameObjects();
 
-        // update the variables also in the ODE thread
-        if (gl_pause_flag == false) 
-        {
-            // if game is running the ODE-thread updates the parameter 
-            // flag signals in ODE-thread, that new data is available
-            helicopter_ODE.flag_load_new_parameter_in_ODE_thread = true;
-
-            // wait until ODE-thread have handled the parameter. it sets flag_load_new_parameter_in_ODE_thread = true
-            while (helicopter_ODE.flag_load_new_parameter_in_ODE_thread == true) { }
-        }
-        else
-        {
-            helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
-            helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
-            helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
-            helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
-            helicopter_ODE.Update_ODE_Debug_Variables();
-            helicopter_ODE.flag_load_new_parameter_in_ODE_thread = false;
-        }
+        // make the edited C# parameter objects the active ones (the physics thread does not read them, see IO_Load_Transmitter_And_Helicopter_Parameter)
+        helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
+        helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
+        helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
+        helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
+        Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
 
         // debug lines showing contact forces and helicopter forces/torques
         Create_Debug_Line_GameObjects();

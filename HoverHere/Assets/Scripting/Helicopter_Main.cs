@@ -418,9 +418,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // mainrotor kinematics
     public int mainrotor_simplified0_or_BEMT1 = 0;
 
-    // C++ physics library hoverhere.dll instead of the C# physics (Helicopter_ODE.RK4Step). Switch it on in the inspector; needs
-    // Assets/Plugins/x86_64/hoverhere.dll. See Assets/Scripting/Native/Helicopter_NativePhysics.cs
-    public bool use_native_physics = false;
+    // C++ physics library hoverhere.dll (Assets/Plugins/x86_64/hoverhere.dll). See Assets/Scripting/Native/Helicopter_NativePhysics.cs
     /// <summary>The physics parameters of the running application (hoverhere.dll schema, user units). Main thread only; null if hoverhere.dll cannot be used.</summary>
     public HoverHere.Native.NativeParameterSet native_parameters { get; private set; }
     Helisimulator.Helicopter_NativePhysics native_physics;
@@ -560,16 +558,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     void Native_Physics_Update()
     {
-        if (!use_native_physics)
-        {
-            if (native_physics != null)
-            {
-                native_physics.Dispose();
-                native_physics = null;
-                native_physics_setup_for = "";
-            }
-            return;
-        }
+        if (native_parameters == null)
+            return; // hoverhere.dll cannot be used (error logged in Awake): there is no physics
         if (update_called_cntr < 2 || helicopter_name == "none")
             return;
 
@@ -584,8 +574,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
             TextAsset main_mechanics = (TextAsset)Resources.Load(helicopter_name + "_mainrotor_mechanics", typeof(TextAsset));
             TextAsset tail_mechanics = (TextAsset)Resources.Load(helicopter_name + "_tailrotor_mechanics", typeof(TextAsset));
-            string folder = System.IO.Path.Combine(Application.persistentDataPath, "NativePhysics");
-            bool ok = native_physics.Initialize(helicopter_ODE, folder,
+            bool ok = native_physics.Initialize(helicopter_ODE, native_parameters,
                                                 main_mechanics != null ? main_mechanics.text : null,
                                                 tail_mechanics != null ? tail_mechanics.text : null,
                                                 mainrotor_simplified0_or_BEMT1 == 1);
@@ -593,12 +582,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             if (ok)
                 UnityEngine.Debug.Log("hoverhere.dll physics active for " + helicopter_name + ". " + native_physics.LastError);
             else
-                UnityEngine.Debug.LogWarning("hoverhere.dll physics could not be started, the C# physics keeps running: " + native_physics.LastError);
+                UnityEngine.Debug.LogError("hoverhere.dll physics could not be started: " + native_physics.LastError);
         }
         else
         {
             native_physics.AttachMechanics(Helicopter_Mainrotor_Mechanics, Helicopter_Tailrotor_Mechanics);
             native_physics.UpdateGroundMeshIfChanged(helicopter_ODE);
+            native_physics.ApplyParameters(native_parameters); // changed parameters (GUI, loaded files) -> running simulation, no reset
         }
     }
     // ##################################################################################
@@ -622,41 +612,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             //UnityEngine.Debug.Log("TakeStep Called");
             stopwatch.Start();
 
-            // main solver embedded ode calculations
-            int RK4Step_error = 0;
-            if (use_native_physics && native_physics != null && native_physics.IsReady)
+            // C++ physics (hoverhere.dll): one fixed step, results are written into x_states[] and the output fields of helicopter_ODE.
+            // The native model is built by Native_Physics_Update() on the main thread; until it is ready nothing is simulated.
+            Helisimulator.Helicopter_NativePhysics physics = native_physics;
+            if (physics != null && physics.IsReady)
             {
-                // C++ physics: one fixed step, results are written into x_states[] and the output fields of helicopter_ODE
-                native_physics.Step(helicopter_ODE, u_inputs, dt * helicopter_ODE.par.simulation.physics.timescale.val, last_takestep_in_frame, ui_debug_panel_state);
-                time = native_physics.SimulationTime;
-            }
-            else
-            {
-                RK4Step_error = helicopter_ODE.RK4Step(last_takestep_in_frame, ref helicopter_ODE.x_states, u_inputs, ref time, dt * helicopter_ODE.par.simulation.physics.timescale.val, 0, 37);
-            }
-
-            // if results are outside of bounds (see check_results()-function) than catch error
-            if (RK4Step_error > 0)
-            //if (helicopter_ODE.RK4Step(helicopter_ODE.x_states, u_inputs, ref time, dt * helicopter_ODE.par.simulation.physics.timescale.val, 0, 31 ))
-            {
-                //UnityEngine.Debug.Log("ERROR in RK4Step, Nr:" + RK4Step_error.ToString());
-                //for (int i = 0; i < helicopter_ODE.x_states.Count(); i++)
-                //{
-                //    UnityEngine.Debug.Log("x_states[" + i.ToString() + "]:" + helicopter_ODE.x_states[i] + "  old:" + helicopter_ODE.x_states_old[i]);
-                //}
-
-                // catch NaN
-                error_counter++;
-                //helicopter_ODE.Set_Initial_Conditions(); 
-                time = 0;
-                for (int i = 0; i < helicopter_ODE.x_states.Count(); i++)
-                    helicopter_ODE.x_states[i] = helicopter_ODE.x_states_old[i];
-            }
-            else
-            {
-                // save successfull result, for the case, if the next results are not valid or NaN, then use these instead
-                for(int i=0; i<helicopter_ODE.x_states.Count(); i++)
-                    helicopter_ODE.x_states_old[i] = helicopter_ODE.x_states[i];
+                physics.Step(helicopter_ODE, u_inputs, dt * physics.Timescale, last_takestep_in_frame, ui_debug_panel_state);
+                time = physics.SimulationTime;
             }
 
             //int ODE_repeat_factor = 4; // times x
