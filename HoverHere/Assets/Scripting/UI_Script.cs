@@ -605,7 +605,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // select_object: the C# parameter class with the Unity only parameters (scenery or transmitter_and_helicopter); kind: the kind of the file. The
     // physics parameters of `physics` (the parameter set of the application, null: no physics parameters) are merged into the file text, the
-    // libary writes them (user units, as before) and keeps the Unity only elements and the show_in_sim flags of select_object.
+    // libary writes them (user units, as before) and keeps the Unity only elements of select_object (incl. pinned_parameters).
     void IO_Save_Parameter(object select_object, string folder, string filename, HoverHere.Native.HoverHereXmlKind kind, HoverHere.Native.NativeParameterSet physics, bool overrides_flag = true)
     {
         // setup folder to save parameter setup (as xml)
@@ -689,6 +689,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     {
         // deserialize parameter file
         helicopter_ODE.par_temp.scenery = Common.Helper.IO_XML_Deserialize<Parameter.stru_scenery>(fullpath);
+        helicopter_ODE.par_temp.scenery.pinned_parameters = ParameterPins.ReadFile(fullpath, HoverHere.Native.HoverHereXmlKind.Scenery); // new list, or the old show_in_sim flags of an old file
         Native_Load_Parameter_File(fullpath, HoverHere.Native.HoverHereXmlKind.Scenery);
 
         // update UI
@@ -719,6 +720,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // The physics thread does not read the C# parameter objects any more (the physics parameters live in native_parameters and are handed
         // to the library by Native_Physics_Update on the main thread), so the objects are simply replaced here: no flag, no waiting.
         helicopter_ODE.par_temp.transmitter_and_helicopter = Helper.IO_XML_Deserialize<Parameter.stru_transmitter_and_helicopter>(fullpath);
+        helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.pinned_parameters = ParameterPins.ReadFile(fullpath, HoverHere.Native.HoverHereXmlKind.Helicopter); // new list, or the old show_in_sim flags of an old file
         // Get settings for "simulation"-structure from PlayerPrefs
         helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
         helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
@@ -1659,7 +1661,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     {
         if (native_parameters == null)
             return;
-        if (native_shadow.Push(native_parameters, native_prefs, out bool point_list_changed) && point_list_changed)
+        if (native_shadow.Push(native_parameters, native_prefs, helicopter_ODE.par_temp, out bool point_list_changed) && point_list_changed)
             Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
     }
     // ##################################################################################

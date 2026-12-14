@@ -622,6 +622,8 @@ namespace Parameter
     [Serializable]
     public class stru_scenery
     {
+        /// <summary> Paths (e.g. "scenery/gravity") of the physics parameters pinned to the in-sim overlay. The pins of the scenery and of the simulation tab live here. Always written. </summary>
+        public List<string> pinned_parameters { get; set; }
         public stru_float gravity { get; set; } // [m/sec^2] acceleration of gravity
         public stru_float camera_height { get; set; } // [m] 
         public stru_float ambient_sound_volume { get; set; } // [0...1] 
@@ -635,6 +637,7 @@ namespace Parameter
 
         public stru_scenery()
         {
+            pinned_parameters = new List<string>();
             gravity = new stru_float();
             camera_height = new stru_float();
             ambient_sound_volume = new stru_float();
@@ -3640,6 +3643,9 @@ namespace Parameter
     {
         public string name;
 
+        /// <summary> Paths (e.g. "helicopter/mass_total", "tuning/...") of the physics parameters pinned to the in-sim overlay. The pins of the helicopter and of the tuning tab live here. Always written. </summary>
+        public List<string> pinned_parameters { get; set; }
+
         /// [int] 0:Single Main Rotor, (1:Tandem rotor, 2:Coaxial, 3:Intermeshing rotors)  https://www.skybrary.aero/index.php/Helicopter_Rotor_Systems_Configuration
         public stru_list rotor_systems_configuration { get; set; } 
 
@@ -3677,6 +3683,7 @@ namespace Parameter
 
         public stru_helicopter()
         {
+            pinned_parameters = new List<string>();
             name = "Logo600SE_V3";
 
             rotor_systems_configuration = new stru_list();

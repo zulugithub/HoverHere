@@ -6,8 +6,8 @@
 //   Build(set, par)   one "shadow" stru_* item per physics parameter, filled from the set; the UI draws and edits these items
 //   Push(set, prefs)  hands the values the user changed in the shadow items to the set (and the per user settings to the PlayerPrefs)
 //
-// The old C# parameter classes still carry the show_in_sim flag (pinned to the overlay) of the physics parameters: it is read from and written
-// back to the item with the same path ("helicopter/mainrotor/R" is par.transmitter_and_helicopter.helicopter.mainrotor.R).
+// The pins (show_in_sim: shown in the overlay while flying) of the physics parameters are a list of parameter paths in the Unity only part of the
+// files (see ParameterPins): pinned_parameters of the helicopter (tabs helicopter, tuning) and of the scenery (tabs scenery, simulation).
 // ############################################################################
 
 using System;
@@ -24,8 +24,6 @@ public sealed class NativeShadowItem
     public ParamMeta meta;
     /// <summary>stru_float, stru_int, stru_bool, stru_list, stru_Vector3 or stru_Vector3_list</summary>
     public stru_hint item;
-    /// <summary>Counterpart in the old C# parameter classes, carries the show_in_sim flag; null if there is none</summary>
-    public stru_hint legacy;
     /// <summary>The values as shown (float precision, like the UI items), to find out what the user changed</summary>
     public double[] baseline;
     public bool baseline_show_in_sim;
@@ -115,7 +113,13 @@ public sealed class NativeParameterShadow
         return (float)value;
     }
 
-    /// <summary>Rebuilds all items from the current values of the set.</summary>
+    /// <summary>The list of pinned paths the pin of this parameter is stored in.</summary>
+    private static List<string> PinnedList(Parameter.Parameter par, ParamMeta meta)
+    {
+        return ParameterPins.IsHelicopterFileGroup(meta.Group) ? par.transmitter_and_helicopter.helicopter.pinned_parameters : par.scenery.pinned_parameters;
+    }
+
+    /// <summary>Rebuilds all items from the current values of the set and the pins of `par`.</summary>
     public void Build(NativeParameterSet set, Parameter.Parameter par)
     {
         Items.Clear();
@@ -131,21 +135,10 @@ public sealed class NativeParameterShadow
         CollectLegacy(par.transmitter_and_helicopter.helicopter, "helicopter", legacyOrder["helicopter"]);
         CollectLegacy(par.transmitter_and_helicopter.tuning, "tuning", legacyOrder["tuning"]);
 
-        // the old item of each physics parameter (carries the show_in_sim flag)
-        Dictionary<string, stru_hint> legacy = new Dictionary<string, stru_hint>();
-        foreach (List<KeyValuePair<string, stru_hint>> list in legacyOrder.Values)
-        {
-            foreach (KeyValuePair<string, stru_hint> pair in list)
-            {
-                legacy[ToNativePath(pair.Key)] = pair.Value;
-            }
-        }
-
         foreach (ParamMeta meta in ModelParamsMeta.Leaves)
         {
             NativeShadowItem entry = new NativeShadowItem();
             entry.meta = meta;
-            legacy.TryGetValue(meta.Path, out entry.legacy);
 
             int components = set.ComponentCount(meta);
             entry.baseline = new double[components];
@@ -193,7 +186,7 @@ public sealed class NativeParameterShadow
             item.unit = meta.Unit;
             item.calculated = meta.Calculated;
             item.save_under_player_prefs = false;  // the per user settings are stored by Push
-            item.show_in_sim = entry.legacy != null && entry.legacy.show_in_sim;
+            item.show_in_sim = PinnedList(par, meta).Contains(meta.Path);
             entry.item = item;
             entry.baseline_show_in_sim = item.show_in_sim;
             Items.Add(entry);
@@ -310,10 +303,10 @@ public sealed class NativeParameterShadow
 
     /// <summary>
     /// Writes what the user changed in the items since Build into the set (and the per user settings into `prefs`) and the pinned flags back to
-    /// the old parameter classes. Returns true if a physics value changed; `point_list_changed` tells that a point list (gear, collision points)
+    /// the pinned_parameters lists of `par`. Returns true if a physics value changed; `point_list_changed` tells that a point list (gear, collision points)
     /// has another content.
     /// </summary>
-    public bool Push(NativeParameterSet set, IParameterPrefs prefs, out bool point_list_changed)
+    public bool Push(NativeParameterSet set, IParameterPrefs prefs, Parameter.Parameter par, out bool point_list_changed)
     {
         bool changed = false;
         point_list_changed = false;
@@ -321,9 +314,14 @@ public sealed class NativeParameterShadow
         {
             if (entry.item.show_in_sim != entry.baseline_show_in_sim)
             {
-                if (entry.legacy != null)
+                List<string> pins = PinnedList(par, entry.meta);
+                if (!entry.item.show_in_sim)
                 {
-                    entry.legacy.show_in_sim = entry.item.show_in_sim;
+                    pins.Remove(entry.meta.Path);
+                }
+                else if (!pins.Contains(entry.meta.Path))
+                {
+                    pins.Add(entry.meta.Path);
                 }
                 entry.baseline_show_in_sim = entry.item.show_in_sim;
             }
