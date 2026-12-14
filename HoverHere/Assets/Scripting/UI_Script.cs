@@ -638,10 +638,28 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // save parameter (serialize them into xml)
     // ##################################################################################
+    // the physics part of a parameter file goes into the native parameter set (defaults + file). The C# classes read the rest of the file.
+    void Native_Load_Parameter_File(string fullpath, HoverHere.Native.HoverHereXmlKind kind)
+    {
+        if (native_parameters == null)
+            return;
+        try
+        {
+            string warnings = native_parameters.LoadFileOverDefaults(fullpath, kind);
+            if (warnings.Length > 0)
+                UnityEngine.Debug.LogWarning("Parameter file " + fullpath + ": " + warnings);
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogError("Physics parameters of " + fullpath + " not loaded, the previous values stay: " + e.Message);
+        }
+    }
+
     void IO_Load_Scenery_Parameter(string fullpath)
     {
-        // deserialize parameter file 
+        // deserialize parameter file
         helicopter_ODE.par_temp.scenery = Common.Helper.IO_XML_Deserialize<Parameter.stru_scenery>(fullpath);
+        Native_Load_Parameter_File(fullpath, HoverHere.Native.HoverHereXmlKind.Scenery);
 
         // update UI
         if (ui_which_tab_is_selected == Available_Tabs.scenery)
@@ -666,10 +684,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // debug lines showing contact forces and helicopter forces/torques
         Destroy_Debug_Line_GameObjects();
 
+        Native_Load_Parameter_File(fullpath, HoverHere.Native.HoverHereXmlKind.Helicopter);
+
         // thread safe setting of parameter
         if (gl_pause_flag == false)
         {
-            // if game is running the ODE-thread updates the parameter 
+            // if game is running the ODE-thread updates the parameter
             // serialize in a frist step into temp-object
             helicopter_ODE.par_temp.transmitter_and_helicopter = Helper.IO_XML_Deserialize<Parameter.stru_transmitter_and_helicopter>(fullpath);
             // Get settings for "simulation"-structure from PlayerPrefs 

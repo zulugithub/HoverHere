@@ -395,6 +395,24 @@ namespace HoverHere.Interop.Check
             // reset
             other.ResetToDefaults();
             Near(other.Get(timescale), 1.0, 0, "reset to defaults");
+
+            // a document is loaded over the defaults: the elements missing in the second file get the default, not the value of the first file
+            NativeParameterSet loader = new NativeParameterSet();
+            ParamMeta mass = ModelParamsAccess.Find("helicopter/mass_total");
+            ParamMeta gravity = ModelParamsAccess.Find("scenery/gravity");
+            double defaultMass = loader.Get(mass);
+            loader.LoadTextOverDefaults("<stru_transmitter_and_helicopter><helicopter><mass_total><val>5.5</val></mass_total><accumulator><cell_count><val>10</val></cell_count></accumulator></helicopter></stru_transmitter_and_helicopter>", "a.xml", HoverHereXmlKind.Helicopter);
+            loader.LoadTextOverDefaults("<stru_scenery><gravity><val>9.5</val></gravity></stru_scenery>", "scenery.xml", HoverHereXmlKind.Scenery);
+            Near(loader.Get(mass), 5.5, 0, "document value");
+            Near(loader.Get(gravity), 9.5, 0, "scenery value");
+            loader.LoadTextOverDefaults("<stru_transmitter_and_helicopter><helicopter><accumulator><cell_count><val>8</val></cell_count></accumulator></helicopter></stru_transmitter_and_helicopter>", "b.xml", HoverHereXmlKind.Helicopter);
+            Near(loader.Get(mass), defaultMass, 0, "a value missing in the second file is back at the default");
+            Near(loader.Get(gravity), 9.5, 0, "loading a helicopter does not touch the scenery");
+            loader.Set(timescale, 0, 3.0);
+            loader.LoadTextOverDefaults("<stru_scenery/>", "empty.xml", HoverHereXmlKind.Scenery);
+            Near(loader.Get(timescale), 3.0, 0, "per user settings of another document stay");
+            Check(Throws(HoverHereResult.Parse, () => loader.LoadTextOverDefaults("<stru_scenery><gravity><val>x</val></gravity></stru_scenery>", "bad.xml", HoverHereXmlKind.Scenery)), "a malformed file is refused");
+            Near(loader.Get(gravity), new NativeParameterSet().Get(gravity), 0, "after the empty scenery file and a refused one the scenery is at the default");
         }
 
         private static unsafe void CheckParametersInSimulation(string directory)

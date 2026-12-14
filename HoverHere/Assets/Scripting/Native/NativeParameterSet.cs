@@ -107,6 +107,46 @@ namespace HoverHere.Native
             return LoadText(File.ReadAllText(path, Encoding.UTF8), path, kind);
         }
 
+        /// <summary>
+        /// Loads a Helicopter / Scenery / Simulation document the way the application always did: the parameters of that document start from the
+        /// defaults (elements missing in the file get their default, not the value of the previously loaded file) and the file is applied on top.
+        /// Parameters of the other documents and the per user settings (PlayerPref) are not touched. Returns the warnings; throws
+        /// HoverHereException(Parse) for a malformed file (values unchanged).
+        /// </summary>
+        public string LoadTextOverDefaults(string xml, string sourceName, HoverHereXmlKind kind)
+        {
+            if (kind != HoverHereXmlKind.Helicopter && kind != HoverHereXmlKind.Scenery && kind != HoverHereXmlKind.Simulation)
+            {
+                throw new ArgumentException("only Helicopter, Scenery and Simulation documents hold ModelParams", nameof(kind));
+            }
+            ModelParams fresh = HoverHereParams.Defaults();
+            string warnings = HoverHereParams.LoadXml(ref fresh, xml, sourceName, kind);  // throws before anything is changed
+            foreach (ParamMeta meta in ModelParamsMeta.Leaves)
+            {
+                if ((int)meta.Document != (int)kind || meta.Calculated || meta.PlayerPref)
+                {
+                    continue;
+                }
+                if (meta.Kind == ParamKind.PointList)
+                {
+                    ModelParamsAccess.SetPointCount(ref values, meta, ModelParamsAccess.GetPointCount(ref fresh, meta));
+                }
+                int components = ModelParamsAccess.ComponentCount(ref fresh, meta);
+                for (int c = 0; c < components; c++)
+                {
+                    ModelParamsAccess.Set(ref values, meta, c, ModelParamsAccess.Get(ref fresh, meta, c));
+                }
+            }
+            HoverHereParams.UpdateCalculated(ref values);
+            Revision++;
+            return warnings;
+        }
+
+        public string LoadFileOverDefaults(string path, HoverHereXmlKind kind)
+        {
+            return LoadTextOverDefaults(File.ReadAllText(path, Encoding.UTF8), path, kind);
+        }
+
         /// <summary>See HoverHereParams.ToXml.</summary>
         public string ToXml(HoverHereXmlKind kind, string baseXml = null, bool reduced = false)
         {
