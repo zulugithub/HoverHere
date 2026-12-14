@@ -126,16 +126,6 @@ namespace Common
             return new Vector3(leftHandedVector.x, leftHandedVector.y, -leftHandedVector.z);
         }
 
-        public static Vector3 ConvertRightHandedToLeftHandedEuler123(Vector3 rightHandedVector)
-        {
-            // works only for this here used special coordinate definition that only the z axis is flipped
-            return new Vector3(rightHandedVector.x, rightHandedVector.y, -rightHandedVector.z);
-        }
-        public static Vector3 ConvertLeftHandedToRightHandedEuler123(Vector3 leftHandedVector)
-        {
-            // works only for this here used special coordinate definition that only the z axis is flipped
-            return new Vector3(leftHandedVector.x, leftHandedVector.y, -leftHandedVector.z);
-        }
         // ############################################################################
 
 
@@ -312,18 +302,6 @@ namespace Common
 
 
         // ############################################################################
-        /// <summary>
-        /// short version of A_LR() where in the vector v3 only y is !=0 and only the y component is returned
-        /// </summary>
-        /// <param name="q"></param>
-        /// <param name="y"></param>
-        /// <returns></returns>
-        // ############################################################################
-        public static float Ayy_LR(Quaternion q, float y)
-        {
-            return (2 * q.w * q.w + 2 * q.y * q.y - 1) * y;
-        }
-        // ############################################################################
 
 
 
@@ -354,26 +332,6 @@ namespace Common
 
 
 
-        // ############################################################################
-        /// <summary>
-        /// short version of A_LR() where in the vector v3 only z is !=0
-        /// </summary>
-        /// <param name="q"></param>
-        /// <param name="z"></param>
-        /// <returns></returns>
-        /// Quaternion Index [0] [1] [2] [3]
-        ///            Unity  x   y   z   w
-        ///            ODE    w   x   y   z   !!!   
-        ///                   q0  q1  q2  q3  !!! http://liu.diva-portal.org/smash/get/diva2:821251/FULLTEXT01.pdf (2.30)
-        // ############################################################################
-        public static Vector3 Az_LR(Quaternion q, float z)
-        {
-            return new Vector3(
-             (2 * q.x * q.z - 2 * q.w * q.y) * z,
-             (2 * q.y * q.z + 2 * q.w * q.x) * z,
-             (2 * q.w * q.w + 2 * q.z * q.z - 1) * z
-            );
-        }
         // ############################################################################
 
 
@@ -452,23 +410,6 @@ namespace Common
 
 
         // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix over x-axis, reference to local frame transformation
-        /// </summary>
-        /// <param name="phi"></param>
-        /// <param name="v3R"></param>
-        /// <returns></returns>
-        /// https://link.springer.com/book/10.1007/978-3-662-04831-3 (Eq 2.55a)
-        // ############################################################################
-        public static Vector3 Ax_LR(float phi, Vector3 v3R) // [rad]
-        {
-            return new Vector3(
-            v3R.x,
-             Mathf.Cos(phi) * v3R.y + Mathf.Sin(phi) * v3R.z,
-            -Mathf.Sin(phi) * v3R.y + Mathf.Cos(phi) * v3R.z
-            );
-        }
-        // ############################################################################
 
 
         // ############################################################################
@@ -491,23 +432,6 @@ namespace Common
         // ############################################################################
 
 
-        // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix over z-axis, reference to local frame transformation
-        /// </summary>
-        /// <param name="psi"></param>
-        /// <param name="v3R"></param>
-        /// <returns></returns>
-        /// https://link.springer.com/book/10.1007/978-3-662-04831-3 (Eq 2.55c)
-        // ############################################################################
-        public static Vector3 Az_LR(float psi, Vector3 v3R) // [rad]
-        {
-            return new Vector3(
-             Mathf.Cos(psi) * v3R.x + Mathf.Sin(psi) * v3R.y,
-            -Mathf.Sin(psi) * v3R.x + Mathf.Cos(psi) * v3R.y,
-            v3R.z
-            );
-        }
         // ############################################################################
 
 
@@ -654,24 +578,6 @@ namespace Common
 
 
         // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix "space fixed 123 (S123) == extrinsic rotation 123 == intrinsic 321 == body fixed 321 (B321)", reference to local frame
-        /// </summary>
-        /// <param name="phi"></param>      1.) rotation around space fixed x
-        /// <param name="theta"></param>    2.) rotation around space fixed y
-        /// <param name="psi"></param>      3.) rotation around space fixed z
-        /// <param name="v3R"></param>
-        /// <returns></returns>
-        // ############################################################################
-        public static Vector3 A_LR_S123(float phi, float theta, float psi, Vector3 v3R) // [rad]
-        {
-            return Az_LR(psi, Ay_LR(theta, Ax_LR(phi, v3R))); // (comment: A_LR_S123 the same as A_LR_B321)
-        }
-        public static Vector3 A_LR_S123(Vector3 phi_theta_psi, Vector3 v3R) // [rad]
-        {
-            return Az_LR(phi_theta_psi[2], Ay_LR(phi_theta_psi[1], Ax_LR(phi_theta_psi[0], v3R))); // (comment: A_LR_S123 the same as A_LR_B321)
-        }
-        // ############################################################################
 
 
 
@@ -761,29 +667,6 @@ namespace Common
 
 
         // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix over z-axis, reference to local frame transformation
-        /// </summary>
-        /// <param name="psi"></param>
-        /// <param name="v3R"></param>
-        /// <returns></returns>
-        /// https://link.springer.com/book/10.1007/978-3-662-04831-3 (Eq 2.55b)
-        // ############################################################################
-        public static Matrix4x4 Az_LR(float psi) // [rad]
-        {
-            float c3 = Mathf.Cos(psi);
-            float s3 = Mathf.Sin(psi);
-            Matrix4x4 m = new Matrix4x4();
-
-            // m = Matrix4x4.Rotate(Quaternion.Euler(0, 0, psi)).transpose
-            // [cos(psi) sin(psi) 0;    [00 10 20 30]    [00 01 02 03]
-            // -sin(psi) cos(psi) 0;    [01 11 21 31]    [10 11 12 13]
-            // 0         0        1]    [02 12 22 32]    [20 21 22 23] 
-            //                          [03 13 23 33]    [30 31 32 33]
-            m.m00 = c3; m.m10 = -s3; m.m01 = s3; m.m11 = c3; m.m22 = 1; m.m33 = 1;
-            return m;
-        }
-        // ############################################################################
 
 
         // ############################################################################
@@ -812,29 +695,6 @@ namespace Common
         // ############################################################################
 
 
-        // ############################################################################
-        /// <summary>
-        /// right-hand rule rotation matrix over z-axis, reference to local frame transformation
-        /// </summary>
-        /// <param name="psi"></param>
-        /// <param name="v3R"></param>
-        /// <returns></returns>
-        /// https://link.springer.com/book/10.1007/978-3-662-04831-3 (Eq 2.55c)
-        // ############################################################################
-        public static Matrix4x4 Ax_LR(float phi) // [rad]
-        {
-            float c1 = Mathf.Cos(phi);
-            float s1 = Mathf.Sin(phi);
-            Matrix4x4 m = new Matrix4x4();
-
-            // m = Matrix4x4.Rotate(Quaternion.Euler(phi, 0, 0)).transpose
-            // [1         0        0;    [00 10 20 30]    [00 01 02 03]
-            //  0  cos(phi) sin(phi);    [01 11 21 31]    [10 11 12 13]
-            //  0 -sin(phi) cos(phi)]    [02 12 22 32]    [20 21 22 23] 
-            //                           [03 13 23 33]    [30 31 32 33]
-            m.m00 = 1; m.m11 = c1; m.m21 = -s1; m.m12 = s1; m.m22 = c1; m.m33 = 1;
-            return m;
-        }
         // ############################################################################
 
 
@@ -911,59 +771,11 @@ namespace Common
         // ############################################################################
 
 
-        // ############################################################################
-        // skew-symmetric matrix 
-        // ############################################################################
-        public static Matrix4x4 tilde_omega(Vector3 w)
-        {
-            //  member variables |      indices         https://answers.unity.com/questions/1359718/what-do-the-values-in-the-matrix4x4-for-cameraproj.html?childToView=1359877#answer-1359877
-            // ------------------|-----------------
-            // m00 m01 m02 m03   |   00  04  08  12      0  -wz  wy   0
-            // m10 m11 m12 m13   |   01  05  09  13      wz   0  -wx  0
-            // m20 m21 m22 m23   |   02  06  10  14     -wy  wx  0    0
-            // m30 m31 m32 m33   |   03  07  11  15      0    0   0   1 
-            Matrix4x4 m = new Matrix4x4();
-            m.m01 = -w.z;
-            m.m02 = w.y;
-            m.m10 = w.z;
-            m.m12 = -w.x;
-            m.m20 = -w.y;
-            m.m21 = w.x;
-            m.m33 = 1;
-            return m;
-        }
 
         // ############################################################################
 
 
 
-        // ############################################################################
-        /// Normalize Quaternion (double)
-        /// <summary>
-        /// unity:   
-        ///     x,    [0] quaternion orientation imag i
-        ///     y,    [1] quaternion orientation imag j
-        ///     z,    [2] quaternion orientation imag k
-        ///     w,    [3] quaternion orientation real
-        /// phyiscs: 
-        ///     q0;    w  quaternion orientation real
-        ///     q1;    x  quaternion orientation imag i
-        ///     q2;    y  quaternion orientation imag j
-        ///     q3;    z  quaternion orientation imag k
-        /// </summary>
-        /// <param name="q0"></param>
-        /// <param name="q1"></param>
-        /// <param name="q2"></param>
-        /// <param name="q3"></param>
-        // ############################################################################
-        public static void QuaternionNormalize(ref double q0, ref double q1, ref double q2, ref double q3)
-        {
-            double d = Math.Sqrt(q0*q0 + q1*q1 + q2*q2 + q3*q3);
-            q0 /= d;
-            q1 /= d;
-            q2 /= d;
-            q3 /= d;
-        }
         // ############################################################################
 
 
@@ -972,68 +784,6 @@ namespace Common
 
 
         /*
-        // ############################################################################
-        /// <summary>
-        /// special function to gerenrate transformation matrix of "non rotating" rotor disk - needed to calculate local velocities in each blade element (meshed disk)
-        /// </summary>
-        /// <returns></returns>
-        // ############################################################################
-        public static Vector3 A_RT_BEMT(Quaternion qCO, Quaternion qTO, Vector3 anglesRC, Vector3 v3, out float tilting_angle, out Vector3 axis_vector)
-        {
-            // rotating rotor disk (3 degree of freedom - TTP) y-axis expressed in world origin frame
-            Vector3 ey_TO__O = Helper.Ay_RL(qTO, 1);   
-
-            //Vector3 ey_TO__R  =  A_RC_B321(anglesRC, A_CO_q( qCO, ey_TO__O )); 
-            Vector3 ey_TO__R = A_LR_S123(anglesRC, A_LR(qCO, ey_TO__O)); // expressed in rotor frame
-            
-            
-            // Construct a transformation matrix, that does NOT rotate with the rotor-TTP, but tilts.
-            //
-            //    Given is the normalized basis vector ey_L__R of a local frame L, expressed in reference frame R.
-            //    Requirement: The ex_L__R component of the frame L should align with x_R, if viewing at the coordinate system along the y_R axis as shown in figure below.
-            //    Goal: Form the transformation matrix of A_RL
-            //    Thus given conditions are: 
-            //      1.) ex_L__R(z) == 0
-            //      2.) ex_L__R perpendicular to ey_L__R ==> ex_L__R . ey_L__R = 0
-            //      3.) ex_L__R / norm(ex_L__R) = 1
-            //
-            //    solve([bz == 0, ax*bx + ay*by + az*bz == 0, sqrt(bx^2 + by^2) == 1],[bx by,bz])
-            //    ==>
-            //      ex_L__R(x) = +ey_L__R(y) / (ey_L__R(x)^2 + ey_L__R(y)^2)^(1/2)
-            //      ex_L__R(y) = -ey_L__R(x) / (ey_L__R(x)^2 + ey_L__R(y)^2)^(1/2)
-            //      ex_L__R(z) = 0
-            //
-            //
-            //           ez_L__R
-            //    ez_R  <----___
-            //    <---------------O  ey_R
-            //                   ||\
-            //                   || \
-            //                   ||  \ 
-            //                   ||   v  ey_L__R
-            //         ex_L__R   v|
-            //                    |
-            //                    v ey_R
-            Vector3 ex_TO__R;
-            float denominator = Mathf.Sqrt(ey_TO__R.x * ey_TO__R.x + ey_TO__R.y * ey_TO__R.y); // can't become zero
-            ex_TO__R.x = +ey_TO__R.y / denominator;
-            ex_TO__R.y = -ey_TO__R.x / denominator;
-            ex_TO__R.z = 0;
-
-            // Add here angle-axis of tilting for torque calculation (due to stiffenss / O-ring)
-            // https://www.euclideanspace.com/maths/algebra/vectors/angleBetween/
-            // - The angle is given by acos of the dot product of the two(normalised) vectors: v1�v2 = | v1 || v2 | cos(angle)
-            // - The axis is given by the cross product of the two vectors, the length of this axis is given by | v1 x v2| = | v1 || v2 | sin(angle).
-            tilting_angle = Mathf.Acos(Helper.Dot(0f, 1f, 0f, ey_TO__R.x, ey_TO__R.y, ey_TO__R.z)); // "R" is here the rotor-frame, y-axis is the rotation axis of the rotor shaft
-            axis_vector = Helper.Cross(new Vector3(0f, 1f, 0f), ey_TO__R.normalized); // TODO: catch if both vector are parallel
-
-            // transformation matrix's third vector
-            Vector3 ez_TO__R = Helper.Cross(ex_TO__R, ey_TO__R);
-            // transformation matrix "A_RT"
-            return new Vector3(ex_TO__R.x * v3.x + ey_TO__R.x * v3.y + ez_TO__R.x * v3.z, 
-                               ex_TO__R.y * v3.x + ey_TO__R.y * v3.y + ez_TO__R.y * v3.z,
-                               ex_TO__R.z * v3.x + ey_TO__R.z * v3.y + ez_TO__R.z * v3.z );
-        }
         // ############################################################################
         */
         #endregion
@@ -1105,104 +855,16 @@ namespace Common
 
 
 
-        // ############################################################################ 
-        /// <summary>
-        /// projection of a vector onto a plane (right handed)
-        /// </summary>
-        // ############################################################################
-        public static Vector3 Projection_Of_A_Vector_Onto_A_Plane(Vector3 vector_to_be_projeced,
-                                                                  Vector3 plane_normal_vector)
-        {
-            // https://www.maplesoft.com/support/help/Maple/view.aspx?path=MathApps/ProjectionOfVectorOntoPlane
-            // proj_plane(u) = u - proj_n(u) = u - ( dot(u,n) / ||n||^2 ) * n 
-            // ||n||^2 = 1, if normal is already normalizied to lenght 1 --> proj_plane(u) = u - ( dot(u,n) ) * n 
-            Vector3 n = plane_normal_vector.normalized;
-            return vector_to_be_projeced - Vector3.Dot(vector_to_be_projeced, n) * n;
-        }
         // ############################################################################
 
 
 
 
         // ############################################################################
-        /// <summary>
-        /// Two point form of a line.
-        ///  y = ((y2 - y1)/(x2 - x1)) * (x - x1) + y1;
-        ///  https://mathworld.wolfram.com/Two-PointForm.html
-        /// </summary>
-        /// <param name="x"></param>
-        /// <param name="x1"></param>
-        /// <param name="x2"></param>
-        /// <param name="y1"></param>
-        /// <param name="y2"></param>
-        /// <returns></returns>
-        // ############################################################################
-        public static double Two_Point_Form_Of_Line(double x, double x1, double x2, double y1, double y2)
-        {
-            return ((y2 - y1) / (x2 - x1)) * (x - x1) + y1;
-        }
-        public static float Two_Point_Form_Of_Line(float x, float x1, float x2, float y1, float y2)
-        {
-            return ((y2 - y1) / (x2 - x1)) * (x - x1) + y1;
-        }
-        // ############################################################################
 
 
 
 
-        // ############################################################################
-        /// <summary>
-        /// limiting function for a value similar to Mathf.Clamp but with a smooth transition
-        /// limits input value "x" to +-"limit". A smooth transition range can be defined with "limit_transition". limit_transition is the measured distance from limit value.
-        /// example 1: Limit_Symetric(time, 50, 0.001) gives a sharp corner
-        /// example 2: Limit_Symetric(time, 50, 20) gives a smooth corner similiar to a tanh-function
-        /// </summary>
-        /// <param name="x"></param>
-        /// <param name="limit"></param>
-        /// <param name="limit_transition"></param>
-        /// <returns></returns>
-        // ############################################################################
-        public static double Limit_Symetric(double x, double limit, double limit_transition)
-        {
-            double y = 0;
-            if (x < (-limit) - limit_transition)
-            {
-                y = -limit;
-            }
-            else
-            {
-                if (x < ((-limit) + limit_transition))
-                {
-                    double m = 1;
-                    double x1 = (-limit) - limit_transition; double y1 = (-limit); double x2 = (-limit) + limit_transition;
-                    double a = -m / (2.0 * (x1 - x2)); double b = (m * x1) / (x1 - x2); double c = -(m * x1 * x1 - 2.0 * y1 * x1 + 2.0 * x2 * y1) / (2.0 * (x1 - x2));
-                    y = a * x * x + b * x + c;
-                }
-                else
-                {
-                    if (x <= (limit - limit_transition))
-                    {
-                        y = x; // A_linear
-                    }
-                    else
-                    {
-                        if (x < limit + limit_transition)
-                        {
-                            double m = 1;
-                            double x1 = limit + limit_transition; double y1 = limit; double x2 = limit - limit_transition;
-                            double a = -m / (2.0f * (x1 - x2)); double b = (m * x1) / (x1 - x2); double c = -(m * x1 * x1 - 2.0 * y1 * x1 + 2.0 * x2 * y1) / (2 * (x1 - x2));
-                            y = a * x * x + b * x + c;
-                        }
-                        else
-                        {
-                            if (x >= limit)
-                                y = limit;
-                        }
-                    }
-                }
-            }
-            return y;
-        }
         // ############################################################################
 
 
@@ -1295,23 +957,6 @@ namespace Common
 
 
 
-        // ############################################################################
-        // Lerp in 2d-array 
-        // ############################################################################
-        public static float Interpolate(ref float[,] data, float x)
-        {
-            // data organized as culumn major order
-            // [m00 m01 m02 m03 m04]     [00 02 04 06 08]
-            // [m10 m11 m12 m13 m14]     [01 03 05 07 09] 
-            for (var i = 1; i < data.GetLength(1); i++)
-            {  
-                if(!(x >= data[0, i]))
-                {
-                    return Two_Point_Form_Of_Line(x, data[0, i - 1], data[0, i + 0], data[1, i - 1], data[1, i + 0]);
-                }
-            }
-            return 0;
-        } 
 
 
 
@@ -1723,13 +1368,6 @@ namespace Common
             public Vector3 r; // radius of halfwidth extents (rx,ry,rz)
         }
 
-        public static int TestAABBAABB(stru_AABB a, stru_AABB b)
-        {
-            if (Mathf.Abs(a.c[0] - b.c[0]) > (a.r[0] + b.r[0])) return 0;
-            if (Mathf.Abs(a.c[1] - b.c[1]) > (a.r[1] + b.r[1])) return 0;
-            if (Mathf.Abs(a.c[2] - b.c[2]) > (a.r[2] + b.r[2])) return 0;
-            return 1;
-        }
 
         public class GroundMesh
         {
@@ -1738,20 +1376,6 @@ namespace Common
             public stru_AABB[] aabb { set; get; }
         }
 
-        public class contact_info
-        {
-            public bool flag_has_contact { get; set; }
-            public Vector3 normalR { get; set; }
-            public float penetration { get; set; }
-
-            public contact_info()
-            {
-                flag_has_contact = false;
-                normalR = new Vector3(0f, 1f, 0f); // in world space
-                penetration = 1000f; //[m]
-            }
-        }
-        // ############################################################################
         #endregion
 
 
@@ -1806,147 +1430,6 @@ namespace Common
 
 
 
-        // ############################################################################
-        // loop through every triangle and contact point to find collisions
-        // ############################################################################
-        #region Collision_Point_To_Mesh
-        public static List<contact_info> Collision_Point_To_Mesh(Vector3 vect_r_CHO_O, stru_AABB helicopters_aabb, GroundMesh mesh, List<Vector3> list_points)
-        {
-            List<contact_info> contact_informations = new List<contact_info>();
-            List<int> available_points = new List<int>();
-            for (int j = 0; j < list_points.Count; j++)
-            { 
-                contact_informations.Add(new contact_info());
-                available_points.Add(j);
-            }
-
-            Vector3d v0, v1, v2, n;
-            int faces_count = mesh.vertices.Count() / 3;
-
-            stru_AABB helicopters_aabb_translated = new stru_AABB();
-            helicopters_aabb_translated.r[0] = helicopters_aabb.r[0];
-            helicopters_aabb_translated.r[1] = helicopters_aabb.r[1];
-            helicopters_aabb_translated.r[2] = helicopters_aabb.r[2];
-            helicopters_aabb_translated.c = helicopters_aabb.c + vect_r_CHO_O;   // vect_r_CHO_O is the helicopters center of mass position CH from inertial frame O, expressed in inertial frame O
-
-
-            //Debug.Log(triangles_count);
-            for (int i = 0; i < faces_count; i++)
-            {
-                if (TestAABBAABB(helicopters_aabb_translated, mesh.aabb[i]) != 0)
-                {
-                    v0.x = (double)mesh.vertices[i * 3 + 0].x;
-                    v0.y = (double)mesh.vertices[i * 3 + 0].y;
-                    v0.z = (double)mesh.vertices[i * 3 + 0].z;
-                    v1.x = (double)mesh.vertices[i * 3 + 1].x;
-                    v1.y = (double)mesh.vertices[i * 3 + 1].y;
-                    v1.z = (double)mesh.vertices[i * 3 + 1].z;
-                    v2.x = (double)mesh.vertices[i * 3 + 2].x;
-                    v2.y = (double)mesh.vertices[i * 3 + 2].y;
-                    v2.z = (double)mesh.vertices[i * 3 + 2].z;
-                    n.x = (double)mesh.normals[i].x;
-                    n.y = (double)mesh.normals[i].y;
-                    n.z = (double)mesh.normals[i].z;
-
-                    for (int p = 0; p < available_points.Count; p++)
-                    {
-                        int j = available_points[p];
-                        float distance = Point_To_Triangle_Distance(v0, v1, v2, n, list_points[j]);
-
-                        if (distance < 0)
-                        {
-                            contact_informations[j].flag_has_contact = true;
-                            contact_informations[j].normalR = (Vector3)n.normalized;
-                            contact_informations[j].penetration = distance;
-                            available_points.RemoveAt(p--); // remove point because we found a collision. (we only allow one collision)
-                        }
-                        else
-                        {
-                            // test a second point, close to the orignal, to avoid falling throug "gaps" in non-convex ground mesh  
-                            distance = Point_To_Triangle_Distance(v0, v1, v2, n, list_points[j] + new Vector3(0.02f, 0, 0)); // TODO: this vector should be defined and added in heli's local coordiante system, not in inertial frame
-                            if (distance < 0)
-                            {
-                                contact_informations[j].flag_has_contact = true;
-                                contact_informations[j].normalR = (Vector3)n.normalized;
-                                contact_informations[j].penetration = distance;
-                                available_points.RemoveAt(p--); // remove point because we found a collision. (we only allow one collision)
-                            }
-                            else
-                            {
-                                // if we search a point above the ground, we search for the smallest distanced
-                                if (contact_informations[j].penetration > distance)
-                                {
-                                    contact_informations[j].flag_has_contact = false;
-                                    contact_informations[j].normalR = (Vector3)n.normalized; 
-                                    contact_informations[j].penetration = distance;
-                                }     
-                            }
-                        }
-
-                    }
-                }
-            }
-
-            return contact_informations;
-        }
-        // ############################################################################
-
-
-
-
-        // ############################################################################
-        // find distance between point and triangle
-        // ############################################################################
-        // https://www.geometrictools.com/Documentation/DistancePoint3Triangle3.pdf 
-        // Only "Region 0" is used here (see Figure 1.)
-        public static float Point_To_Triangle_Distance(Vector3d vertex0, Vector3d vertex1, Vector3d vertex2, Vector3d normal, Vector3 point)
-        {
-            Vector3d E0 = vertex1 - vertex0;
-            Vector3d E1 = vertex2 - vertex0;
-            Vector3d D;
-            D.x = vertex0.x - (double)point.x; // D = B - P
-            D.y = vertex0.y - (double)point.y; // D = B - P
-            D.z = vertex0.z - (double)point.z; // D = B - P
-            double a = E0[0] * E0[0] + E0[1] * E0[1] + E0[2] * E0[2];   // Vector3.Dot(E0, E0); 
-            double b = E0[0] * E1[0] + E0[1] * E1[1] + E0[2] * E1[2];   // Vector3.Dot(E0, E1);
-            double c = E1[0] * E1[0] + E1[1] * E1[1] + E1[2] * E1[2];   // Vector3.Dot(E1, E1);
-            double d = E0[0] * D[0] + E0[1] * D[1] + E0[2] * D[2];      // Vector3.Dot(E0, D);
-            double e = E1[0] * D[0] + E1[1] * D[1] + E1[2] * D[2];      // Vector3.Dot(E1, D);
-            double f = D[0] * D[0] + D[1] * D[1] + D[2] * D[2];         // Vector3.Dot(D, D);
-            double det = a * c - b * b;
-            double s = b * e - c * d;
-            double t = b * d - a * e;
-            double sqr_distance; // [m]
-            double inv_det = 0.0000001;
-
-            if ((s + t) <= det)
-            {
-                if (s >= 0.0 && t >= 0.0)
-                {
-                    // "region 0"
-                    if (det != 0.0)
-                        inv_det = 1.0 / det;
-
-                    s *= inv_det;
-                    t *= inv_det;
-                    sqr_distance = s * (a * s + b * t + 2.0 * d) + t * (b * s + c * t + 2.0 * e) + f;
-
-                    // closest point on triangle
-                    // P = point - (vertex0 + s * E0 + t * E1);
-                    double Px = point[0] - (vertex0[0] + s * E0[0] + t * E1[0]);
-                    double Py = point[1] - (vertex0[1] + s * E0[1] + t * E1[1]);
-                    double Pz = point[2] - (vertex0[2] + s * E0[2] + t * E1[2]);
-
-                    // sqr(distance^2) from point to triangle surface
-                    return (float)(Math.Sqrt(sqr_distance) * Math.Sign(Dot(Px, Py, Pz, normal[0], normal[1], normal[2])));
-                    //return (Math.Sqrt(sqr_distance) * Math.Sign(Dot(Px, Py, Pz, normal[0], normal[1], normal[2])));
-                }
-            }
-
-            return 1000;
-        }
-        // ############################################################################
-        #endregion
 
 
 
