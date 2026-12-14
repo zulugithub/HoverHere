@@ -425,6 +425,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // helicopter and rotor model the native model was built for (null: build it); compared every frame without building a key string
     string native_physics_setup_helicopter = null;
     int native_physics_setup_rotor_model = -1;
+    bool native_rotor_objects_stale = false; // the rotor system changed: the visual rotors are set up again after the next successful build
     bool native_physics_fault_reported = false; // a failed physics step is logged and shown once
     int native_physics_attempt_revision = -1; // native_parameters.Revision of the last Initialize: a failed build is retried after a parameter change
     public Helicopter_Mainrotor_Mechanics.Helicopter_Mainrotor_Mechanics Helicopter_Mainrotor_Mechanics;
@@ -586,7 +587,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             return;
 
         if (native_physics != null && native_physics.NeedsRebuild)
+        {
             native_physics_setup_helicopter = null; // the rotor system was changed in the GUI: build a new native model
+            native_rotor_objects_stale = true;
+        }
         // a failed build is retried once the parameters have changed (not every frame)
         bool retry = native_physics != null && !native_physics.IsReady && native_parameters.Revision != native_physics_attempt_revision;
         if (native_physics == null || native_physics_setup_helicopter != helicopter_name || native_physics_setup_rotor_model != mainrotor_simplified0_or_BEMT1 || retry)
@@ -608,6 +612,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             {
                 UnityEngine.Debug.Log("hoverhere.dll physics active for " + helicopter_name + ". " + native_physics.LastError);
                 Native_Clear_Message(); // e.g. the message of an earlier failed build
+                if (native_rotor_objects_stale)
+                {
+                    native_rotor_objects_stale = false;
+                    Init_Rotor_Objects(active_helicopter_id);
+                }
             }
             else
             {
@@ -2188,6 +2197,23 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     /// <summary> Init: get objects in Helicopter Object (get active Helicopter model)  </summary>
     // ##################################################################################
     #region Load_Helicopter
+    // the visual rotors (main rotor, tail rotor / second rotor of a tandem, propeller) of the active helicopter from the rotor geometry of the
+    // physics parameters. Called by Load_Helicopter and after the native model was rebuilt for a changed rotor system (Native_Physics_Update).
+    void Init_Rotor_Objects(int helicopter_id)
+    {
+        if (native_parameters == null) // without hoverhere.dll there is no rotor geometry (the rotors are not animated, see Update)
+            return;
+        GameObject Helicopter_Selected = helicopters_available.transform.Find(helicopter_name).gameObject;
+        bool rotor_disk_complexity;
+        if (!XRSettings.enabled)
+            rotor_disk_complexity = helicopter_ODE.par_temp.simulation.graphic_settings.rotor_disk_complexity.val;
+        else
+            rotor_disk_complexity = helicopter_ODE.par_temp.simulation.graphic_quality_VR.rotor_disk_complexity_VR.val;
+        mainrotor_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.mainrotor), "Mainrotor", helicopter_id);
+        tailrotor_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.tailrotor), "Tailrotor", helicopter_id);
+        propeller_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.propeller), "Propeller", helicopter_id);
+    }
+
     void Load_Helicopter(ref int helicopter_id)
     {
         // ##################################################################################
@@ -2405,12 +2431,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             rotor_disk_complexity = helicopter_ODE.par_temp.simulation.graphic_quality_VR.rotor_disk_complexity_VR.val;
 
         helicopter_object = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.GetChild(0).gameObject;
-        if (native_parameters != null) // without hoverhere.dll there is no rotor geometry (the rotors are not animated, see Update)
-        {
-            mainrotor_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.mainrotor), "Mainrotor", helicopter_id);
-            tailrotor_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.tailrotor), "Tailrotor", helicopter_id);
-            propeller_object.Init_Rotor_Data(rotor_disk_complexity, ref helicopter_ODE, ref Helicopter_Selected, ref helicopter_name, NativeRotorGeometry.From(native_parameters.Values.helicopter.propeller), "Propeller", helicopter_id);
-        }
+        Init_Rotor_Objects(helicopter_id);
 
 
         // list of materials 
