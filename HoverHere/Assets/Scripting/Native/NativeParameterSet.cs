@@ -115,12 +115,35 @@ namespace HoverHere.Native
         /// </summary>
         public string LoadTextOverDefaults(string xml, string sourceName, HoverHereXmlKind kind)
         {
+            CheckDocumentKind(kind);
+            ModelParams fresh = HoverHereParams.Defaults();
+            string warnings = HoverHereParams.LoadXml(ref fresh, xml, sourceName, kind);  // throws before anything is changed
+            ReplaceDocument(ref fresh, kind);
+            return warnings;
+        }
+
+        /// <summary>
+        /// The parameters of one Helicopter / Scenery / Simulation document get their defaults (e.g. after a file of that document was rejected).
+        /// Parameters of the other documents and the per user settings (PlayerPref) are not touched.
+        /// </summary>
+        public void ResetDocumentToDefaults(HoverHereXmlKind kind)
+        {
+            CheckDocumentKind(kind);
+            ModelParams fresh = HoverHereParams.Defaults();
+            ReplaceDocument(ref fresh, kind);
+        }
+
+        private static void CheckDocumentKind(HoverHereXmlKind kind)
+        {
             if (kind != HoverHereXmlKind.Helicopter && kind != HoverHereXmlKind.Scenery && kind != HoverHereXmlKind.Simulation)
             {
                 throw new ArgumentException("only Helicopter, Scenery and Simulation documents hold ModelParams", nameof(kind));
             }
-            ModelParams fresh = HoverHereParams.Defaults();
-            string warnings = HoverHereParams.LoadXml(ref fresh, xml, sourceName, kind);  // throws before anything is changed
+        }
+
+        // copies the parameters of document `kind` (not the calculated and PlayerPref ones) from `fresh` into the values
+        private void ReplaceDocument(ref ModelParams fresh, HoverHereXmlKind kind)
+        {
             foreach (ParamMeta meta in ModelParamsMeta.Leaves)
             {
                 if ((int)meta.Document != (int)kind || meta.Calculated || meta.PlayerPref)
@@ -139,7 +162,6 @@ namespace HoverHere.Native
             }
             HoverHereParams.UpdateCalculated(ref values);
             Revision++;
-            return warnings;
         }
 
         public string LoadFileOverDefaults(string path, HoverHereXmlKind kind)

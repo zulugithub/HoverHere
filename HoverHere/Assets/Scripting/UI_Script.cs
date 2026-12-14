@@ -660,6 +660,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     Helisimulator.UnityPlayerPrefs native_prefs = new Helisimulator.UnityPlayerPrefs();
 
     // the physics part of a parameter file goes into the native parameter set (defaults + file). The C# classes read the rest of the file.
+    // When the library rejects the file, the previous values must not stay, because the new 3D model / skybox is already active when the file
+    // is loaded (Load_Helicopter, Load_Skymap): the physics parameters of that document come from the *_default_parameter.xml of the
+    // helicopter / scenery instead, or from the schema defaults if that file is the rejected one or fails as well (the schema defaults have
+    // empty point lists: no collision points). The user is told on screen.
     void Native_Load_Parameter_File(string fullpath, HoverHere.Native.HoverHereXmlKind kind)
     {
         if (native_parameters == null)
@@ -669,10 +673,35 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             string warnings = native_parameters.LoadFileOverDefaults(fullpath, kind);
             if (warnings.Length > 0)
                 UnityEngine.Debug.LogWarning("Parameter file " + fullpath + ": " + warnings);
+            return;
         }
         catch (System.Exception e)
         {
-            UnityEngine.Debug.LogError("Physics parameters of " + fullpath + " not loaded, the previous values stay: " + e.Message);
+            bool scenery = kind == HoverHere.Native.HoverHereXmlKind.Scenery;
+            string document = scenery ? "scenery" : "helicopter";
+            string default_file = scenery ? Path.Combine(folder_saved_parameter_for_sceneries, scenery_name + "_default_parameter.xml")
+                                          : Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, helicopter_name + "_default_parameter.xml");
+            string used = "the defaults of the parameter schema";
+            bool default_loaded = false;
+            if (File.Exists(default_file) && Path.GetFullPath(default_file) != Path.GetFullPath(fullpath))
+            {
+                try
+                {
+                    native_parameters.LoadFileOverDefaults(default_file, kind);
+                    used = Path.GetFileName(default_file);
+                    default_loaded = true;
+                }
+                catch (System.Exception)
+                {
+                    // falls back to the schema defaults
+                }
+            }
+            if (!default_loaded)
+                native_parameters.ResetDocumentToDefaults(kind);
+            UnityEngine.Debug.LogError("Physics parameters of " + fullpath + " rejected, the " + document + " physics parameters come from " + used + ": " + e.Message);
+            string reason = e.Message.Length > 600 ? e.Message.Substring(0, 600) + " ..." : e.Message;
+            Native_Show_Message("The physics part of " + Path.GetFileName(fullpath) + " could not be read. The " + document + " physics parameters come from " +
+                                used + " instead (see the console for details):\n" + reason, 20);
         }
     }
 
