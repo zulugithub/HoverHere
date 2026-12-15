@@ -58,11 +58,13 @@ static_assert(std::is_trivially_copyable_v<hp::ModelParams>, "the parameter set 
     return size == sizeof(hp::ModelParams);
 }
 
-// The caller's block may be unaligned for the C++ type, so it is copied.
+// The caller's block may be unaligned for the C++ type, so it is copied. The bytes come from another language: bool bytes and list counts are
+// made valid here, so every entry point that reads a parameter block works with defined values.
 [[nodiscard]] hp::ModelParams read_params(const void* const bytes) noexcept
 {
     hp::ModelParams params;
     std::memcpy(static_cast<void*>(&params), bytes, sizeof params);
+    hp::sanitize(params);
     return params;
 }
 

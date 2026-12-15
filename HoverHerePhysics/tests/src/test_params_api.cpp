@@ -72,6 +72,26 @@ std::string to_xml(const ModelParams& p, const int32_t kind, const char* base = 
     return std::string(buffer.data());
 }
 
+// The raw block of a foreign caller can hold any bytes: these helpers write them behind the typed view.
+unsigned char* raw_field(ModelParams& p, const char* path)
+{
+    const ParamDescriptor* d = find_descriptor(model_param_descriptors(), path);
+    REQUIRE(d != nullptr);
+    return reinterpret_cast<unsigned char*>(&p) + d->offset;
+}
+
+void poke_int(ModelParams& p, const char* path, const std::int32_t value)
+{
+    std::memcpy(raw_field(p, path), &value, sizeof value);
+}
+
+std::int32_t peek_int(ModelParams& p, const char* path)
+{
+    std::int32_t value = 0;
+    std::memcpy(&value, raw_field(p, path), sizeof value);
+    return value;
+}
+
 constexpr const char* kHeliXml = R"(<?xml version="1.0"?>
 <stru_transmitter_and_helicopter>
   <helicopter>
@@ -301,5 +321,95 @@ TEST_CASE("params api: the simulation settings document can be loaded into a sim
     ModelParams p;
     REQUIRE(hh_sim_get_parameters(sim, &p, kSize) == HH_OK);
     CHECK(p.simulation.various.V_h == 0.2);
+    hh_sim_destroy(sim);
+}
+
+TEST_CASE("params api: bool bytes and list counts of a foreign block are made valid")
+{
+    constexpr const char* kInvert = "helicopter/transmission/invert_motor2maingear_transmission";
+    constexpr const char* kTailExists = "helicopter/tailrotor/rotor_exists";
+    constexpr const char* kUsual = "helicopter/collision/positions_usual";
+    constexpr const char* kLeft = "helicopter/collision/positions_left";
+
+    ModelParams clean = defaults_from_api();
+    *raw_field(clean, kInvert) = 1;
+    REQUIRE(hh_params_update_calculated(&clean, kSize) == HH_OK);
+
+    ModelParams p = defaults_from_api();
+    *raw_field(p, kInvert) = 2;
+    *raw_field(p, kTailExists) = 7;
+    poke_int(p, kUsual, 99);
+    poke_int(p, kLeft, -5);
+
+    SUBCASE("update_calculated")
+    {
+        REQUIRE(hh_params_update_calculated(&p, kSize) == HH_OK);
+        CHECK(*raw_field(p, kInvert) == 1);
+        CHECK(*raw_field(p, kTailExists) == 1);
+        CHECK(peek_int(p, kUsual) == 8);
+        CHECK(peek_int(p, kLeft) == 0);
+        // the same calculated gear ratio as for the proper bool value 1
+        CHECK(p.helicopter.transmission.n_mo2mr == clean.helicopter.transmission.n_mo2mr);
+    }
+    SUBCASE("the writer does not read behind the list")
+    {
+        hh_result result = HH_ERROR_INTERNAL;
+        const std::string xml = to_xml(p, HH_XML_HELICOPTER, nullptr, 0, &result);
+        REQUIRE(result == HH_OK);
+        std::size_t points = 0;
+        for (std::size_t at = xml.find("<Vector3>"); at != std::string::npos; at = xml.find("<Vector3>", at + 1)) {
+            ++points;
+        }
+        CHECK(points == 8);
+        CHECK(xml.find("<invert_motor2maingear_transmission>") != std::string::npos);
+    }
+    SUBCASE("the simulation keeps a valid copy")
+    {
+        hh_sim* sim = nullptr;
+        REQUIRE(hh_sim_create(&sim) == HH_OK);
+        REQUIRE(hh_sim_set_parameters(sim, &p, kSize) == HH_OK);
+        ModelParams back;
+        REQUIRE(hh_sim_get_parameters(sim, &back, kSize) == HH_OK);
+        CHECK(*raw_field(back, kInvert) == 1);
+        CHECK(*raw_field(back, kTailExists) == 1);
+        CHECK(peek_int(back, kUsual) == 8);
+        CHECK(peek_int(back, kLeft) == 0);
+        hh_sim_destroy(sim);
+    }
+    SUBCASE("validate")
+    {
+        char message[256];
+        int32_t count = -1;
+        CHECK(hh_params_validate(&p, kSize, message, sizeof message, &count) == HH_OK);
+        CHECK(count == 0);
+    }
+}
+
+TEST_CASE("params api: an enum outside its options is refused by reset and by live updates")
+{
+    constexpr const char* kConfiguration = "helicopter/rotor_systems_configuration";
+    ModelParams p = defaults_from_api();
+    hh_sim* sim = nullptr;
+    REQUIRE(hh_sim_create(&sim) == HH_OK);
+    REQUIRE(hh_sim_set_parameters(sim, &p, kSize) == HH_OK);
+    hh_reset_params reset;
+    hh_reset_params_init(&reset);
+    REQUIRE(hh_sim_reset(sim, &reset) == HH_OK);
+
+    poke_int(p, kConfiguration, 5);
+    REQUIRE(hh_sim_set_parameters(sim, &p, kSize) == HH_OK);
+    CHECK(hh_sim_update_parameters(sim) == HH_ERROR_MODEL);
+    char message[256];
+    REQUIRE(hh_sim_get_message(sim, message, sizeof message) > 0);
+    CHECK(std::string(message).find("rotor_systems_configuration") != std::string::npos);
+    CHECK(hh_sim_reset(sim, &reset) == HH_ERROR_MODEL);
+
+    poke_int(p, kConfiguration, -1);
+    REQUIRE(hh_sim_set_parameters(sim, &p, kSize) == HH_OK);
+    CHECK(hh_sim_reset(sim, &reset) == HH_ERROR_MODEL);
+
+    poke_int(p, kConfiguration, 0);
+    REQUIRE(hh_sim_set_parameters(sim, &p, kSize) == HH_OK);
+    CHECK(hh_sim_reset(sim, &reset) == HH_OK);
     hh_sim_destroy(sim);
 }
