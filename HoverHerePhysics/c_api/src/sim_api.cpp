@@ -1,10 +1,13 @@
 #include "hoverhere/sim_api.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <new>
 #include <optional>
 #include <span>
@@ -73,11 +76,13 @@ void write_params(void* const bytes, const hp::ModelParams& params) noexcept
     std::memcpy(bytes, static_cast<const void*>(&params), sizeof params);
 }
 
-// Zero terminated, truncated copy into the caller's buffer; the full length is reported.
+// Zero terminated, truncated copy into the caller's buffer; the full length is reported (limited to what an int32 can hold).
+constexpr std::size_t kMaxTextLength = static_cast<std::size_t>(std::numeric_limits<int32_t>::max()) - 1;
+
 void copy_text(const std::string& text, char* const buffer, const int32_t capacity, int32_t* const out_length) noexcept
 {
     if (out_length != nullptr) {
-        *out_length = static_cast<int32_t>(text.size());
+        *out_length = static_cast<int32_t>(std::min(text.size(), kMaxTextLength));
     }
     if (buffer != nullptr && capacity > 0) {
         const auto n = std::min(text.size(), static_cast<std::size_t>(capacity - 1));
@@ -274,7 +279,9 @@ hh_result hh_sim_load_xml(hh_sim* const sim, const char* const path, const int32
         return HH_ERROR_INVALID_ARGUMENT;
     }
     return guarded([&] {
-        std::ifstream file(path, std::ios::binary);
+        // the path is UTF-8 on every platform (the narrow std::ifstream constructor would use the ANSI code page on Windows)
+        const std::filesystem::path file_path{std::u8string(reinterpret_cast<const char8_t*>(path))};
+        std::ifstream file(file_path, std::ios::binary);
         if (!file) {
             sim->message = std::string("cannot open ") + path;
             return HH_ERROR_IO;
@@ -307,8 +314,13 @@ hh_result hh_sim_set_options(hh_sim* const sim, const hh_sim_options* const opti
 
 const char* hh_params_schema_fingerprint(void)
 {
-    static const std::string fingerprint(hp::kSchemaFingerprint);
-    return fingerprint.c_str();
+    // a constant array: nothing is allocated or constructed, so no exception can escape this extern "C" function
+    static constexpr auto text = [] {
+        std::array<char, hp::kSchemaFingerprint.size() + 1> chars{};
+        std::copy(hp::kSchemaFingerprint.begin(), hp::kSchemaFingerprint.end(), chars.begin());
+        return chars;
+    }();
+    return text.data();
 }
 
 uint32_t hh_params_struct_size(void)
@@ -381,7 +393,17 @@ hh_result hh_params_to_xml_text(const void* const params, const uint32_t params_
         const io::WriteResult written = io::write_parameters_to_text(read_params(params), *document, options);
         if (!written.ok()) {
             copy_text(written.error, buffer, capacity, out_length);
-            return written.status == io::WriteStatus::BadValue ? HH_ERROR_MODEL : HH_ERROR_PARSE;
+            switch (written.status) {
+            case io::WriteStatus::BadValue:
+                return HH_ERROR_MODEL;
+            case io::WriteStatus::BadOptions:
+                return HH_ERROR_INVALID_ARGUMENT;
+            default:
+                return HH_ERROR_PARSE;
+            }
+        }
+        if (written.text.size() > kMaxTextLength) {
+            return HH_ERROR_OUT_OF_MEMORY;  // the length would not fit into the int32 of the C API
         }
         if (out_length != nullptr) {
             *out_length = static_cast<int32_t>(written.text.size());

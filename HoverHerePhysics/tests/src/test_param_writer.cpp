@@ -272,6 +272,39 @@ TEST_CASE("a list that shrinks loses its old entries in the base document")
     CHECK(count_of(second.text, "<Vector3>") == 1);
 }
 
+TEST_CASE("a base document keeps its comments and processing instructions")
+{
+    const std::string base = R"(<?xml version="1.0" encoding="utf-8"?>
+<!-- file comment -->
+<?hand-edited by="the user"?>
+<stru_transmitter_and_helicopter>
+  <helicopter>
+    <!-- the mass of the model -->
+    <mass_total><val>1.5</val></mass_total>
+  </helicopter>
+</stru_transmitter_and_helicopter>)";
+
+    io::WriteOptions options;
+    options.base_xml = base;
+    const io::WriteResult written = io::write_parameters_to_text(scrambled(), ParamDocument::Heli, options);
+    REQUIRE_MESSAGE(written.ok(), written.error);
+    CHECK(written.text.find("<!-- file comment -->") != std::string::npos);
+    CHECK(written.text.find("<!-- the mass of the model -->") != std::string::npos);
+    CHECK(written.text.find("<?hand-edited by=\"the user\"?>") != std::string::npos);
+    CHECK(count_of(written.text, "<?xml") == 1);
+}
+
+TEST_CASE("a reduced document cannot be merged into a base document")
+{
+    io::WriteOptions options;
+    options.reduced = true;
+    options.base_xml = "<stru_transmitter_and_helicopter><helicopter><mass_total><val>5</val></mass_total></helicopter></stru_transmitter_and_helicopter>";
+    const io::WriteResult refused = io::write_parameters_to_text(make_default_params(), ParamDocument::Heli, options);
+    CHECK(refused.status == io::WriteStatus::BadOptions);
+    CHECK(refused.text.empty());
+    CHECK_FALSE(refused.error.empty());
+}
+
 TEST_CASE("writing is refused for wrong documents, bad bases and non finite values")
 {
     const ModelParams defaults = make_default_params();

@@ -74,8 +74,8 @@ public:
         pugi::xml_document doc;
         pugi::xml_node root;
         if (!options_.base_xml.empty()) {
-            const pugi::xml_parse_result parsed = doc.load_buffer(options_.base_xml.data(), options_.base_xml.size(), pugi::parse_default,
-                                                                  pugi::encoding_auto);
+            const pugi::xml_parse_result parsed = doc.load_buffer(options_.base_xml.data(), options_.base_xml.size(),
+                                                                  pugi::parse_default | pugi::parse_comments | pugi::parse_pi, pugi::encoding_auto);
             if (!parsed) {
                 result.error = std::string("the base document is not well formed XML: ") + parsed.description();
                 result.status = WriteStatus::BadBase;
@@ -198,6 +198,12 @@ WriteResult write_parameters_to_text(const params::ModelParams& params, const Pa
         WriteResult result;
         result.error = "not a parameter document: only the helicopter, scenery and simulation files can be written";
         result.status = WriteStatus::WrongDocument;
+        return result;
+    }
+    if (options.reduced && !options.base_xml.empty()) {
+        WriteResult result;
+        result.error = "a reduced document cannot be merged into a base document (default valued parameters would keep the value of the base)";
+        result.status = WriteStatus::BadOptions;
         return result;
     }
     return Writer(params, params::document_info(document), options).run();

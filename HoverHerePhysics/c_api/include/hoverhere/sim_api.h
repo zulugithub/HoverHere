@@ -90,7 +90,7 @@ HH_API int32_t hh_sim_get_message(hh_sim* sim, char* buffer, int32_t capacity);
 
 /* Parameter files. The files are overlays on the defaults, in the order they are loaded; a new helicopter starts with
  * hh_sim_clear_setup. The model is (re)built by the next hh_sim_reset. Warnings (unknown elements, out of range values) do not fail the
- * call but are available through hh_sim_get_message. */
+ * call but are available through hh_sim_get_message. hh_sim_load_xml takes the path as UTF-8 text. */
 HH_API hh_result hh_sim_clear_setup(hh_sim* sim);
 HH_API hh_result hh_sim_load_xml(hh_sim* sim, const char* path, int32_t kind);
 HH_API hh_result hh_sim_load_xml_text(hh_sim* sim, const char* xml, const char* source_name, int32_t kind);
@@ -117,7 +117,8 @@ HH_API hh_result hh_params_load_xml_text(void* params, uint32_t params_size, con
 
 /* Writes the parameters of one document kind (HELICOPTER, SCENERY or SIMULATION) as XML text (UTF-8, zero terminated). base_xml may be null
  * or an existing document of the same kind: its other elements (for example the Unity only parameters) are kept and the physics parameters
- * are inserted or updated. flags: HH_XML_WRITE_REDUCED. out_length receives the length without the terminating zero. When the buffer is too
+ * are inserted or updated (comments of the base stay). flags: HH_XML_WRITE_REDUCED, which cannot be combined with a base_xml
+ * (HH_ERROR_INVALID_ARGUMENT). out_length receives the length without the terminating zero. When the buffer is too
  * small (or null) the result is HH_ERROR_BUFFER_TOO_SMALL and out_length is the needed length; a typical document is below 64 KB. On other
  * errors (HH_ERROR_PARSE: base_xml is no document of this kind, HH_ERROR_MODEL: a value is not finite) the buffer receives the error text. */
 HH_API hh_result hh_params_to_xml_text(const void* params, uint32_t params_size, int32_t kind, const char* base_xml, uint32_t flags,

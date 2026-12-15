@@ -15,13 +15,14 @@ namespace hoverhere::io {
 
 struct WriteOptions {
     // Write only the parameters that differ from params::make_default_params(), like the overlay files shipped with the helicopters.
+    // Cannot be combined with `base_xml`: a default valued parameter is skipped, so a different value in the base would stay.
     bool reduced = false;
-    // An existing document of the same kind. Its elements, attributes and the order of its elements are kept; the parameters are updated in
-    // place or appended. Empty: a new document is created.
+    // An existing document of the same kind. Its elements, attributes, comments and the order of its elements are kept; the parameters are
+    // updated in place or appended. Empty: a new document is created.
     std::string_view base_xml;
 };
 
-enum class WriteStatus { Ok, WrongDocument, BadBase, BadValue };
+enum class WriteStatus { Ok, WrongDocument, BadBase, BadValue, BadOptions };
 
 struct WriteResult {
     std::string text;   // the document (UTF-8, with XML declaration); empty when an error occurred

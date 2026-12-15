@@ -1,5 +1,7 @@
 #include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <string>
 #include <vector>
@@ -239,6 +241,10 @@ TEST_CASE("params api: writing reports its errors")
     const std::string not_finite = to_xml(p, HH_XML_HELICOPTER, nullptr, 0, &result);
     CHECK(result == HH_ERROR_MODEL);
     CHECK(not_finite.find("mass_total") != std::string::npos);
+
+    p.helicopter.mass_total = 3.9;
+    to_xml(p, HH_XML_HELICOPTER, "<stru_transmitter_and_helicopter/>", HH_XML_WRITE_REDUCED, &result);
+    CHECK(result == HH_ERROR_INVALID_ARGUMENT);
 }
 
 TEST_CASE("params api: calculated parameters follow the inputs and validation lists the violations")
@@ -311,6 +317,27 @@ TEST_CASE("params api: parameters set by struct and by XML give the same simulat
 
     hh_sim_destroy(by_xml);
     hh_sim_destroy(by_struct);
+}
+
+TEST_CASE("params api: a parameter file below a folder with non ASCII characters loads")
+{
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / std::filesystem::path(u8"M\u00fcller_hoverhere_test");
+    std::filesystem::create_directories(folder);
+    const std::filesystem::path file = folder / "heli.xml";
+    {
+        std::ofstream out(file, std::ios::binary);
+        out << kHeliXml;
+    }
+    const std::u8string utf8 = file.u8string();
+
+    hh_sim* sim = nullptr;
+    REQUIRE(hh_sim_create(&sim) == HH_OK);
+    CHECK(hh_sim_load_xml(sim, reinterpret_cast<const char*>(utf8.c_str()), HH_XML_AUTO) == HH_OK);
+    ModelParams p;
+    REQUIRE(hh_sim_get_parameters(sim, &p, kSize) == HH_OK);
+    CHECK(p.helicopter.mass_total == 3.9);
+    hh_sim_destroy(sim);
+    std::filesystem::remove_all(folder);
 }
 
 TEST_CASE("params api: the simulation settings document can be loaded into a simulation")
