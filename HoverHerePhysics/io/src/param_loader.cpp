@@ -358,7 +358,10 @@ private:
                 points.push_back(c);
             }
             if (points.empty()) {
-                return false;  // an empty list keeps the default list, like the XML merge does
+                // An empty list keeps the list that is in the target (legacy rule of the C# XML merge). Every caller in the Unity application
+                // loads a file over the schema defaults of its document (NativeParameterSet.LoadTextOverDefaults, all default lists are
+                // empty), so an empty <vect3/> reads back as an empty list there. Only a plain overlay on non-default values keeps the old list.
+                return false;
             }
             if (points.size() > d.capacity) {
                 add(Severity::Error, "the list has " + std::to_string(points.size()) + " entries but the capacity is " + std::to_string(d.capacity),
