@@ -2,17 +2,16 @@
 // Free RC helicopter Simulator
 // Adapter between the existing Unity scripts (Helicopter_Main / Helicopter_ODE) and the C++ physics library hoverhere.dll.
 //
-// The C# physics (Helicopter_ODE.RK4Step) can stay as it is or be replaced by the native one at run time: Helicopter_Main.TakeStep calls
-// Helicopter_NativePhysics.Step instead of RK4Step when `use_native_physics` is on (default: off). The adapter
-//   - builds the native model from the live parameters of the ODE object (they are written as XML with the same serializer that saves the
-//     parameter sets) and the mechanics files of the helicopter,
+// Helicopter_Main.TakeStep calls Helicopter_NativePhysics.Step. The adapter
+//   - builds the native model from the NativeParameterSet of Helicopter_Main (the only owner of the physics parameters) and the mechanics
+//     files of the helicopter,
 //   - hands over the ground mesh that the ODE object uses for its own collision detection,
 //   - maps the sticks and switches of the ODE object to the native inputs,
 //   - writes the native results back into x_states[] and the public output fields of the ODE object, so that the animation, the audio, the
 //     gear compression, the wheel rolling and the UI keep working unchanged,
 //   - moves the servos, linkages, swashplate, rotating drivers and blades of the 3D rotor mechanics with the kinematics of the C++ library,
 //   - fills the debug display of the ODE object (ODEDebug: lines of the forces and of the BEMT grid, debug text) when it is switched on,
-//   - and applies parameter changes of the in-game GUI (par_temp -> par) to the running native simulation.
+//   - and applies parameter changes of the in-game GUI to the running native simulation (ApplyParameters, main thread).
 // Values of the ODE object stay in the RIGHT handed physics convention (like in the ODE object); ODEDebug holds Unity's left handed values.
 // ############################################################################
 
@@ -38,8 +37,11 @@ namespace Helisimulator
         private bool ready;
         private double lastTime;
         private object uploadedGroundMesh;
-        private object lastParameterObject;   // ode.par of the last parameters that were handed to the library (the GUI replaces the object at every change)
-        private string temporaryFolder = "";
+        // Copy of the parameters that were handed to the library (taken under `sync` on the main thread). The physics thread reads this copy for the
+        // debug display, never the NativeParameterSet of the main thread.
+        private ModelParams applied;
+        private int appliedRevision = -1;
+        private double timescale = 1.0;   // Volatile.Read / Volatile.Write
         private MainrotorMechanics mainMechanics;
         private TailrotorMechanics tailMechanics;
 
@@ -58,7 +60,32 @@ namespace Helisimulator
             get { return lastTime; }
         }
 
+        /// <summary>Time scale of the simulation (simulation/physics/timescale of the parameters last handed to the library). Read by the physics thread.</summary>
+        public double Timescale
+        {
+            get { return System.Threading.Volatile.Read(ref timescale); }
+        }
+
         public string LastError { get; private set; } = string.Empty;
+
+        // first exception of Step (physics thread); the main thread takes it with TakeFault and reports it (no Unity API on the physics thread)
+        private Exception fault;
+
+        /// <summary>
+        /// A physics step failed: the simulation is stopped for good (until the application is restarted). Set by the physics thread, read by
+        /// the main thread.
+        /// </summary>
+        public bool Faulted
+        {
+            get { return System.Threading.Volatile.Read(ref faulted); }
+        }
+        private bool faulted;
+
+        /// <summary>The exception of the failed step, once (null afterwards and while there is none). Main thread.</summary>
+        public Exception TakeFault()
+        {
+            return System.Threading.Interlocked.Exchange(ref fault, null);
+        }
 
         /// <summary>True when hoverhere.dll can be loaded and has the ABI version of the wrapper.</summary>
         public static bool IsLibraryAvailable(out string error)
@@ -101,22 +128,22 @@ namespace Helisimulator
         /// <summary>
         /// Builds the native model of the helicopter that is currently loaded in `ode` and places it at its initial position.
         /// `mainMechanicsXml` / `tailMechanicsXml`: contents of the *_mainrotor_mechanics.xml / *_tailrotor_mechanics.xml of the helicopter (may be
-        /// null: ideal CCPM mixer and analytical tail pitch). `temporaryFolder` receives the two parameter files written for the library.
+        /// null: ideal CCPM mixer and analytical tail pitch). The physics parameters come from `parameters` (the NativeParameterSet of Helicopter_Main).
         /// Must be called from the main thread; the physics thread may keep calling Step meanwhile (it waits).
         /// </summary>
-        public bool Initialize(Helicopter_ODE ode, string temporaryFolder, string mainMechanicsXml, string tailMechanicsXml, bool useBemt)
+        public bool Initialize(Helicopter_ODE ode, NativeParameterSet parameters, string mainMechanicsXml, string tailMechanicsXml, bool useBemt)
         {
             if (!IsLibraryAvailable(out string error))
             {
                 LastError = error;
                 return false;
             }
+            HoverHereSim fresh = null;  // owned here until it replaces `sim`
             try
             {
-                this.temporaryFolder = temporaryFolder;
                 NeedsRebuild = false;
-                HoverHereSim fresh = new HoverHereSim();
-                LoadLiveParameters(fresh, ode);
+                fresh = new HoverHereSim();
+                fresh.SetParameters(in parameters.Values);
                 if (!string.IsNullOrEmpty(mainMechanicsXml))
                 {
                     fresh.LoadXmlText(mainMechanicsXml, "mainrotor_mechanics", HoverHereXmlKind.MainrotorMechanics);
@@ -131,41 +158,107 @@ namespace Helisimulator
 
                 object mesh = UploadGroundMesh(fresh, ode);
 
+                string message;
                 lock (sync)
                 {
                     HoverHereSim old = sim;
                     sim = fresh;
+                    fresh = null;  // owned by `sim` now (Dispose)
                     uploadedGroundMesh = mesh;
                     ready = false;
                     if (old != null)
                     {
                         old.Dispose();
                     }
-                    lastParameterObject = ode.par;
-                    ResetLocked(ode);
+                    applied = parameters.Values;
+                    appliedRevision = parameters.Revision;
+                    System.Threading.Volatile.Write(ref timescale, applied.simulation.physics.timescale);
+                    ResetLocked(ode);  // sets ready
+                    message = sim.Message;
                 }
-                LastError = fresh.Message;
+                LastError = message;
                 return ready;
             }
             catch (Exception e)
             {
+                if (fresh != null)
+                {
+                    fresh.Dispose();
+                }
+                lock (sync)
+                {
+                    ready = false;  // the caller retries when the parameters change (Helicopter_Main.Native_Physics_Update)
+                }
                 LastError = e.Message;
-                ready = false;
                 return false;
             }
         }
 
-        // writes the live parameters of the ODE object (helicopter and transmitter, scenery) as XML and loads them into the native handle
-        private void LoadLiveParameters(HoverHereSim target, Helicopter_ODE ode)
+        /// <summary>Runs `action` while the physics thread is not stepping (for changes of objects the physics thread also touches, e.g. ODEDebug lists).</summary>
+        public void RunLocked(Action action)
         {
-            Directory.CreateDirectory(temporaryFolder);
-            string heliFile = Path.Combine(temporaryFolder, "native_helicopter_parameter.xml");
-            string sceneryFile = Path.Combine(temporaryFolder, "native_scenery_parameter.xml");
-            Helper.IO_XML_Serialize(ode.par.transmitter_and_helicopter, heliFile, true);
-            Helper.IO_XML_Serialize(ode.par.scenery, sceneryFile, true);
-            target.LoadXml(heliFile, HoverHereXmlKind.Helicopter);
-            target.LoadXml(sceneryFile, HoverHereXmlKind.Scenery);
+            lock (sync)
+            {
+                action();
+            }
         }
+
+        /// <summary>
+        /// Hands changed parameters to the running simulation (no reset). Main thread only, call it every frame: it does nothing while the parameter
+        /// set has not changed. When the change needs a new model (rotor system changed) NeedsRebuild is set and the caller calls Initialize again.
+        /// Returns false when the library rejected the parameters (LastError): the simulation keeps running with the previous ones, and they are
+        /// tried again with the next change of the set.
+        /// </summary>
+        public bool ApplyParameters(NativeParameterSet parameters)
+        {
+            if (parameters.Revision == appliedRevision || parameters.Revision == rejectedRevision)
+            {
+                return true;
+            }
+            lock (sync)
+            {
+                if (sim == null)
+                {
+                    return true;
+                }
+                try
+                {
+                    if (parameters.ApplyLive(sim, out string message))
+                    {
+                        // only parameters the library accepted are the "applied" ones (debug display, timescale, Reset)
+                        appliedRevision = parameters.Revision;
+                        applied = parameters.Values;
+                        System.Threading.Volatile.Write(ref timescale, applied.simulation.physics.timescale);
+                        LastError = message;
+                    }
+                    else
+                    {
+                        LastError = message;
+                        NeedsRebuild = true; // rotor system changed: Helicopter_Main builds a new model
+                    }
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    // invalid parameters: the simulation keeps running with the previous ones. The rejected set is still stored in the library
+                    // (a later Reset would build the model with it), so the parameters that worked are handed back.
+                    rejectedRevision = parameters.Revision;
+                    LastError = "parameters not applied: " + e.Message;
+                    try
+                    {
+                        sim.SetParameters(in applied);
+                        sim.UpdateParameters();
+                    }
+                    catch (Exception)
+                    {
+                        // the next Reset rebuilds the model from `applied`
+                    }
+                    return false;
+                }
+            }
+        }
+
+        private int rejectedRevision = -1;
 
         /// <summary>Sends the ground mesh of the ODE object to the library when it has changed (new scenery). Call from the main thread.</summary>
         public void UpdateGroundMeshIfChanged(Helicopter_ODE ode)
@@ -227,12 +320,24 @@ namespace Helisimulator
             return mesh;
         }
 
-        /// <summary>Places the helicopter at the initial position of the scenery (same call as Helicopter_ODE.Set_Initial_Conditions).</summary>
-        public void Reset(Helicopter_ODE ode)
+        /// <summary>
+        /// Places the helicopter at the initial position of the scenery (same call as Helicopter_ODE.Set_Initial_Conditions). Returns false (reason
+        /// in LastError) when the library refused; the simulation then keeps its state.
+        /// </summary>
+        public bool Reset(Helicopter_ODE ode)
         {
             lock (sync)
             {
-                ResetLocked(ode);
+                try
+                {
+                    ResetLocked(ode);
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    LastError = "reset failed: " + e.Message;
+                    return false;
+                }
             }
         }
 
@@ -277,82 +382,59 @@ namespace Helisimulator
                 {
                     return;
                 }
-                // Parameter changes of the GUI. While the game runs the GUI sets the flag and the physics thread copies par_temp to par at the
-                // end of a frame (the ODE does it in RK4Step, here it is done by this adapter). While the game is paused (menu open) the GUI
-                // replaces `par` itself and sets no flag: the new object is recognized here at the first step after the pause.
-                if (lastTakestepInFrame && ode.flag_load_new_parameter_in_ODE_thread)
+                try
                 {
-                    ode.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
-                    ode.par = ode.par_temp.Deep_Clone();
-                    ode.par.transmitter_and_helicopter.Update_Calculated_Parameter();
-                    ode.Update_ODE_Debug_Variables();
-                    ode.flag_load_new_parameter_in_ODE_thread = false;
+                    StepLocked(ode, u_inputs, dt, lastTakestepInFrame, debugLevel);
                 }
-                if (!ReferenceEquals(ode.par, lastParameterObject))
+                catch (Exception e)
                 {
-                    PushParameters(ode);
-                }
-
-                inputs.collective = u_inputs[0];
-                inputs.yaw = u_inputs[1];
-                inputs.pitch = u_inputs[2];
-                inputs.roll = u_inputs[3];
-                inputs.propeller = u_inputs[4];
-                inputs.booster = u_inputs[5];
-                inputs.flight_bank = ode.flight_bank;
-                inputs.motor_enabled = ode.flag_motor_enabled ? 1 : 0;
-                inputs.wheels_raised = ode.wheel_status == Helicopter_ODE.Wheels_Status_Variants.raised ? 1 : 0;
-                inputs.wheel_brake = ode.wheel_brake_target;
-                unsafe
-                {
-                    fixed (NativeSimInputs* pinned = &inputs)
-                    {
-                        pinned->gear_transition[0] = ode.collision_positions_landing_gear_left_rising_offset;
-                        pinned->gear_transition[1] = ode.collision_positions_landing_gear_right_rising_offset;
-                        pinned->gear_transition[2] = ode.collision_positions_landing_gear_steering_center_rising_offset;
-                        pinned->gear_transition[3] = ode.collision_positions_landing_gear_steering_left_rising_offset;
-                        pinned->gear_transition[4] = ode.collision_positions_landing_gear_steering_right_rising_offset;
-                    }
-                }
-                if (lastTakestepInFrame)
-                {
-                    // only the state at the end of the frame is displayed: the large output copy, the mechanism, the ODE fields and the
-                    // debug display are done once per frame (the rest of the frame time interpolates the displayed state inside the library)
-                    sim.Step(dt, ref inputs, ref outputs);
-                    lastTime = outputs.time;
-                    CopyToOde(ode);
-                    ApplyMechanics();
-                    FillDebug(ode, u_inputs, debugLevel);
-                }
-                else
-                {
-                    sim.StepNoOutputs(dt, ref inputs);
-                    lastTime += dt;
+                    // the native state is undefined after a failed step: stop the simulation, the main thread shows the error (TakeFault)
+                    ready = false;
+                    LastError = "physics step failed: " + e.Message;
+                    System.Threading.Volatile.Write(ref faulted, true);
+                    System.Threading.Interlocked.CompareExchange(ref fault, e, null);
                 }
             }
         }
 
-        // The new parameters of ode.par are handed to the running native simulation: no reset, the state stays.
-        private void PushParameters(Helicopter_ODE ode)
+        private void StepLocked(Helicopter_ODE ode, double[] u_inputs, double dt, bool lastTakestepInFrame, int debugLevel)
         {
-            lastParameterObject = ode.par;
-            try
+            // Parameter changes of the GUI are handed over on the main thread (ApplyParameters), under the same lock as this step.
+            inputs.collective = u_inputs[0];
+            inputs.yaw = u_inputs[1];
+            inputs.pitch = u_inputs[2];
+            inputs.roll = u_inputs[3];
+            inputs.propeller = u_inputs[4];
+            inputs.booster = u_inputs[5];
+            inputs.flight_bank = ode.flight_bank;
+            inputs.motor_enabled = ode.flag_motor_enabled ? 1 : 0;
+            inputs.wheels_raised = ode.wheel_status == Helicopter_ODE.Wheels_Status_Variants.raised ? 1 : 0;
+            inputs.wheel_brake = ode.wheel_brake_target;
+            unsafe
             {
-                LoadLiveParameters(sim, ode);
-                sim.UpdateParameters();
-                LastError = sim.Message;
-            }
-            catch (HoverHereException e)
-            {
-                LastError = e.Message;
-                if (e.Result == HoverHereResult.InvalidState)
+                fixed (NativeSimInputs* pinned = &inputs)
                 {
-                    NeedsRebuild = true; // rotor system changed: Helicopter_Main builds a new model
+                    pinned->gear_transition[0] = ode.collision_positions_landing_gear_left_rising_offset;
+                    pinned->gear_transition[1] = ode.collision_positions_landing_gear_right_rising_offset;
+                    pinned->gear_transition[2] = ode.collision_positions_landing_gear_steering_center_rising_offset;
+                    pinned->gear_transition[3] = ode.collision_positions_landing_gear_steering_left_rising_offset;
+                    pinned->gear_transition[4] = ode.collision_positions_landing_gear_steering_right_rising_offset;
                 }
             }
-            catch (Exception e)
+            if (lastTakestepInFrame)
             {
-                LastError = e.Message;
+                // only the state at the end of the frame is displayed: the large output copy, the mechanism, the ODE fields and the
+                // debug display are done once per frame (the rest of the frame time interpolates the displayed state inside the library)
+                sim.Step(dt, ref inputs, ref outputs);
+                lastTime = outputs.time;
+                CopyToOde(ode);
+                ApplyMechanics();
+                FillDebug(ode, u_inputs, debugLevel);
+            }
+            else
+            {
+                sim.StepNoOutputs(dt, ref inputs);
+                lastTime += dt;
             }
         }
 
@@ -438,6 +520,12 @@ namespace Helisimulator
             return new Vector3((float)a[3 * index], (float)a[3 * index + 1], (float)a[3 * index + 2]);
         }
 
+        // buffers of ApplyMechanics (always called under `sync`; the mechanics objects copy the values, they keep no reference to the arrays)
+        private readonly Vector3[] servoB = new Vector3[3], rodC = new Vector3[3];
+        private readonly float[] sigma = new float[3], beta = new float[2];
+        private readonly Vector3[] mainD = new Vector3[2], mainE = new Vector3[2], mainAxis = new Vector3[2], mainF = new Vector3[2], mainG = new Vector3[2], mainH = new Vector3[2];
+        private readonly Vector3[] tailG = new Vector3[2], tailH = new Vector3[2], tailHingeAxis = new Vector3[2], tailBladeAxis = new Vector3[2];
+
         private unsafe void ApplyMechanics()
         {
             fixed (NativeSimOutputs* o = &outputs)
@@ -445,43 +533,37 @@ namespace Helisimulator
                 if (mainMechanics != null && o->mainrotor_mechanics.valid == 1)
                 {
                     NativeMainrotorMechanics* m = &o->mainrotor_mechanics;
-                    Vector3[] servoB = new Vector3[3];
-                    Vector3[] rodC = new Vector3[3];
-                    float[] sigma = new float[3];
                     for (int i = 0; i < 3; i++)
                     {
                         servoB[i] = V(m->servo_arm_B, i);
                         rodC[i] = V(m->rod_C, i);
                         sigma[i] = (float)o->servo_actual[i];
                     }
-                    Vector3[] D = new Vector3[2], E = new Vector3[2], axis = new Vector3[2], F = new Vector3[2], G = new Vector3[2], H = new Vector3[2];
-                    float[] beta = new float[2];
                     for (int i = 0; i < 2; i++)
                     {
-                        D[i] = V(m->swashplate_D, i);
-                        E[i] = V(m->blade_E, i);
-                        axis[i] = V(m->blade_axis, i);
-                        F[i] = V(m->driver_F, i);
-                        G[i] = V(m->driver_G, i);
-                        H[i] = V(m->driver_H, i);
+                        mainD[i] = V(m->swashplate_D, i);
+                        mainE[i] = V(m->blade_E, i);
+                        mainAxis[i] = V(m->blade_axis, i);
+                        mainF[i] = V(m->driver_F, i);
+                        mainG[i] = V(m->driver_G, i);
+                        mainH[i] = V(m->driver_H, i);
                         beta[i] = (float)m->blade_beta[i];
                     }
                     // normal of the swashplate: the y-axis of its frame A_OLK (row major, column 1)
                     Vector3 normal = new Vector3((float)m->swashplate_A_OLK[1], (float)m->swashplate_A_OLK[4], (float)m->swashplate_A_OLK[7]);
-                    mainMechanics.Apply_Native_Kinematics(sigma, servoB, rodC, V(m->swashplate_K, 0), normal, D, E, axis, beta, F, G, H, (float)o->mainrotor_angle);
+                    mainMechanics.Apply_Native_Kinematics(sigma, servoB, rodC, V(m->swashplate_K, 0), normal, mainD, mainE, mainAxis, beta, mainF, mainG, mainH, (float)o->mainrotor_angle);
                 }
                 if (tailMechanics != null && o->tailrotor_mechanics.valid == 1)
                 {
                     NativeTailrotorMechanics* m = &o->tailrotor_mechanics;
-                    Vector3[] G = new Vector3[2], H = new Vector3[2], hingeAxis = new Vector3[2], bladeAxis = new Vector3[2];
                     for (int i = 0; i < 2; i++)
                     {
-                        G[i] = V(m->hinge_G, i);
-                        H[i] = V(m->pitch_link_H, i);
-                        hingeAxis[i] = V(m->hinge_axis, i);
-                        bladeAxis[i] = V(m->blade_axis, i);
+                        tailG[i] = V(m->hinge_G, i);
+                        tailH[i] = V(m->pitch_link_H, i);
+                        tailHingeAxis[i] = V(m->hinge_axis, i);
+                        tailBladeAxis[i] = V(m->blade_axis, i);
                     }
-                    tailMechanics.Apply_Native_Kinematics((float)o->servo_actual[3], V(m->servo_arm_B, 0), V(m->rod_C, 0), V(m->sleeve_K, 0), G, H, hingeAxis, bladeAxis,
+                    tailMechanics.Apply_Native_Kinematics((float)o->servo_actual[3], V(m->servo_arm_B, 0), V(m->rod_C, 0), V(m->sleeve_K, 0), tailG, tailH, tailHingeAxis, tailBladeAxis,
                                                           (float)o->tailrotor_angle);
                 }
             }
@@ -493,6 +575,11 @@ namespace Helisimulator
         private static Vector3 Lh(Vector3 rightHanded)
         {
             return new Vector3(rightHanded.x, rightHanded.y, -rightHanded.z);
+        }
+
+        private static Vector3 Vec(Vec3d v)
+        {
+            return new Vector3((float)v.x, (float)v.y, (float)v.z);
         }
 
         private static unsafe Vector3 Rh(double* a)
@@ -585,8 +672,7 @@ namespace Helisimulator
         {
             Quaternion q = new Quaternion((float)o->orientation[1], (float)o->orientation[2], (float)o->orientation[3], (float)o->orientation[0]);
             Vector3 position = Rh(o->position_O);
-            var helicopter = ode.par.transmitter_and_helicopter.helicopter;
-            bool arrows = helicopter.visual_effects.debug_force_arrow_scale.val > 0;
+            bool arrows = ode.par.transmitter_and_helicopter.helicopter.visual_effects.debug_force_arrow_scale.val > 0;   // Unity only parameter
 
             // contacts (the first entries of the contact list are the points of the collision lists, the last two are the rotor hubs)
             int forcePoints = Math.Max(0, o->contact_count - 2);
@@ -612,13 +698,13 @@ namespace Helisimulator
             // fuselage and the fins / wings
             d.drag_on_fuselage_positionO = Lh(position);
             d.drag_on_fuselage_drag_on_fuselage_forceO = Lh(Rh(o->fuselage_force_O));
-            d.force_on_horizontal_fin_positionO = Lh(position + q * helicopter.horizontal_fin.posLH.vect3);
+            d.force_on_horizontal_fin_positionO = Lh(position + q * Vec(applied.helicopter.horizontal_fin.posLH));
             d.force_on_horizontal_fin_forceO = Lh(SurfaceForce(o, 0));
-            d.force_on_vertical_fin_positionO = Lh(position + q * helicopter.vertical_fin.posLH.vect3);
+            d.force_on_vertical_fin_positionO = Lh(position + q * Vec(applied.helicopter.vertical_fin.posLH));
             d.force_on_vertical_fin_forceO = Lh(SurfaceForce(o, 1));
-            d.force_on_horizontal_wing_left_positionO = Lh(position + q * helicopter.horizontal_wing_left.posLH.vect3);
+            d.force_on_horizontal_wing_left_positionO = Lh(position + q * Vec(applied.helicopter.horizontal_wing_left.posLH));
             d.force_on_horizontal_wing_left_forceO = Lh(SurfaceForce(o, 2));
-            d.force_on_horizontal_wing_right_positionO = Lh(position + q * helicopter.horizontal_wing_right.posLH.vect3);
+            d.force_on_horizontal_wing_right_positionO = Lh(position + q * Vec(applied.helicopter.horizontal_wing_right.posLH));
             d.force_on_horizontal_wing_right_forceO = Lh(SurfaceForce(o, 3));
 
             // booster
@@ -659,15 +745,12 @@ namespace Helisimulator
         {
             const double rad2deg = 180.0 / Math.PI;
             const double rad2rpm = 30.0 / Math.PI;
-            var par = ode.par.transmitter_and_helicopter;
-            var transmission = par.helicopter.transmission;
-            double n_tr = transmission.n_mr2tr.val;
-            double n_pr = transmission.n_mr2pr.val;
-            double n_mo2mr = transmission.n_mo2mr.val;
+            var transmission = applied.helicopter.transmission;
+            double n_mo2mr = transmission.n_mo2mr;
             bool freewheel = (o->flags & (uint)HoverHereFlags.Freewheeling) != 0;
             bool motorOn = (o->flags & (uint)HoverHereFlags.MotorEnabled) != 0;
             double Omega_mg = o->motor_angle / n_mo2mr;
-            double dOmegaFreewheel = (Omega_mg - o->mainrotor_angle) * (transmission.invert_mainrotor_rotation_direction.val ? -1.0 : 1.0) * rad2deg / 360;
+            double dOmegaFreewheel = (Omega_mg - o->mainrotor_angle) * (transmission.invert_mainrotor_rotation_direction != 0 ? -1.0 : 1.0) * rad2deg / 360;
             var sb = new System.Text.StringBuilder();
             sb.Append(" INFO:       veloLHx=").Append(F(o->velocity_L[0], "0.00")).Append("m/s   veloLHy=").Append(F(o->velocity_L[1], "0.00")).Append("m/s   veloLHz=").Append(F(o->velocity_L[2], "0.00"))
               .Append("m/s   omegaLHx=").Append(F(o->omega_L[0] * rad2deg, "0.0")).Append("deg/s   omegaLHy=").Append(F(o->omega_L[1] * rad2deg, "0.0")).Append("deg/s   omegaLHz = ").Append(F(o->omega_L[2] * rad2deg, "0.0")).Append("deg/s\n");
@@ -697,7 +780,7 @@ namespace Helisimulator
             sb.Append(" FLAPPING:   flapping_a_s_L= ").Append(F(o->mainrotor.flapping_a_s * rad2deg, "0.00")).Append("deg     flapping_b_s_L=").Append(F(o->mainrotor.flapping_b_s * rad2deg, "0.00")).Append("deg\n");
             sb.Append(" TORQUES:    torquesLH.x = ").Append(F(o->nonground_torque_L[0], "0.000")).Append("Nm     torquesLH.y=").Append(F(o->nonground_torque_L[1], "0.000")).Append("Nm     torquesLH.z=")
               .Append(F(o->nonground_torque_L[2], "0.000")).Append("Nm   \n");
-            sb.Append(" GOVERNOR:   Lipo = ").Append(F(par.helicopter.accumulator.voltage.val, "0.00")).Append("V    V_s_out = ").Append(F(o->motor_voltage_applied, "0.00")).Append("Volt    omega_mr=")
+            sb.Append(" GOVERNOR:   Lipo = ").Append(F(applied.helicopter.accumulator.voltage, "0.00")).Append("V    V_s_out = ").Append(F(o->motor_voltage_applied, "0.00")).Append("Volt    omega_mr=")
               .Append(F(o->mainrotor_speed * rad2rpm, "####.0")).Append("rpm(").Append(F((1 / n_mo2mr) * o->governor_target * rad2rpm, "0")).Append("rpm) DELTA_omega_mo___int=")
               .Append(F(o->governor_integral * rad2deg, "####.0")).Append("deg\n");
             sb.Append(" Omega_mo: ").Append(F(o->motor_angle * rad2deg / 360, "####")).Append("rev Omega_mr: ").Append(F(o->mainrotor_angle * rad2deg / 360, "####")).Append("rev Omega_mg: ")

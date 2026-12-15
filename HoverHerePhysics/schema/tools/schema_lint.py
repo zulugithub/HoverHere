@@ -1,13 +1,11 @@
-"""Schema lint: structural and physical consistency checks of schema/*.yaml (plus the sync check against the C# classes)."""
+"""Schema lint: structural and physical consistency checks of schema/*.yaml."""
 from __future__ import annotations
 
-import json
 import math
 from collections import Counter, defaultdict
 from fnmatch import fnmatchcase
-from pathlib import Path
 
-from schema_model import (CPP_KEYWORDS, CS_KEYWORDS, IDENTIFIER, LIST_KIND, Flat, Group, Issue, Leaf, Model, Unit)
+from schema_model import (CPP_KEYWORDS, CS_KEYWORDS, IDENTIFIER, LIST_KIND, Group, Issue, Leaf, Model, Unit)
 
 NUMERIC_TYPES = ("real", "int", "vec3", "bank3", "mat3", LIST_KIND)
 UNITLESS_TYPES = ("bool", "enum")
@@ -165,93 +163,4 @@ def lint_model(model: Model, units: dict[str, Unit]) -> list[Issue]:
     for f in model.flat:
         if f.xml_path in prefixes[f.document]:
             err("L052", f.path, f"XML element '{f.xml_path}' is a leaf and also the parent of other parameters")
-    return out
-
-
-# ------------------------------------------------------------------------------------------------------------------
-# sync with Helicopter_Parameter.cs (seed written by tools/csharp_reference schema-seed)
-# ------------------------------------------------------------------------------------------------------------------
-SEED_KIND = {"float": "real", "int": "int", "bool": "bool", "list": "enum", "vec3": ("vec3", "bank3"), "vec3_list": "vec3_list"}
-SEED_DOCUMENT = {"transmitter_and_helicopter": "heli", "scenery": "scenery", "simulation": "simulation"}
-
-
-def _seed_leaves(node, path=()):
-    if node["kind"] == "group":
-        for c in node["children"]:
-            yield from _seed_leaves(c, path + (c["name"],))
-    else:
-        yield "/".join(path), node
-
-
-def lint_against_seed(model: Model, units: dict[str, Unit], seed_path: Path, rel_tol: float = 1e-6) -> list[Issue]:
-    out: list[Issue] = []
-    alias = {}
-    for u in units.values():
-        alias[u.name] = u.name
-        for a in u.aliases:
-            alias[a] = u.name
-    seed = json.loads(seed_path.read_text(encoding="utf-8"))
-    leaves = dict(_seed_leaves(seed["root"]))
-    covered = set()
-
-    def same(a, b):
-        return math.isclose(float(a), float(b), rel_tol=rel_tol, abs_tol=1e-12)
-
-    for f in model.flat:
-        leaf = f.leaf
-        if not f.csharp_path or f.document not in ("heli", "scenery", "simulation"):
-            continue
-        s = leaves.get(f.csharp_path)
-        if leaf.cpp_only:
-            if s is not None:
-                out.append(Issue("warning", "C907", f.path, f"is marked cpp_only but exists in Helicopter_Parameter.cs ({f.csharp_path})"))
-            continue
-        if s is None:
-            out.append(Issue("warning", "C900", f.path, f"not found in Helicopter_Parameter.cs ({f.csharp_path})"))
-            continue
-        covered.add(f.csharp_path)
-        expected = SEED_KIND[s["kind"]]
-        expected = expected if isinstance(expected, tuple) else (expected,)
-        if leaf.type not in expected:
-            out.append(Issue("error", "C901", f.path, f"type {leaf.type} but C# has {s['kind']}"))
-            continue
-        if leaf.calculated != bool(s.get("calculated") or s.get("xml_ignore")):
-            out.append(Issue("warning", "C905", f.path, f"calculated={leaf.calculated} but C# has calculated={s.get('calculated')}, XmlIgnore={s.get('xml_ignore')}"))
-        c_unit = alias.get(s["unit"], s["unit"]) if s["unit"] not in ("", "not set") else None
-        if leaf.type not in ("bool", "enum") and c_unit != leaf.unit:
-            out.append(Issue("warning", "C902", f.path, f"unit '{leaf.unit}' differs from C# '{s['unit']}'"))
-        if leaf.calculated:
-            continue
-        sv = s["val"]
-        if leaf.type == "real" or leaf.type == "int" or leaf.type == "enum":
-            if not same(leaf.default, sv):
-                out.append(Issue("warning", "C903", f.path, f"default {leaf.default} differs from C# {sv}"))
-        elif leaf.type in ("vec3", "bank3"):
-            if not all(same(a, b) for a, b in zip(leaf.default, sv)):
-                out.append(Issue("warning", "C903", f.path, f"default {leaf.default} differs from C# {sv}"))
-        elif leaf.type == "bool":
-            if bool(leaf.default) != bool(sv):
-                out.append(Issue("warning", "C903", f.path, f"default {leaf.default} differs from C# {sv}"))
-        elif leaf.type == LIST_KIND:
-            if len(leaf.default) != len(sv):
-                out.append(Issue("warning", "C903", f.path, f"default has {len(leaf.default)} entries, C# {len(sv)}"))
-        if leaf.type in ("real", "int"):
-            for key in ("min", "max"):
-                if getattr(leaf, key) is not None and not same(getattr(leaf, key), s[key]):
-                    out.append(Issue("warning", "C904", f.path, f"{key} {getattr(leaf, key)} differs from C# {s[key]}"))
-        if leaf.type == "enum" and [str(o) for o in leaf.options] != s["options"]:
-            out.append(Issue("warning", "C906", f.path, f"options {leaf.options} differ from C# {s['options']}"))
-
-    # every C# parameter must be classified: in the schema or in unity_only
-    for path, s in leaves.items():
-        if path in covered:
-            continue
-        head, _, xml_path = path.partition("/")
-        document = SEED_DOCUMENT.get(head)
-        if document is None:
-            out.append(Issue("error", "C910", path, "C# parameter in an unknown top level group"))
-            continue
-        patterns = model.unity_only.get(document, []) or []
-        if not any(matches(p, xml_path) for p in patterns):
-            out.append(Issue("error", "C910", path, "C# parameter is neither in the schema nor listed in unity_only"))
     return out

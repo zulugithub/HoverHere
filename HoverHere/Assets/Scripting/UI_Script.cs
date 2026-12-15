@@ -507,7 +507,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             if (ui_inputfield_save.text != (helicopter_name + "_default_parameter" + ".xml"))
             {
                 string filename = Save_Check_InputField_Text(ui_inputfield_save.text);
-                IO_Save_Parameter(helicopter_ODE.par.scenery, folder_saved_parameter_for_sceneries, filename);
+                IO_Save_Parameter(helicopter_ODE.par.scenery, folder_saved_parameter_for_sceneries, filename, HoverHere.Native.HoverHereXmlKind.Scenery, native_parameters);
                 UI_Dropdown_Update_Items(folder_saved_parameter_for_sceneries);
                 UI_Dropdown_Select_By_Name(filename);
             }
@@ -517,7 +517,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             if (ui_inputfield_save.text != (scenery_name + "_default_parameter" + ".xml"))
             {
                 string filename = Save_Check_InputField_Text(ui_inputfield_save.text);
-                IO_Save_Parameter(helicopter_ODE.par.transmitter_and_helicopter, folder_saved_parameter_for_transmitter_and_helicopter, filename);
+                IO_Save_Parameter(helicopter_ODE.par.transmitter_and_helicopter, folder_saved_parameter_for_transmitter_and_helicopter, filename, HoverHere.Native.HoverHereXmlKind.Helicopter, native_parameters);
                 UI_Dropdown_Update_Items(folder_saved_parameter_for_transmitter_and_helicopter);
                 UI_Dropdown_Select_By_Name(filename);
             }
@@ -603,31 +603,58 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // save parameter (serialize them into xml)
     // ##################################################################################
-    void IO_Save_Parameter(object select_object, string folder, string filename, bool overrides_flag = true)
+    // select_object: the C# parameter class with the Unity only parameters (scenery or transmitter_and_helicopter); kind: the kind of the file. The
+    // physics parameters of `physics` (the parameter set of the application, null: no physics parameters) are merged into the file text, the
+    // libary writes them (user units, as before) and keeps the Unity only elements of select_object (incl. pinned_parameters).
+    // allow_without_physics: only for the intermediate default_parameter.xml written at start-up (also without hoverhere.dll, the merged
+    // *_default_parameter.xml files need it). A set of the user is never written without the physics values.
+    bool IO_Save_Parameter(object select_object, string folder, string filename, HoverHere.Native.HoverHereXmlKind kind, HoverHere.Native.NativeParameterSet physics, bool overrides_flag = true, bool allow_without_physics = false)
     {
         // setup folder to save parameter setup (as xml)
         string targetDataFile = System.IO.Path.Combine(folder, filename);
 
-        // create directory, if not already existing
-        if (!Directory.Exists(folder))
-            System.IO.Directory.CreateDirectory(folder);
+        if (physics == null && !allow_without_physics)
+        {
+            UnityEngine.Debug.LogError("Parameter file " + targetDataFile + " not saved: hoverhere.dll cannot be used, the physics parameters are missing");
+            Native_Show_Message("Not saved: without hoverhere.dll the file would lack the physics parameters.", 10);
+            return false;
+        }
 
-        //// if file already exists
-        //string[] files = Directory.GetFiles(folder_saved_parameter_for_transmitter_and_helicopter);
-        //foreach (string file in files)
-        //{
-        //    //if filename already exits, 
-        //    if (file == filename)
-        //    {
-        //        filename = filename + ...;
-        //    }
-        //}
+        // The whole file text is made first (Unity only part by the XmlSerializer, the physics parameters merged in by the library) and
+        // written once: a temporary file that replaces the target, so an error never leaves a half written or physics-less file behind.
+        string temporaryFile = targetDataFile + ".tmp";
+        try
+        {
+            // create directory, if not already existing
+            if (!Directory.Exists(folder))
+                System.IO.Directory.CreateDirectory(folder);
 
-        //folder_saved_parameter_for_transmitter_and_helicopter = System.IO.Path.Combine(Application.dataPath, "Resources/SavedHelicopterParametersets/");
-        //UnityEngine.Debug.Log("folder_saved_parameter_for_transmitter_and_helicopter = " + folder_saved_parameter_for_transmitter_and_helicopter);
+            string text = Helper.IO_XML_Serialize_To_String(select_object); //helicopter_ODE.par.transmitter_and_helicopter or helicopter_ODE.par.scenery
+            if (physics != null)
+                text = physics.ToXml(kind, text); // the values of the parameter set, the Unity only elements are kept
 
-        // serialize parameter data as xml-file
-        Helper.IO_XML_Serialize(select_object, targetDataFile, overrides_flag); //helicopter_ODE.par.transmitter_and_helicopter or helicopter_ODE.par.scenery
+            File.WriteAllText(temporaryFile, text, new UTF8Encoding(false));
+            if (File.Exists(targetDataFile))
+                File.Replace(temporaryFile, targetDataFile, null);
+            else
+                File.Move(temporaryFile, targetDataFile);
+            return true;
+        }
+        catch (System.Exception e)
+        {
+            try
+            {
+                if (File.Exists(temporaryFile))
+                    File.Delete(temporaryFile);
+            }
+            catch (System.Exception)
+            {
+                // the temporary file stays, the target is unchanged
+            }
+            UnityEngine.Debug.LogError("Parameter file " + targetDataFile + " not saved (the file is unchanged): " + e.Message);
+            Native_Show_Message("Not saved, " + Path.GetFileName(targetDataFile) + " is unchanged: " + e.Message, 10);
+            return false;
+        }
     }
     // ##################################################################################
 
@@ -638,10 +665,71 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // save parameter (serialize them into xml)
     // ##################################################################################
+    // UI items of the physics parameters (see NativeParameterShadow) and the per user settings
+    NativeParameterShadow native_shadow = new NativeParameterShadow();
+    Helisimulator.UnityPlayerPrefs native_prefs = new Helisimulator.UnityPlayerPrefs();
+
+    // the physics part of a parameter file goes into the native parameter set (defaults + file). The C# classes read the rest of the file.
+    // When the library rejects the file, the previous values must not stay, because the new 3D model / skybox is already active when the file
+    // is loaded (Load_Helicopter, Load_Skymap): the physics parameters of that document come from the *_default_parameter.xml of the
+    // helicopter / scenery instead, or from the schema defaults if that file is the rejected one or fails as well (the schema defaults have
+    // empty point lists: no collision points). The user is told on screen.
+    void Native_Load_Parameter_File(string fullpath, HoverHere.Native.HoverHereXmlKind kind)
+    {
+        if (native_parameters == null)
+            return;
+        try
+        {
+            string warnings = native_parameters.LoadFileOverDefaults(fullpath, kind);
+            if (warnings.Length > 0)
+                UnityEngine.Debug.LogWarning("Parameter file " + fullpath + ": " + warnings);
+            return;
+        }
+        catch (System.Exception e)
+        {
+            bool scenery = kind == HoverHere.Native.HoverHereXmlKind.Scenery;
+            string document = scenery ? "scenery" : "helicopter";
+            string default_file = scenery ? Path.Combine(folder_saved_parameter_for_sceneries, scenery_name + "_default_parameter.xml")
+                                          : Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, helicopter_name + "_default_parameter.xml");
+            string used = "the defaults of the parameter schema";
+            bool default_loaded = false;
+            if (File.Exists(default_file) && Path.GetFullPath(default_file) != Path.GetFullPath(fullpath))
+            {
+                try
+                {
+                    native_parameters.LoadFileOverDefaults(default_file, kind);
+                    used = Path.GetFileName(default_file);
+                    default_loaded = true;
+                }
+                catch (System.Exception)
+                {
+                    // falls back to the schema defaults
+                }
+            }
+            if (!default_loaded)
+                native_parameters.ResetDocumentToDefaults(kind);
+            UnityEngine.Debug.LogError("Physics parameters of " + fullpath + " rejected, the " + document + " physics parameters come from " + used + ": " + e.Message);
+            string reason = e.Message.Length > 600 ? e.Message.Substring(0, 600) + " ..." : e.Message;
+            Native_Show_Message("The physics part of " + Path.GetFileName(fullpath) + " could not be read. The " + document + " physics parameters come from " +
+                                used + " instead (see the console for details):\n" + reason, 20);
+        }
+    }
+
+    // runs `action` while the physics thread is not stepping (objects both threads touch, e.g. the ODEDebug lists)
+    void Native_Run_Locked(System.Action action)
+    {
+        if (native_physics != null)
+            native_physics.RunLocked(action);
+        else
+            action();
+    }
+
     void IO_Load_Scenery_Parameter(string fullpath)
     {
-        // deserialize parameter file 
+        // deserialize parameter file
         helicopter_ODE.par_temp.scenery = Common.Helper.IO_XML_Deserialize<Parameter.stru_scenery>(fullpath);
+        helicopter_ODE.par_temp.scenery.pinned_parameters = ParameterPins.ReadFile(fullpath, HoverHere.Native.HoverHereXmlKind.Scenery); // new list, or the old show_in_sim flags of an old file
+        Native_Load_Parameter_File(fullpath, HoverHere.Native.HoverHereXmlKind.Scenery);
 
         // update UI
         if (ui_which_tab_is_selected == Available_Tabs.scenery)
@@ -666,37 +754,16 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // debug lines showing contact forces and helicopter forces/torques
         Destroy_Debug_Line_GameObjects();
 
-        // thread safe setting of parameter
-        if (gl_pause_flag == false)
-        {
-            // if game is running the ODE-thread updates the parameter 
-            // serialize in a frist step into temp-object
-            helicopter_ODE.par_temp.transmitter_and_helicopter = Helper.IO_XML_Deserialize<Parameter.stru_transmitter_and_helicopter>(fullpath);
-            // Get settings for "simulation"-structure from PlayerPrefs 
-            helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
+        Native_Load_Parameter_File(fullpath, HoverHere.Native.HoverHereXmlKind.Helicopter);
 
-            // flag signals in ODE-thread, that new data is available
-            helicopter_ODE.flag_load_new_parameter_in_ODE_thread = true;
-
-            // wait until ODE-thread have handled the parameter. it sets flag_load_new_parameter_in_ODE_thread = true
-            while (helicopter_ODE.flag_load_new_parameter_in_ODE_thread == true){}
-        }
-        else
-        {
-            // if game is paused the ODE-thread is sleeping, therefore update the parameter direct here
-            helicopter_ODE.par_temp.transmitter_and_helicopter = Helper.IO_XML_Deserialize<Parameter.stru_transmitter_and_helicopter>(fullpath);
-            // Get settings for "simulation"-structure from PlayerPrefs 
-            helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
-            helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
-            helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
-            helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
-
-            //UnityEngine.Debug.Log(" helicopter_ODE.par " + helicopter_ODE.par.transmitter_and_helicopter.helicopter.sound_volume.val + "  " + helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.sound_volume.val);
-           
-            ////helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
-            helicopter_ODE.Update_ODE_Debug_Variables();
-            helicopter_ODE.flag_load_new_parameter_in_ODE_thread = false;
-        }
+        // The physics thread does not read the C# parameter objects any more (the physics parameters live in native_parameters and are handed
+        // to the library by Native_Physics_Update on the main thread), so the objects are simply replaced here: no flag, no waiting.
+        helicopter_ODE.par_temp.transmitter_and_helicopter = Helper.IO_XML_Deserialize<Parameter.stru_transmitter_and_helicopter>(fullpath);
+        helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.pinned_parameters = ParameterPins.ReadFile(fullpath, HoverHere.Native.HoverHereXmlKind.Helicopter); // new list, or the old show_in_sim flags of an old file
+        // Get settings for "simulation"-structure from PlayerPrefs
+        helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
+        helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
+        Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
 
         // debug lines showing contact forces and helicopter forces/torques
         Create_Debug_Line_GameObjects();
@@ -753,9 +820,61 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     //                                                                                                                                                        ggg::::::ggg    
     // ##################################################################################                                                                        gggggg       
     #region ui_handling
-    GUIStyle style = new GUIStyle(); 
+    GUIStyle style = new GUIStyle();
+    // set in Awake if hoverhere.dll is missing or of another version: the simulator cannot run without it, tell the user on screen
+    string native_unavailable_message = null;
+    // messages of the physics (errors of hoverhere.dll, rejected parameter files, ...), see Native_Show_Message
+    string native_status_message = null;
+    float native_status_message_until = 0; // Time.unscaledTime; float.MaxValue: until the application is closed
+    GUIStyle native_status_style = null;
+
+    // shows `text` on screen for `seconds` (0: until the application is closed; a later message replaces it). Main thread.
+    void Native_Show_Message(string text, float seconds)
+    {
+        if (native_status_message != null && native_status_message_until == float.MaxValue && seconds > 0)
+            return; // keep a permanent message (e.g. the physics stopped) visible
+        native_status_message = text;
+        native_status_message_until = seconds > 0 ? Time.unscaledTime + seconds : float.MaxValue;
+    }
+
+    // removes a message of Native_Show_Message that is not permanent
+    void Native_Clear_Message()
+    {
+        if (native_status_message_until != float.MaxValue)
+            native_status_message = null;
+    }
+
     public void OnGUI()
     {
+        if (native_status_message != null && native_unavailable_message == null)
+        {
+            if (Time.unscaledTime > native_status_message_until)
+            {
+                native_status_message = null;
+            }
+            else
+            {
+                if (native_status_style == null)
+                    native_status_style = new GUIStyle { fontSize = 24, fontStyle = FontStyle.Bold, wordWrap = true };
+                Rect rect = new Rect(100, 160, Screen.width - 200, Screen.height - 260);
+                native_status_style.normal.textColor = Color.black;
+                GUI.Label(new Rect(rect.x + 3, rect.y + 3, rect.width, rect.height), native_status_message, native_status_style);
+                native_status_style.normal.textColor = Color.red;
+                GUI.Label(rect, native_status_message, native_status_style);
+            }
+        }
+        if (native_unavailable_message != null)
+        {
+            style.fontSize = 28;
+            style.fontStyle = FontStyle.Bold;
+            style.wordWrap = true;
+            style.normal.textColor = Color.black;
+            GUI.Label(new Rect(104, 104, Screen.width - 200, Screen.height - 200), native_unavailable_message, style);
+            style.normal.textColor = Color.red;
+            GUI.Label(new Rect(100, 100, Screen.width - 200, Screen.height - 200), native_unavailable_message, style);
+            style.wordWrap = false;
+        }
+
         // show version number
         if (Time.time < 8)
         {
@@ -1303,28 +1422,16 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     public void UI_Update_Parameter_Settings_UI()
     {
-        // debug lines showing contact forces and helicopter forces/torques
+        // debug lines showing contact forces and helicopter forces/torques (destroyed before the debug lists are rebuilt below)
         Destroy_Debug_Line_GameObjects();
 
-        // update the variables also in the ODE thread
-        if (gl_pause_flag == false) 
-        {
-            // if game is running the ODE-thread updates the parameter 
-            // flag signals in ODE-thread, that new data is available
-            helicopter_ODE.flag_load_new_parameter_in_ODE_thread = true;
+        // take over what the user changed in the UI items of the physics parameters (before anything is rebuilt)
+        Native_Push_UI_Edits();
 
-            // wait until ODE-thread have handled the parameter. it sets flag_load_new_parameter_in_ODE_thread = true
-            while (helicopter_ODE.flag_load_new_parameter_in_ODE_thread == true) { }
-        }
-        else
-        {
-            helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
-            helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
-            helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
-            helicopter_ODE.par.transmitter_and_helicopter.Update_Calculated_Parameter();
-            helicopter_ODE.Update_ODE_Debug_Variables();
-            helicopter_ODE.flag_load_new_parameter_in_ODE_thread = false;
-        }
+        // make the edited C# parameter objects the active ones (the physics thread does not read them, see IO_Load_Transmitter_And_Helicopter_Parameter)
+        helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
+        helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
+        Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
 
         // debug lines showing contact forces and helicopter forces/torques
         Create_Debug_Line_GameObjects();
@@ -1366,7 +1473,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         //UnityEngine.Debug.Log("xxxxxx wind speed   " + gl_pause_flag + "    fov:" + helicopter_ODE.par_temp.simulation.fov.val  + "        expo:" +   helicopter_ODE.par_temp.transmitter_and_helicopter.transmitter.stick_roll.expo.val + "        " + helicopter_ODE.par_temp.scenery.weather.wind_speed.val + "    " + helicopter_ODE.par_temp.scenery.weather.wind_speed.val + "    " + helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.mass_total.val + "    " + helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter.mass_total.val);
 
         // recalulate parameter 
-        helicopter_ODE.par_temp.transmitter_and_helicopter.Update_Calculated_Parameter();
 
         // remove almost all children form Scroll View Content UI
         foreach (Transform child in ui_scroll_view_content)
@@ -1399,18 +1505,34 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         
         // generate UI elements from prefabs
-        if (ui_which_tab_is_selected == Available_Tabs.simulation)
-            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.simulation); 
-        if (ui_which_tab_is_selected == Available_Tabs.scenery)
-            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.scenery); 
-        if (ui_which_tab_is_selected == Available_Tabs.transmitter)
-            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.transmitter); 
-        if (ui_which_tab_is_selected == Available_Tabs.helicopter)
-             ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.helicopter);
-        if (ui_which_tab_is_selected == Available_Tabs.tuning)
-            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.tuning);
+        // the physics parameters come from the NativeParameterSet, everything else from the C# parameter classes
+        native_shadow.Build(native_parameters, helicopter_ODE.par_temp); // native_parameters null: only the Unity only rows
 
-        ParameterObject_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, (object)helicopter_ODE.par_temp);
+        if (ui_which_tab_is_selected == Available_Tabs.simulation)
+        {
+            Parameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "simulation");
+        }
+        if (ui_which_tab_is_selected == Available_Tabs.scenery)
+        {
+            Parameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "scenery");
+        }
+        if (ui_which_tab_is_selected == Available_Tabs.transmitter)
+            ParameterObject_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.transmitter);
+        if (ui_which_tab_is_selected == Available_Tabs.helicopter)
+        {
+            Parameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "helicopter");
+        }
+        if (ui_which_tab_is_selected == Available_Tabs.tuning)
+        {
+            Parameters_To_UIPrefab(ui_scroll_view_content, Ui_Styles.ui_scroll_view_content, "tuning");
+        }
+
+        // overlay: the parameters pinned with "show in sim", in the order of the tabs
+        Parameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "simulation");
+        Parameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "scenery");
+        ParameterObject_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, (object)helicopter_ODE.par_temp.transmitter_and_helicopter.transmitter);
+        Parameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "helicopter");
+        Parameters_To_UIPrefab(ui_overlaid_parameterlist, Ui_Styles.ui_overlaid_parameterlist, "tuning");
 
         // resize rect-transform area now to fit all UI-prefabs into
         ui_scroll_view_content.GetComponent<RectTransform>().sizeDelta = new Vector2(0, prefabs_vertical_position_on_scroll_view_ui + 100);
@@ -1493,7 +1615,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_bool))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //sb.Append($"{indent_string}   - {prop.Name} val = { ((stru_bool)prop_value).val }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} hint = { ((stru_bool)prop_value).hint }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} comment = { ((stru_bool)prop_value).comment }\n");
@@ -1501,7 +1623,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_int))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //sb.Append($"{indent_string}   - {prop.Name} val = { ((stru_int)prop_value).val }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} min = { ((stru_int)prop_value).min }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} max = { ((stru_int)prop_value).max }\n");
@@ -1511,7 +1633,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_float))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //sb.Append($"{indent_string}   - {prop.Name} val = { ((stru_float)prop_value).val }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} min = { ((stru_float)prop_value).min }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} max = { ((stru_float)prop_value).max }\n");
@@ -1521,7 +1643,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_Vector3))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //sb.Append($"{indent_string}   - {prop.Name} val = { ((stru_Vector3)prop_value).vect3.x} { ((stru_Vector3)prop_value).vect3.y} { ((stru_Vector3)prop_value).vect3.z}\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} hint = { ((stru_Vector3)prop_value).hint }\n");
                                 //sb.Append($"{indent_string}   - {prop.Name} comment = { ((stru_Vector3)prop_value).comment }\n");
@@ -1529,7 +1651,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_Vector3_list))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                                 //for (int i = 0; i < ((stru_Vector3_list)prop_value).vect3.Count; i++)
                                 //{
                                 //    sb.Append($"{indent_string}   - {prop.Name} val[{i}] = { ((stru_Vector3_list)prop_value).vect3[i].x} { ((stru_Vector3_list)prop_value).vect3[i].y} { ((stru_Vector3_list)prop_value).vect3[i].z}\n");
@@ -1540,12 +1662,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             }
                             else if (prop_value.GetType() == typeof(stru_list))
                             {
-                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
+                                CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, prop.Name, prop.PropertyType, prop_value, indent_string);
                             }
                             else
                             {
-                                CreatePrefab_Headline_Instance(parent_ui_container, ui_style, prop, prop_value, indent_string);
-                                ParameterObject_To_UIPrefab(parent_ui_container, ui_style, prop_value, indent + 4);  // recursive call   
+                                CreatePrefab_Headline_Instance(parent_ui_container, ui_style, prop.Name, prop_value, indent_string);
+                                ParameterObject_To_UIPrefab(parent_ui_container, ui_style, prop_value, indent + 4);  // recursive call
                                 //sb.Append(ParameterObject_To_UIPrefab(parent_ui_container, ui_style, prop_value, indent + 4));  // recursive call         
                             }
                         }
@@ -1564,9 +1686,63 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
+    // the four tabs with physics parameters (simulation, scenery, helicopter, tuning): one row per parameter, physics and Unity only parameters
+    // merged in the order of NativeParameterShadow.Layouts. Every row gets the headlines of its own path (the elements between the group and the
+    // parameter name), so each parameter stands under the headline of its sub group.
+    // overlay style: only the parameters pinned with "show in sim", no headlines
+    // ##################################################################################
+    void Parameters_To_UIPrefab(Transform parent_ui_container, Ui_Styles ui_style, string group)
+    {
+        if (!native_shadow.Layouts.TryGetValue(group, out List<NativeParameterShadow.LayoutEntry> rows))
+            return;
+
+        string[] headlines_drawn = new string[0]; // the headlines in force, one per level
+        foreach (NativeParameterShadow.LayoutEntry row in rows)
+        {
+            if (ui_style != Ui_Styles.ui_scroll_view_content)
+            {
+                if (row.item.show_in_sim)
+                    CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, row.name, row.item.GetType(), row.item, "");
+                continue;
+            }
+
+            string[] segments = row.path.Split('/'); // group, headline(s), parameter
+            int levels = segments.Length - 2;
+            bool same = true;
+            for (int level = 1; level <= levels; level++)
+            {
+                same = same && level <= headlines_drawn.Length && headlines_drawn[level - 1] == segments[level];
+                if (!same)
+                    CreatePrefab_Headline_Instance(parent_ui_container, ui_style, segments[level], null, new string(' ', 4 * level));
+            }
+            if (headlines_drawn.Length != levels || !same)
+            {
+                headlines_drawn = new string[levels];
+                System.Array.Copy(segments, 1, headlines_drawn, 0, levels);
+            }
+
+            CreatePrefab_Parameter_Instance(parent_ui_container, ui_style, row.name, row.item.GetType(), row.item, new string(' ', 4 * (levels + 1)));
+        }
+    }
+    // ##################################################################################
+
+
+    // hands the values the user changed in the UI items to the NativeParameterSet (the physics thread gets them with the next ApplyParameters).
+    // A changed point list changes the number of debug lines: the caller (UI_Update_Parameter_Settings_UI) destroys the debug lines before and
+    // rebuilds the debug lists and lines after this call.
+    void Native_Push_UI_Edits()
+    {
+        if (native_parameters == null)
+            return;
+        native_shadow.Push(native_parameters, native_prefs, helicopter_ODE.par_temp, out bool point_list_changed);
+    }
+    // ##################################################################################
+
+
+    // ##################################################################################
     // instantiate headline prefab
     // ##################################################################################
-    void CreatePrefab_Headline_Instance(Transform parent_ui_container, Ui_Styles ui_Style, PropertyInfo prop, object prop_value, string indent_string)
+    void CreatePrefab_Headline_Instance(Transform parent_ui_container, Ui_Styles ui_Style, string name, object prop_value, string indent_string)
     {
         // headlines only on ui_scroll_view_content not on ui_overlaid_parameterlist
         if (ui_Style == Ui_Styles.ui_scroll_view_content)
@@ -1581,7 +1757,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
             Text text_object_name = prefab_object.transform.Find("Text").GetComponent<Text>();
 
-            text_object_name.text = prop.Name.ToUpper();
+            text_object_name.text = name.ToUpper();
         }
     }
     // ##################################################################################
@@ -1593,7 +1769,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // instantiate parameter prefabs, whick prefab is used depends on parameter type (stru_int, stru_float,...)
     // ##################################################################################
-    void CreatePrefab_Parameter_Instance(Transform parent_ui_container, Ui_Styles ui_Style, PropertyInfo prop, object prop_value, string indent_string)
+    void CreatePrefab_Parameter_Instance(Transform parent_ui_container, Ui_Styles ui_Style, string name, Type kind, object prop_value, string indent_string)
     {
         //Type mytype = prop.PropertyType;
         //Component myGameObject = prop_value.GetComponent(mytype);
@@ -1601,17 +1777,17 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         float prefabs_vertical_position = 0;
 
         // TODO better???
-        if (prop.PropertyType == typeof(stru_bool))
+        if (kind == typeof(stru_bool))
             show_in_sim = ((stru_bool)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_int))
+        if (kind == typeof(stru_int))
             show_in_sim = ((stru_int)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_float))
+        if (kind == typeof(stru_float))
             show_in_sim = ((stru_float)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_Vector3))
+        if (kind == typeof(stru_Vector3))
             show_in_sim = ((stru_Vector3)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_Vector3_list))
+        if (kind == typeof(stru_Vector3_list))
             show_in_sim = ((stru_Vector3_list)prop_value).show_in_sim;
-        if (prop.PropertyType == typeof(stru_list))
+        if (kind == typeof(stru_list))
             show_in_sim = ((stru_list)prop_value).show_in_sim;
 
 
@@ -1631,7 +1807,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
             // type: bool
-            if (prop.PropertyType == typeof(stru_bool))
+            if (kind == typeof(stru_bool))
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_bool);
@@ -1653,7 +1829,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
                 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 // setup prefab's inputfield_value_object
                 toggle_show_in_sim_object.isOn = ((stru_bool)prop_value).show_in_sim;
@@ -1677,7 +1853,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
             // type: float and int
             //UnityEngine.Debug.Log("uuuu: " + prop.Name + " " + prop.GetValue(par) + " " + prop.GetType() + " " + prop.FieldType);
-            if ( prop.PropertyType == typeof(stru_int) || prop.PropertyType == typeof(stru_float) )
+            if ( kind == typeof(stru_int) || kind == typeof(stru_float) )
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_scalar);
@@ -1699,10 +1875,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
                 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 // setup prefab's inputfield_value_object
-                if (prop.PropertyType == typeof(stru_int))
+                if (kind == typeof(stru_int))
                 {
                     toggle_show_in_sim_object.isOn = ((stru_int)prop_value).show_in_sim;
                     inputfield_value_object.contentType = InputField.ContentType.IntegerNumber;
@@ -1722,7 +1898,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     toggle_show_in_sim_object.onValueChanged.AddListener(delegate { Listener_Toggle_Show_In_Simulation_As_Overlay(text_object_name, toggle_show_in_sim_object, prop_value); });
 
                 }
-                if (prop.PropertyType == typeof(stru_float))
+                if (kind == typeof(stru_float))
                 {
                     toggle_show_in_sim_object.isOn = ((stru_float)prop_value).show_in_sim;
                     inputfield_value_object.contentType = InputField.ContentType.DecimalNumber;
@@ -1746,7 +1922,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
             // type: Vector3
-            if (prop.PropertyType == typeof(stru_Vector3))
+            if (kind == typeof(stru_Vector3))
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_vector3);
@@ -1770,7 +1946,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 toggle_show_in_sim_object.isOn = ((stru_Vector3)prop_value).show_in_sim;
                 inputfield_value_object_x.contentType = InputField.ContentType.DecimalNumber;
@@ -1802,7 +1978,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
             // type: Vector3-list
-            if (prop.PropertyType == typeof(stru_Vector3_list))
+            if (kind == typeof(stru_Vector3_list))
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_vector3_list_setting);
@@ -1824,7 +2000,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
                 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 toggle_show_in_sim_object.isOn = ((stru_Vector3_list)prop_value).show_in_sim;
                 inputfield_value_object_Size.contentType = InputField.ContentType.IntegerNumber;
@@ -1907,7 +2083,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
             // type: list of strings
-            if (prop.PropertyType == typeof(stru_list))
+            if (kind == typeof(stru_list))
             {
                 // instantiate prefab
                 GameObject prefab_object = (GameObject)Instantiate(ui_prefab_list);
@@ -1929,7 +2105,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Text text_hints_object = prefab_object.transform.Find("Text_hints").GetComponent<Text>();
 
                 // setup prefab's TextObject
-                text_object_name.text = prop.Name;
+                text_object_name.text = name;
 
                 toggle_show_in_sim_object.isOn = ((stru_list)prop_value).show_in_sim;
         

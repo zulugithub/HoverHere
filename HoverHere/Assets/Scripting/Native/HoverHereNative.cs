@@ -23,7 +23,8 @@ namespace HoverHere.Native
         InvalidState = 4,
         Io = 5,
         Parse = 6,
-        Model = 7
+        Model = 7,
+        BufferTooSmall = 8
     }
 
     /// <summary>Kind of a parameter file (same numbers as hh_xml_kind).</summary>
@@ -32,6 +33,7 @@ namespace HoverHere.Native
         Auto = -1,
         Helicopter = 0,
         Scenery = 1,
+        Simulation = 2,
         MainrotorMechanics = 3,
         TailrotorMechanics = 4
     }
@@ -116,6 +118,36 @@ namespace HoverHere.Native
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern HoverHereResult hh_sim_set_options(IntPtr sim, ref NativeSimOptions options);
 
+        // parameter sets: the generated ModelParams struct (ModelParams.g.cs) crosses the boundary as a pinned blittable struct
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr hh_params_schema_fingerprint();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint hh_params_struct_size();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern HoverHereResult hh_params_init_defaults(ref ModelParams parameters, uint size);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern HoverHereResult hh_params_load_xml_text(ref ModelParams parameters, uint size, byte[] utf8Xml, byte[] utf8SourceName, int kind,
+                                                                      byte[] message, int messageCapacity, out int messageLength);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern HoverHereResult hh_params_to_xml_text(in ModelParams parameters, uint size, int kind, byte[] utf8BaseXml, uint flags,
+                                                                    byte[] buffer, int capacity, out int length);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern HoverHereResult hh_params_update_calculated(ref ModelParams parameters, uint size);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern HoverHereResult hh_params_validate(in ModelParams parameters, uint size, byte[] message, int messageCapacity, out int violations);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern HoverHereResult hh_sim_set_parameters(IntPtr sim, in ModelParams parameters, uint size);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        public static extern HoverHereResult hh_sim_get_parameters(IntPtr sim, ref ModelParams parameters, uint size);
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         public static extern HoverHereResult hh_sim_update_parameters(IntPtr sim);
 
@@ -169,7 +201,7 @@ namespace HoverHere.Native
     /// </summary>
     public sealed class HoverHereSim : IDisposable
     {
-        public const uint ExpectedAbiVersion = 2;
+        public const uint ExpectedAbiVersion = 3;
 
         private IntPtr handle;
 
@@ -305,6 +337,23 @@ namespace HoverHere.Native
         public void SetOptions(NativeSimOptions options)
         {
             Check(NativeMethods.hh_sim_set_options(Handle, ref options), nameof(NativeMethods.hh_sim_set_options));
+        }
+
+        /// <summary>
+        /// Replaces the physics parameters (helicopter, scenery and simulation settings in one block, user units, see HoverHereParams). Like
+        /// LoadXml they are applied by the next Reset or UpdateParameters. The mechanics files are separate (LoadXml / LoadXmlText).
+        /// </summary>
+        public void SetParameters(in ModelParams parameters)
+        {
+            Check(NativeMethods.hh_sim_set_parameters(Handle, in parameters, (uint)Marshal.SizeOf<ModelParams>()), nameof(NativeMethods.hh_sim_set_parameters));
+        }
+
+        /// <summary>The parameters the simulation is set up with (parameter files and sets loaded so far), calculated parameters filled in.</summary>
+        public ModelParams GetParameters()
+        {
+            ModelParams parameters = default;
+            Check(NativeMethods.hh_sim_get_parameters(Handle, ref parameters, (uint)Marshal.SizeOf<ModelParams>()), nameof(NativeMethods.hh_sim_get_parameters));
+            return parameters;
         }
 
         /// <summary>

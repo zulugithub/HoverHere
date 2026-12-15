@@ -4,16 +4,16 @@
 #include <cctype>
 #include <charconv>
 #include <cmath>
-#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <set>
 #include <sstream>
 #include <unordered_map>
 #include <utility>
-#include <version>
 
 #include <pugixml.hpp>
+
+#include "hoverhere/io/number_text.hpp"
 
 namespace hoverhere::io {
 namespace {
@@ -37,25 +37,14 @@ std::string_view trim(std::string_view s) noexcept
     return s;
 }
 
-bool parse_real(std::string_view s, double& out)
+// The text of a number cell: surrounding spaces and a leading '+' are allowed.
+bool parse_real_cell(std::string_view s, double& out)
 {
     s = trim(s);
     if (!s.empty() && s.front() == '+') {
         s.remove_prefix(1);
     }
-    if (s.empty()) {
-        return false;
-    }
-#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
-    const auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), out);
-    return ec == std::errc{} && end == s.data() + s.size() && std::isfinite(out);
-#else
-    // no floating-point from_chars in this standard library (e.g. older libc++): strtod, which expects the "C" locale
-    const std::string copy(s);
-    char* end = nullptr;
-    out = std::strtod(copy.c_str(), &end);
-    return end == copy.c_str() + copy.size() && std::isfinite(out);
-#endif
+    return parse_real(s, out);
 }
 
 bool parse_int(std::string_view s, std::int32_t& out) noexcept
@@ -269,7 +258,7 @@ private:
     {
         double v = 0;
         const char* text = node.child_value();
-        if (!parse_real(text, v)) {
+        if (!parse_real_cell(text, v)) {
             add(Severity::Error, std::string("'") + std::string(trim(text)) + "' is not a number", std::string(d.xml_path), line_of(node));
             return false;
         }
@@ -369,7 +358,10 @@ private:
                 points.push_back(c);
             }
             if (points.empty()) {
-                return false;  // an empty list keeps the default list, like the XML merge does
+                // An empty list keeps the list that is in the target (legacy rule of the C# XML merge). Every caller in the Unity application
+                // loads a file over the schema defaults of its document (NativeParameterSet.LoadTextOverDefaults, all default lists are
+                // empty), so an empty <vect3/> reads back as an empty list there. Only a plain overlay on non-default values keeps the old list.
+                return false;
             }
             if (points.size() > d.capacity) {
                 add(Severity::Error, "the list has " + std::to_string(points.size()) + " entries but the capacity is " + std::to_string(d.capacity),

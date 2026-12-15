@@ -24,6 +24,13 @@ void write_component(void* root, const ParamDescriptor& d, std::size_t index, do
 // Sets the number of entries of a Vec3List (clamped to its capacity) and returns the stored count.
 std::size_t set_list_count(void* root, const ParamDescriptor& d, std::size_t count) noexcept;
 
+// Makes a parameter block of unknown origin (raw bytes from another language) safe to use: every bool byte becomes 0 or 1 and every list
+// count is clamped to 0..capacity. Numbers are not touched (see validate()).
+void sanitize(ModelParams& params) noexcept;
+
+// First enum parameter whose value is not one of its options, nullptr when all enums are valid.
+[[nodiscard]] const ParamDescriptor* find_invalid_enum(const ModelParams& params) noexcept;
+
 struct Violation {
     const ParamDescriptor* descriptor;
     std::size_t component;

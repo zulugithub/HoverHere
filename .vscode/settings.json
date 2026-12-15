@@ -1,5 +1,5 @@
 {
-    "cmake.sourceDirectory": "C:/Users/zoltgrad/Documents/HoverHere/HoverHerePhysics",
+    "cmake.sourceDirectory": "${workspaceFolder}/HoverHerePhysics",
     "[cpp]": {
         "editor.defaultFormatter": "ms-vscode.cpptools",
         "editor.formatOnSave": true

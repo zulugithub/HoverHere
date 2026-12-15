@@ -74,6 +74,8 @@ After downloading and installing Unity and the latest files from this repository
 
 The latest release uses Unity 6000.5.6f1 / URP
 
+The physics runs in a native library, `hoverhere.dll` (C++20, source in [HoverHerePhysics](HoverHerePhysics/README.md)). The built Windows x64 library is part of the repository (`HoverHere/Assets/Plugins/x86_64/hoverhere.dll`, no extra runtime needed), so opening the project and pressing play works without building anything. You only have to rebuild it after a change of the C++ code or of the parameter schema (`HoverHerePhysics/schema/parameters.yaml`); see the [Physics Readme](HoverHerePhysics/README.md#build-and-test). Close Unity before copying a new DLL, the Editor keeps the loaded one locked. If the DLL is missing or was built from another schema, the game shows a red error message and the physics does not run. Linux and macOS are not supported yet.
+
 ## VR Mode
 
 Tested with Pimax 8K (RTX 3080 Ti) at 90Hz 

@@ -369,6 +369,12 @@ bool HelicopterSim::Impl::derive(const SimSetup& s, std::string* error)
         }
         return false;
     };
+    if (const params::ParamDescriptor* const invalid = params::find_invalid_enum(s.params)) {
+        if (error != nullptr) {
+            *error = "the parameter '" + std::string(invalid->path) + "' is not one of its " + std::to_string(invalid->option_count) + " options";
+        }
+        return false;
+    }
     const params::ModelParamsSI new_p = params::compile_to_si(s.params);
     const auto& h = new_p.helicopter;
     const dynamics::RigidBodyParams new_body = dynamics::make_rigid_body_params(h.mass_total, h.Jxx_Jyy_Jzz, h.Jxy_Jxz_Jyz);

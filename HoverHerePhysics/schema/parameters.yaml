@@ -1,15 +1,15 @@
 # Single source of truth for the physics relevant parameters of the HoverHere helicopter simulator.
 #
-# Bootstrapped from Helicopter_Parameter.cs (tools/csharp_reference/seed_to_yaml.py), maintained by hand since.
+# Originally bootstrapped from the C# parameter classes of the former C# physics, maintained by hand since.
 # Consumers: schema/tools/generate_params.py -> C++ structs, descriptors, SI compile, C# structs, XML loader tables.
 #
 # Leaf keys:   type (real|int|bool|enum|vec3|bank3|vec3_list), unit (schema/units.yaml), default, min, max, doc,
 #              options (enum), max_count (vec3_list), calculated (derived value, never read from files), formula (calculated),
 #              xml (element name in the parameter files if it differs from the key),
-#              cpp_only (parameter of the C++ port without counterpart in Helicopter_Parameter.cs, skipped by the C# sync check).
-# Group keys:  _type (shared struct type from `types`), _document, _csharp, _xml (top level groups only).
+#              player_pref (the Unity application stores the value in the PlayerPrefs instead of the parameter file).
+# Group keys:  _type (shared struct type from `types`), _document, _xml (top level groups only).
 # Bounds are sanity limits (value is physically plausible), wide enough for all shipped helicopter files; they are not
-# meant as UI slider ranges. Where they differ from Helicopter_Parameter.cs the C# value is noted in a comment.
+# meant as UI slider ranges. A trailing "# C# ..." comment records the bounds of the former C# parameter classes (history only).
 schema_version: 1
 
 model:
@@ -26,6 +26,7 @@ unity_only:
   heli:
     - "transmitter"
     - "helicopter/name"
+    - "helicopter/pinned_parameters"
     - "helicopter/visual_effects/mainrotor_idle_deformation"
     - "helicopter/visual_effects/mainrotor_running_deformation"
     - "helicopter/visual_effects/mainrotor_blur_transparency"
@@ -42,6 +43,7 @@ unity_only:
     - "helicopter/visual_effects/debug_torque_arrow_scale"
     - "helicopter/visual_effects/vortex_ring_visualize"
   scenery:
+    - "pinned_parameters"
     - "camera_height"
     - "ambient_sound_volume"
     - "initial_position"
@@ -87,23 +89,21 @@ types:
   RotorInflowTuning:
     inflow_factor: {type: real, unit: "-", default: 1.2, min: 0.5, max: 3, doc: "Multiplies the inflow velocity"}
     inflow_offset: {type: real, unit: "m/s", default: 2, min: 0, max: 3, doc: "Adds an inflow velocity offset"}
-    wake_inertia_fumble_factor: {type: real, unit: "-", default: 1, min: 0, max: 1000, cpp_only: true, doc: "Multiplies the time constant of the induced velocity lag (Pitt-Peters apparent mass) of the BEMT rotor, 0: no lag"}
-    vrs_time_constant: {type: real, unit: "s", default: 0.4, min: 0, max: 5, cpp_only: true, doc: "Time constant of the first order build-up and decay of the vortex ring strength (reported strength and wake turbulence) of the BEMT rotor, 0: no lag"}
+    wake_inertia_fumble_factor: {type: real, unit: "-", default: 1, min: 0, max: 1000, doc: "Multiplies the time constant of the induced velocity lag (Pitt-Peters apparent mass) of the BEMT rotor, 0: no lag"}
+    vrs_time_constant: {type: real, unit: "s", default: 0.4, min: 0, max: 5, doc: "Time constant of the first order build-up and decay of the vortex ring strength (reported strength and wake turbulence) of the BEMT rotor, 0: no lag"}
 
 simulation:
   _document: simulation
-  _csharp: simulation
   _xml: ""
   physics:
-    timescale: {type: real, unit: "-", default: 1, min: 0.1, max: 3, doc: "Timescale factor"}
+    timescale: {type: real, unit: "-", default: 1, min: 0.1, max: 3, player_pref: true, doc: "Timescale factor"}
   various:
-    V_h: {type: real, unit: "m/s", default: 0.09, min: 0.001, max: 1, doc: "Friction to stiction transition velocity"}
-    U_max: {type: real, unit: "m", default: 0.02, min: 0.001, max: 0.1, doc: "Stiction model's maximal distance to the anchor point"}
-    stiction_factor: {type: real, unit: "-", default: 1, min: 0.001, max: 10, doc: "Static friction as x-times the sliding friction"}
+    V_h: {type: real, unit: "m/s", default: 0.09, min: 0.001, max: 1, player_pref: true, doc: "Friction to stiction transition velocity"}
+    U_max: {type: real, unit: "m", default: 0.02, min: 0.001, max: 0.1, player_pref: true, doc: "Stiction model's maximal distance to the anchor point"}
+    stiction_factor: {type: real, unit: "-", default: 1, min: 0.001, max: 10, player_pref: true, doc: "Static friction as x-times the sliding friction"}
 
 scenery:
   _document: scenery
-  _csharp: scenery
   _xml: ""
   gravity: {type: real, unit: "m/s^2", default: 9.81, min: 0, max: 30, doc: "Acceleration of gravity"}  # C# min 20, max 0 (swapped)
   weather:
@@ -118,7 +118,6 @@ scenery:
 
 helicopter:
   _document: heli
-  _csharp: transmitter_and_helicopter/helicopter
   _xml: "helicopter"
   rotor_systems_configuration: {type: enum, default: 0, options: ["Single main rotor", "Tandem rotor"], doc: "Rotor system type"}
   mass_total: {type: real, unit: "kg", default: 3.6, min: 0.1, max: 100, doc: "Total mass of the helicopter"}
@@ -143,7 +142,7 @@ helicopter:
     K_I: {type: bank3, unit: "1/s", default: [1.0, 1.0, 1.0], doc: "Flybarless integral gain (per flight bank)"}
     K_p: {type: bank3, unit: "-", default: [0.5, 0.5, 0.5], doc: "Flybarless proportional gain (per flight bank)"}
     K_d: {type: bank3, unit: "-", default: [6.0, 7.0, 7.0], doc: "Flybarless differential gain (per flight bank)"}
-    integrator_decay_rpm_ratio: {type: real, unit: "-", default: 0.10, min: 0, max: 1, cpp_only: true, doc: "Below this fraction of the target rotational speed of flight bank 0 the flybarless integrators decay (on the ground); above it they are fully active, e.g. in an autorotation. They are cleared below 60 rpm"}
+    integrator_decay_rpm_ratio: {type: real, unit: "-", default: 0.10, min: 0, max: 1, doc: "Below this fraction of the target rotational speed of flight bank 0 the flybarless integrators decay (on the ground); above it they are fully active, e.g. in an autorotation. They are cleared below 60 rpm"}
     direct_feedthrough_flybarless: {type: bool, xml: direct_feadtrough_flybarless, default: false, doc: "Turn off the flybarless controller (stick commands go straight to the servos)"}
     initial_roll_angle: {type: real, unit: "deg", default: 0, min: -10, max: 10, doc: "Initial roll angle after reset"}
     initial_pitch_angle: {type: real, unit: "deg", default: 0, min: -10, max: 10, doc: "Initial pitch angle after reset"}
@@ -212,8 +211,8 @@ helicopter:
     B_a_r: {type: real, unit: "rad/m", default: 0.015, min: 0, max: 100, doc: "Fast sideward flight (large advance ratio) tilts the rotor disc side up"}
     e: {type: real, unit: "m", default: 0.07, min: 0.001, max: 1, doc: "Effective hinge offset of the mainrotor blade"}  # C# min 0.01, max 0.2
     I_flapping: {type: real, unit: "kg m^2", default: 0.03487, min: 0.0001, max: 20, doc: "Inertia of one rotor blade w.r.t. its effective hinge offset axis"}  # C# min 0.001, max 1
-    low_rpm_flapping_fade_upper: {type: real, unit: "-", default: 0.10, min: 0, max: 1, cpp_only: true, doc: "Rotor speed as a fraction of the nominal rotor speed (governor target of bank 0) above which the flapping dynamics is fully active; below it the effect fades out towards low_rpm_flapping_fade_lower (also decay of the flapping angles between two steps). Applies to the main and the tail rotor"}
-    low_rpm_flapping_fade_lower: {type: real, unit: "-", default: 0.03, min: 0, max: 1, cpp_only: true, doc: "Rotor speed as a fraction of the nominal rotor speed below which the flapping dynamics is switched off completely (must not exceed low_rpm_flapping_fade_upper). The flapping angles are cleared below 60 rpm"}
+    low_rpm_flapping_fade_upper: {type: real, unit: "-", default: 0.10, min: 0, max: 1, doc: "Rotor speed as a fraction of the nominal rotor speed (governor target of bank 0) above which the flapping dynamics is fully active; below it the effect fades out towards low_rpm_flapping_fade_lower (also decay of the flapping angles between two steps). Applies to the main and the tail rotor"}
+    low_rpm_flapping_fade_lower: {type: real, unit: "-", default: 0.03, min: 0, max: 1, doc: "Rotor speed as a fraction of the nominal rotor speed below which the flapping dynamics is switched off completely (must not exceed low_rpm_flapping_fade_upper). The flapping angles are cleared below 60 rpm"}
   tailrotor:
     _type: Rotor
     b: {max: 16}  # C# max 6
@@ -300,7 +299,6 @@ helicopter:
 
 tuning:
   _document: heli
-  _csharp: transmitter_and_helicopter/tuning
   _xml: "tuning"
   vortex_ring_state:
     v_vertical: {type: real, unit: "m/s", default: -2.5, min: -20, max: 0, doc: "Local vertical velocity where the vortex ring state grows at most"}

@@ -108,4 +108,28 @@ std::size_t set_list_count(void* const root, const ParamDescriptor& d, const std
     return static_cast<std::size_t>(stored);
 }
 
+void sanitize(ModelParams& params) noexcept
+{
+    for (const ParamDescriptor& d : model_param_descriptors()) {
+        if (d.type == ParamType::Bool) {
+            write_component(&params, d, 0, read_component(&params, d, 0));
+        } else if (d.type == ParamType::PointList) {
+            set_list_count(&params, d, value_count(&params, d) / 3);
+        }
+    }
+}
+
+const ParamDescriptor* find_invalid_enum(const ModelParams& params) noexcept
+{
+    for (const ParamDescriptor& d : model_param_descriptors()) {
+        if (d.type == ParamType::Enum) {
+            const std::int32_t v = load_int(field(&params, d));
+            if (v < 0 || static_cast<std::uint32_t>(v) >= d.option_count) {
+                return &d;
+            }
+        }
+    }
+    return nullptr;
+}
+
 }  // namespace hoverhere::params

@@ -138,6 +138,53 @@ int hoverhere_c_api_check(void)
         return 25;
     }
 
+    /* parameter sets: the generated struct as raw bytes, defaults, XML in and out, hand over to the simulation */
+    {
+        static unsigned char params[8192];
+        static char xml[256 * 1024];
+        char message[256];
+        int32_t length = -1;
+        int32_t message_length = -1;
+        int32_t violations = -1;
+        const uint32_t size = hh_params_struct_size();
+
+        if (size == 0 || size > sizeof(params) || hh_params_schema_fingerprint() == 0 || strlen(hh_params_schema_fingerprint()) != 16) {
+            return 26;
+        }
+        if (hh_params_init_defaults(params, size) != HH_OK || hh_params_init_defaults(params, size - 1) != HH_ERROR_INVALID_ARGUMENT) {
+            return 27;
+        }
+        if (hh_params_to_xml_text(params, size, HH_XML_HELICOPTER, 0, 0, 0, 0, &length) != HH_ERROR_BUFFER_TOO_SMALL || length <= 0 ||
+            (size_t)length >= sizeof(xml)) {
+            return 28;
+        }
+        if (hh_params_to_xml_text(params, size, HH_XML_HELICOPTER, 0, HH_XML_WRITE_REDUCED, xml, (int32_t)sizeof(xml), &length) != HH_OK ||
+            strstr(xml, "<stru_transmitter_and_helicopter") == 0) {
+            return 29;
+        }
+        if (hh_params_to_xml_text(params, size, HH_XML_HELICOPTER, 0, 0, xml, (int32_t)sizeof(xml), &length) != HH_OK ||
+            (size_t)length != strlen(xml)) {
+            return 30;
+        }
+        if (hh_params_load_xml_text(params, size, xml, "written", HH_XML_AUTO, message, (int32_t)sizeof(message), &message_length) != HH_OK ||
+            message_length != 0) {
+            return 31;
+        }
+        if (hh_params_update_calculated(params, size) != HH_OK || hh_params_validate(params, size, message, (int32_t)sizeof(message), &violations) != HH_OK ||
+            violations != 0) {
+            return 32;
+        }
+        if (hh_params_load_xml_text(params, size, "<not_a_hoverhere_file/>", "text", HH_XML_AUTO, message, (int32_t)sizeof(message), 0) != HH_ERROR_PARSE) {
+            return 33;
+        }
+        if (hh_sim_set_parameters(sim, params, size) != HH_OK || hh_sim_set_parameters(sim, params, size + 8) != HH_ERROR_INVALID_ARGUMENT) {
+            return 34;
+        }
+        if (hh_sim_get_parameters(sim, params, size) != HH_OK) {
+            return 35;
+        }
+    }
+
     hh_sim_destroy(sim);
     hh_sim_destroy(0);
 
