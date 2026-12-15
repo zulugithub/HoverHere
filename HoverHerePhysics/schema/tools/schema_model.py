@@ -24,9 +24,9 @@ SCALAR_KINDS = {
 }
 LIST_KIND = "vec3_list"
 LEAF_TYPES = tuple(SCALAR_KINDS) + (LIST_KIND,)
-LEAF_KEYS = {"type", "unit", "default", "min", "max", "doc", "options", "max_count", "calculated", "xml", "formula", "required", "cpp_only",
+LEAF_KEYS = {"type", "unit", "default", "min", "max", "doc", "options", "max_count", "calculated", "xml", "formula", "required",
              "player_pref"}
-GROUP_KEYS = {"_type", "_document", "_csharp", "_xml", "_array", "_struct", "_root"}
+GROUP_KEYS = {"_type", "_document", "_xml", "_array", "_struct", "_root"}
 
 CPP_KEYWORDS = set("""alignas alignof and and_eq asm auto bitand bitor bool break case catch char char8_t char16_t char32_t class
 compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do
@@ -86,7 +86,6 @@ class Leaf:
     offset: int = 0  # inside the parent struct
     size: int = 0
     align: int = 1
-    cpp_only: bool = False  # exists in the C++ port only, no counterpart in Helicopter_Parameter.cs
     player_pref: bool = False  # the Unity application keeps the value in the PlayerPrefs (per user, not per helicopter file)
 
     @property
@@ -108,7 +107,6 @@ class Group:
     item_xml: Optional[str] = None
     type_ref: Optional[str] = None
     document: str = ""  # set on top level groups
-    csharp: str = ""  # set on top level groups (absolute C# path of the element)
     offset: int = 0  # inside the parent struct
     size: int = 0  # of the whole member (array: count * struct size)
     align: int = 1
@@ -119,7 +117,6 @@ class Flat:
     """One leaf instance (arrays of structs expanded) with its absolute offset inside the root struct."""
     path: str
     xml_path: str
-    csharp_path: str
     offset: int
     leaf: Leaf
     root: str
@@ -193,7 +190,7 @@ class Model:
         self._build()
         self._layout()
         for root in self.roots:
-            self._flatten(root, 0, "", "", root.csharp, root.document, root.struct, self.flat)
+            self._flatten(root, 0, "", "", root.document, root.struct, self.flat)
 
     def issue(self, level: str, code: str, where: str, message: str) -> None:
         self.issues.append(Issue(level, code, where, message))
@@ -242,7 +239,7 @@ class Model:
         else:
             struct = raw.get("_struct") or type_ref or camel(name)
         group = Group(name=name, xml=raw.get("_xml", name), struct=struct, where=path, type_ref=type_ref,
-                      document=raw.get("_document", ""), csharp=raw.get("_csharp", ""),
+                      document=raw.get("_document", ""),
                       array_count=array.get("count"), item_xml=array.get("item_xml"))
         for key, value in members.items():
             if self._is_leaf(value):
@@ -268,8 +265,7 @@ class Model:
             min=raw.get("min"), max=raw.get("max"), doc=str(raw.get("doc", "")), options=list(raw.get("options", [])),
             max_count=max_count if isinstance(max_count, int) and not isinstance(max_count, bool) else 0,
             calculated=bool(raw.get("calculated", False)), required=bool(raw.get("required", False)),
-            formula=str(raw.get("formula", "")), where=where, cpp_only=bool(raw.get("cpp_only", False)),
-            player_pref=bool(raw.get("player_pref", False)))
+            formula=str(raw.get("formula", "")), where=where, player_pref=bool(raw.get("player_pref", False)))
 
     # ---------------------------------------------------------------------------------------------------------
     @staticmethod
@@ -326,23 +322,22 @@ class Model:
     def struct_size(self, name: str) -> int:
         return self.struct_info[name][0]
 
-    def _flatten(self, group: Group, base: int, path: str, xml: str, csharp: str, document: str, root: str, out: list,
+    def _flatten(self, group: Group, base: int, path: str, xml: str, document: str, root: str, out: list,
                  chain: tuple = ()) -> None:
         for c in group.children:
             offset = base + c.offset
             if isinstance(c, Leaf):
-                out.append(Flat(path=path + c.name, xml_path=join_path(xml, c.xml), csharp_path=join_path(csharp, c.xml),
+                out.append(Flat(path=path + c.name, xml_path=join_path(xml, c.xml),
                                 offset=offset, leaf=c, root=root, document=document,
                                 chain=chain + ((group.struct, c.name, None, 0),)))
                 continue
             child_document = c.document or document
-            child_csharp = c.csharp or join_path(csharp, c.xml)
             if c.array_count:
                 stride = self.struct_size(c.struct)
                 for i in range(c.array_count):
                     self._flatten(c, offset + i * stride, f"{path}{c.name}[{i}]/",
-                                  join_path(xml, c.xml, f"{c.item_xml}[{i}]"), child_csharp, child_document, root, out,
+                                  join_path(xml, c.xml, f"{c.item_xml}[{i}]"), child_document, root, out,
                                   chain + ((group.struct, c.name, i, stride),))
             else:
-                self._flatten(c, offset, f"{path}{c.name}/", join_path(xml, c.xml), child_csharp, child_document, root, out,
+                self._flatten(c, offset, f"{path}{c.name}/", join_path(xml, c.xml), child_document, root, out,
                               chain + ((group.struct, c.name, None, 0),))

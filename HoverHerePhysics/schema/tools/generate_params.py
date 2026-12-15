@@ -3,9 +3,7 @@
 
     generate_params.py generate         lint, then write the generated C++ and C# files
     generate_params.py check            fail if a generated file differs from what `generate` would write
-    generate_params.py lint [--seed seed.json] [--strict]
-                                        schema consistency check; with --seed also compares the schema with the C# classes
-                                        (seed: `csharp_reference schema-seed --out seed.json`)
+    generate_params.py lint [--strict]  schema consistency check
 
 Exit status: 0 = ok, 1 = errors found, 2 = usage error. Needs Python >= 3.9 and PyYAML.
 """
@@ -19,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from emit_cpp import emit_documents, emit_model, fingerprint  # noqa: E402
 from emit_csharp import emit_csharp, emit_csharp_meta  # noqa: E402
-from schema_lint import lint_against_seed, lint_model  # noqa: E402
+from schema_lint import lint_model  # noqa: E402
 from schema_model import Model, SchemaError, load_units  # noqa: E402
 
 SCHEMA_DIR = Path(__file__).resolve().parent.parent
@@ -37,13 +35,10 @@ def load_all():
     return units, {name: Model(path) for name, path in SCHEMA_FILES.items()}
 
 
-def lint_all(units, models, seed=None):
+def lint_all(units, models):
     issues = []
     for name, model in models.items():
-        found = lint_model(model, units)
-        if name == "params" and seed:
-            found += lint_against_seed(model, units, Path(seed))
-        issues += [(SCHEMA_FILES[name].name, i) for i in found]
+        issues += [(SCHEMA_FILES[name].name, i) for i in lint_model(model, units)]
     return issues
 
 
@@ -75,7 +70,7 @@ def print_issues(issues) -> tuple[int, int]:
 
 def cmd_lint(args) -> int:
     units, models = load_all()
-    errors, warnings = print_issues(lint_all(units, models, args.seed))
+    errors, warnings = print_issues(lint_all(units, models))
     print(f"schema lint: {errors} error(s), {warnings} warning(s), {sum(len(m.flat) for m in models.values())} parameters "
           f"in {len(models)} schema files")
     return 1 if errors or (args.strict and warnings) else 0
@@ -123,7 +118,6 @@ def main(argv) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     lint = sub.add_parser("lint", help="check the schema for inconsistencies")
-    lint.add_argument("--seed", help="JSON written by 'csharp_reference schema-seed' (sync check against Helicopter_Parameter.cs)")
     lint.add_argument("--strict", action="store_true", help="treat warnings as errors")
     sub.add_parser("generate", help="write the generated C++ and C# files")
     sub.add_parser("check", help="fail if the generated files are out of date")

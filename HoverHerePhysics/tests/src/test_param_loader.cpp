@@ -354,6 +354,14 @@ std::vector<fs::path> find_files(const fs::path& root, const std::string_view co
     return files;
 }
 
+// The golden files were written by the original C# loader; these parameters were added by the C++ port later and are not in them.
+bool added_by_cpp_port(const std::string& xml_path)
+{
+    static const std::set<std::string, std::less<>> names = {"wake_inertia_fumble_factor", "vrs_time_constant", "integrator_decay_rpm_ratio",
+                                                              "low_rpm_flapping_fade_upper", "low_rpm_flapping_fade_lower"};
+    return names.count(xml_path.substr(xml_path.rfind('/') + 1)) != 0;
+}
+
 bool is_ignored(const ParamDocument document, const std::string& path)
 {
     for (const std::string_view pattern : document_info(document).ignored_elements) {
@@ -383,7 +391,7 @@ struct DataSet {
 
 }  // namespace
 
-TEST_CASE("the shipped helicopter and scenery files give the same values as the C# loader")
+TEST_CASE("the shipped helicopter and scenery files give the same values as the original C# loader (golden files)")
 {
     const DataSet data;
     const auto files = data.parameter_files();
@@ -442,13 +450,13 @@ TEST_CASE("the shipped helicopter and scenery files give the same values as the 
                     ++compared_values;
                 }
             }
-            // every parameter of the schema exists in the C# classes
+            // every parameter of the schema exists in the golden files, except the ones the C++ port added later
             for (const auto& [xml_path, d] : by_xml_path) {
-                if (d->cpp_only) {  // parameters of the C++ port: not in the C# classes, so not in the golden files
-                    CHECK_MESSAGE(in_golden.count(xml_path) == 0, "schema parameter " << xml_path << " is marked cpp_only but exists in the C# classes");
+                if (added_by_cpp_port(xml_path)) {
+                    CHECK_MESSAGE(in_golden.count(xml_path) == 0, "schema parameter " << xml_path << " is listed as added by the C++ port but exists in the golden file");
                     continue;
                 }
-                CHECK_MESSAGE(in_golden.count(xml_path) == 1, "schema parameter " << xml_path << " does not exist in the C# classes");
+                CHECK_MESSAGE(in_golden.count(xml_path) == 1, "schema parameter " << xml_path << " does not exist in the golden file");
             }
 
             for (const GoldenRow& row : golden.calculated) {

@@ -7,6 +7,4 @@
 # .NET build output of the C# helper projects
 /bindings/csharp/**/bin/
 /bindings/csharp/**/obj/
-/tools/csharp_reference/bin/
-/tools/csharp_reference/obj/
 __pycache__/

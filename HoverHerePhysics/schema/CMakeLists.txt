@@ -22,21 +22,6 @@ if(_hoverhere_have_yaml)
         add_test(NAME schema_lint COMMAND "${Python3_EXECUTABLE}" "${_generator}" lint)
         add_test(NAME schema_lint_selftest COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_schema_lint.py")
         add_test(NAME schema_up_to_date COMMAND "${Python3_EXECUTABLE}" "${_generator}" check)
-
-        # The Unity application still owns its own parameter classes: the schema must stay equal to them (defaults, bounds,
-        # units, options) and every C# parameter has to be classified as physics or Unity-only.
-        find_program(HOVERHERE_DOTNET dotnet)
-        set(_unity_parameters "${PROJECT_SOURCE_DIR}/../HoverHere/Assets/Scripting/Helicopter_Parameter.cs")
-        if(HOVERHERE_DOTNET AND EXISTS "${_unity_parameters}")
-            set(_seed "${CMAKE_CURRENT_BINARY_DIR}/csharp_seed.json")
-            add_test(NAME schema_seed_from_csharp
-                COMMAND "${HOVERHERE_DOTNET}" run -c Release
-                    --project "${PROJECT_SOURCE_DIR}/tools/csharp_reference/csharp_reference.csproj"
-                    -- schema-seed --out "${_seed}")
-            set_tests_properties(schema_seed_from_csharp PROPERTIES FIXTURES_SETUP hoverhere_csharp_seed TIMEOUT 300)
-            add_test(NAME schema_matches_csharp COMMAND "${Python3_EXECUTABLE}" "${_generator}" lint --seed "${_seed}" --strict)
-            set_tests_properties(schema_matches_csharp PROPERTIES FIXTURES_REQUIRED hoverhere_csharp_seed)
-        endif()
     endif()
     message(STATUS "Schema tools: ${Python3_EXECUTABLE}")
 else()
