@@ -274,7 +274,7 @@ tests). The MSVC and MinGW runtimes are linked statically, so `hoverhere.dll` ne
 
 | File | Does |
 |---|---|
-| `build_msvc_release.bat` | builds MSVC Release, runs the CTests, copies `hoverhere.dll` to `HoverHere/Assets/Plugins/x86_64/` (close Unity or leave Play mode first) |
+| `build_msvc_release.bat` | builds MSVC Release, runs the CTests, copies `hoverhere.dll` to `HoverHere/Assets/Plugins/x86_64/` (close Unity or leave Play mode first). The DLL is tracked in git: commit the rebuilt one together with every change of the C++ code or the schema, otherwise a fresh clone runs with a stale library (the schema fingerprint check refuses a DLL from another schema) |
 | `build_msvc_headless.bat` | builds only the target `hoverhere_headless_test` (MSVC Release) |
 | `run_maneuver.bat [name]` | runs a maneuver with the Logo 600 SE v3, writes the CSV files to `out/` and plots them (see below) |
 
