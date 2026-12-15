@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <clocale>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -9,6 +11,7 @@
 
 #include <doctest/doctest.h>
 
+#include "hoverhere/io/number_text.hpp"
 #include "hoverhere/io/param_loader.hpp"
 #include "hoverhere/io/param_writer.hpp"
 
@@ -367,4 +370,112 @@ TEST_CASE("every shipped parameter file survives load, write and load")
             CHECK(differences(from_file, again, document).empty());
         }
     }
+}
+
+namespace {
+
+// Leaves the C locale as it found it.
+struct NumericLocaleGuard {
+    std::string saved;
+    NumericLocaleGuard()
+    {
+        const char* current = std::setlocale(LC_NUMERIC, nullptr);
+        saved = current != nullptr ? current : "C";
+    }
+    ~NumericLocaleGuard() { std::setlocale(LC_NUMERIC, saved.c_str()); }
+    NumericLocaleGuard(const NumericLocaleGuard&) = delete;
+    NumericLocaleGuard& operator=(const NumericLocaleGuard&) = delete;
+};
+
+bool use_decimal_comma_locale()
+{
+    for (const char* name : {"de-DE", "German_Germany.1252", "German", "de_DE.UTF-8", "de_DE", "fr-FR", "French_France.1252", "fr_FR.UTF-8"}) {
+        if (std::setlocale(LC_NUMERIC, name) != nullptr && std::localeconv()->decimal_point[0] == ',') {
+            return true;
+        }
+    }
+    return false;
+}
+
+const double kSamples[] = {0.0, 1.0, -1.0, 0.988, 0.1 + 0.2, 123456.789, -0.0003125, 1e-7, 2.5e17, 1.7976931348623157e308, 3.9e-310, 1.0 / 3.0, 0.7853981633974483};
+
+}  // namespace
+
+TEST_CASE("number text: the portable fallback writes text that reads back and reads what the standard library reads")
+{
+    for (const double v : kSamples) {
+        INFO(v);
+        const std::string portable = io::format_real_portable(v);
+        double back = -1;
+        REQUIRE(io::parse_real_portable(portable, back));
+        CHECK(back == v);
+        CHECK(portable.find(',') == std::string::npos);
+
+        // both implementations agree on the value of the text of the other one
+        double a = 0;
+        double b = 0;
+        const std::string standard = io::format_real(v);
+        REQUIRE(io::parse_real(standard, a));
+        REQUIRE(io::parse_real_portable(standard, b));
+        CHECK(a == v);
+        CHECK(b == v);
+    }
+    CHECK(io::format_real_portable(0.988) == "0.988");
+    CHECK(io::format_real_portable(1e-7) == "1e-07");  // C library exponent form, still valid for both readers
+}
+
+TEST_CASE("number text: only plain decimal numbers are accepted")
+{
+    for (const char* text : {"", "+1", " 1", "1 ", "1,5", "0x10", "inf", "nan", "-", ".", "e5", "1e", "1e+", "1.5.2", "--1", "1e999", "1f"}) {
+        INFO(text);
+        double v = 42;
+        CHECK_FALSE(io::parse_real(text, v));
+        CHECK_FALSE(io::parse_real_portable(text, v));
+        CHECK(v == 42);
+    }
+    for (const char* text : {"5.", ".5", "-.5", "0", "-0", "1E3", "1e-3", "007.25", "1e+3"}) {
+        INFO(text);
+        double a = 0;
+        double b = 0;
+        CHECK(io::parse_real(text, a));
+        CHECK(io::parse_real_portable(text, b));
+        CHECK(a == b);
+    }
+}
+
+TEST_CASE("number text: a decimal comma locale of the host process does not change the parameter files")
+{
+    const NumericLocaleGuard guard;
+    if (!use_decimal_comma_locale()) {
+        WARN_MESSAGE(false, "no decimal comma locale is installed, test skipped");
+        return;
+    }
+    char printed[32];
+    std::snprintf(printed, sizeof printed, "%.3f", 0.988);
+    REQUIRE(std::string(printed) == "0,988");  // the C library really is in the comma locale
+
+    for (const double v : kSamples) {
+        INFO(v);
+        const std::string portable = io::format_real_portable(v);
+        CHECK(portable.find(',') == std::string::npos);
+        double back = -1;
+        CHECK(io::parse_real_portable(portable, back));
+        CHECK(back == v);
+        CHECK(io::parse_real_portable(io::format_real(v), back));
+        CHECK(back == v);
+        CHECK(io::parse_real(portable, back));
+        CHECK(back == v);
+    }
+    CHECK(io::format_real_portable(0.988) == "0.988");
+
+    // the complete chain: a parameter file is read and written in the comma locale
+    ModelParams p = make_default_params();
+    const io::LoadReport report = io::load_parameters_from_text(
+        "<stru_transmitter_and_helicopter><helicopter><mass_total><val>3.9</val></mass_total></helicopter></stru_transmitter_and_helicopter>", "locale.xml",
+        ParamDocument::Heli, p);
+    CHECK(report.ok());
+    CHECK(p.helicopter.mass_total == 3.9);
+    const io::WriteResult written = io::write_parameters_to_text(p, ParamDocument::Heli);
+    REQUIRE(written.ok());
+    CHECK(written.text.find("<val>3.9</val>") != std::string::npos);
 }

@@ -1,14 +1,13 @@
 #include "hoverhere/io/param_writer.hpp"
 
-#include <charconv>
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <vector>
-#include <version>
 
 #include <pugixml.hpp>
+
+#include "hoverhere/io/number_text.hpp"
 
 namespace hoverhere::io {
 namespace {
@@ -18,25 +17,6 @@ using params::ParamDescriptor;
 using params::ParamDocument;
 using params::ParamType;
 
-// Shortest text that reads back to the same double, independent of the locale.
-std::string format_real(const double v)
-{
-#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
-    char buffer[64];
-    const auto [end, ec] = std::to_chars(buffer, buffer + sizeof buffer, v);
-    return ec == std::errc{} ? std::string(buffer, end) : std::string("0");
-#else
-    char buffer[64];
-    std::snprintf(buffer, sizeof buffer, "%.17g", v);
-    std::string text(buffer);
-    for (char& c : text) {
-        if (c == ',') {
-            c = '.';
-        }
-    }
-    return text;
-#endif
-}
 
 std::vector<std::string_view> split_path(std::string_view path)
 {
