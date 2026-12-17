@@ -20,6 +20,7 @@
 ## Export helicopter 3d model to "Free RC Helicopter Simulator" Unity project
 
 ## 2024.05.14 V1.00 Blender 4.1
+## 2026.12.17 V1.02 Blender 5.3
 ##
 
 #################################################################################
@@ -35,8 +36,8 @@
 bl_info = {
     "name": "Bake Textures",
     "author": "zulu",
-    "version": (1, 0, 1),
-    "blender": (4, 1, 1),
+    "version": (1, 0, 2),
+    "blender": (5, 3, 1),
     "location": "Node Editor > Sidebar > TextureBake",
     "description": "Bakes Textures",
     "category": "Baking",
@@ -104,69 +105,69 @@ class Bake_Settings(PropertyGroup):
         default = 0.1,
         min = 0.01,
         max = 2.0
-        )
+        ) # type: ignore
     my_int_resolution_DIFFUSE : IntProperty(
         name = "Resolution of diffuse map",
         description="Resolution of diffuse map",
         default = 4086,
         min = 16,
         max = 8192
-        )
+        ) # type: ignore
     my_int_resolution_METALLIC : IntProperty(
         name = "Resolution of metallic map",
         description="Resolution of metallic map",
         default = 4086,
         min = 16,
         max = 8192
-        )
+        ) # type: ignore
     my_int_resolution_ROUGHNESS : IntProperty(
         name = "Resolution of roughness map",
         description="Resolution of roughness map",
         default = 4086,
         min = 16,
         max = 8192
-        )     
+        ) # type: ignore     
     my_int_resolution_NORMAL : IntProperty(
         name = "Resolution of normal map",
         description="Resolution of normal map",
         default = 4086,
         min = 16,
         max = 8192
-        )       
+        ) # type: ignore       
     my_int_resolution_AO: IntProperty(
         name = "Resolution of AO map",
         description="Resolution of AO map",
         default = 4086,
         min = 16,
         max = 8192
-        )       
+        ) # type: ignore       
                      
 
     my_bool_DIFFUSE : BoolProperty(
         name="Enable or disable diffuse",
         description="Enable or disable diffuse",
         default = True
-        ) 
+        ) # type: ignore
     my_bool_METALLIC : BoolProperty(
         name="Enable or disable metallic",
         description="Enable or disable metallic",
         default = True
-        )
+        ) # type: ignore
     my_bool_ROUGHNESS : BoolProperty(
         name="Enable or disable roughness",
         description="Enable or disable roughness",
         default = True
-        )
+        ) # type: ignore
     my_bool_NORMAL : BoolProperty(
         name="Enable or disable normal",
         description="Enable or disable normal",
         default = True
-        )       
+        ) # type: ignore       
     my_bool_AO : BoolProperty(
         name="Enable or disable AO",
         description="Enable or disable AO",
         default = True
-        )
+        ) # type: ignore
         
         
         
@@ -177,21 +178,21 @@ class Bake_Settings(PropertyGroup):
             ("16" , "Float(Half)" , "16-bit color channels"),
             ("32" , "Float(Full)" , "32-bit color channels")
         ]
-        )
+        ) # type: ignore
     my_int_cycles_samples : IntProperty(
         name = "Set number of cycles samples",
         description="Set number of cycles samples",
         default = 10,
         min = 1,
         max = 100
-        )
+        ) # type: ignore
     my_int_cycles_samples_AO : IntProperty(
         name = "Set number of cycles samples fo AO maps",
         description="Set number of cycles samples fo AO maps",
         default = 100,
         min = 1,
         max = 1000
-        )
+        ) # type: ignore
       
         
     #Path(bpy.path.basename(bpy.data.filepath)).stem    
@@ -199,7 +200,7 @@ class Bake_Settings(PropertyGroup):
                                         description="Additional string added at beginning of filenames",
                                         default="",
                                         maxlen=256,
-                                        subtype="NONE")
+                                        subtype="NONE") # type: ignore
 #################################################################################
 
 
@@ -480,6 +481,8 @@ class Bake_Routines(bpy.types.Operator):
                 mat.node_tree.links.new(nodes[restore['from_node']].outputs[restore['from_socket']],
                                         mat.node_tree.nodes["Principled BSDF"].inputs['Emission Color'] )
 
+            # save initial emission strength before overriding to 1 for baking
+            restore['emission_strength'] = mat.node_tree.nodes["Principled BSDF"].inputs['Emission Strength'].default_value
             mat.node_tree.nodes["Principled BSDF"].inputs['Emission Strength'].default_value = 1    
                               
             img.colorspace_settings.name = 'Non-Color'
@@ -546,6 +549,10 @@ class Bake_Routines(bpy.types.Operator):
         #############################################################################################  
         # clean up
         #############################################################################################     
+        # restore initial Emission Strength on Principled BSDF if it was modified
+        if 'emission_strength' in restore:
+            mat.node_tree.nodes["Principled BSDF"].inputs['Emission Strength'].default_value = restore['emission_strength']
+
         #In the last step, we are going to delete the nodes we created earlier
         for mat in obj.data.materials:
             for n in mat.node_tree.nodes:
