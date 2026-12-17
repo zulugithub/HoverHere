@@ -94,7 +94,6 @@ from bpy.types import Operator
 #################################################################################
 # CONFIGURATION
 #################################################################################
-
 UNITY_PROJECT_RELATIVE = Path("HoverHere") / "Git" / "HoverHere" / "Assets" / "Helicopters_Available"
 
 EXPORT_SCALE = 1.0
@@ -111,7 +110,6 @@ SETUP_COUNT = 9
 #################################################################################
 # GENERAL HELPERS
 #################################################################################
-
 def log(message):
     print("[HoverHere Export] " + str(message))
 
@@ -164,7 +162,6 @@ def get_layer_collection(layer_collection, name):
 #################################################################################
 # SAVE AND RESTORE SELECTION
 #################################################################################
-
 class ExportState:
 
     def __init__(self):
@@ -191,9 +188,18 @@ class ExportState:
             
 
 #################################################################################
+# GLTF 2.0 EXPORT
+#################################################################################
+def export_gltf(filepath):
+    bpy.ops.export_scene.gltf(
+        filepath=str(filepath),
+        export_format='GLB',
+        use_selection=True
+    )
+
+#################################################################################
 # OBJ EXPORT
 #################################################################################
-
 def export_obj(filepath, scale):
     bpy.ops.wm.obj_export(
         filepath=str(filepath), check_existing=False,
@@ -248,7 +254,6 @@ def export_model_as_obj(collection_name, object_name, scale):
 #################################################################################
 # ROTOR EXPORT AND INFORMATION
 #################################################################################
-
 def export_rotor_as_obj(collection_name, folder_name, object_name, empty_name, scale, ascii_file):
     collection = get_collection(collection_name)
     if collection is None:
@@ -314,9 +319,77 @@ def export_rotor_as_obj(collection_name, folder_name, object_name, empty_name, s
 
 
 #################################################################################
+# ROTOR GLTF EXPORT
+#################################################################################
+def export_rotor_as_gltf(collection_name, folder_name, object_name, empty_name, ascii_file):
+    collection = get_collection(collection_name)
+
+    if collection is None:
+        log("Rotor glTF collection not found: " + collection_name)
+        return False
+
+    obj = bpy.context.scene.objects.get(empty_name)
+
+    if obj is None:
+        log("Rotor Empty not found: " + empty_name)
+        return False
+
+    state = ExportState()
+    original_matrix = obj.matrix_basis.copy()
+    original_rotation_mode = obj.rotation_mode
+
+    try:
+        deselect_all_objects()
+
+        reference = Quaternion((0.7071068286895752, 0.7071068286895752, 0.0, 0.0))
+        world_orientation = obj.matrix_world.to_quaternion().copy()
+        difference = reference.rotation_difference(world_orientation)
+        location = obj.location.copy()
+
+        # Write rotor location.
+        ascii_file.write(empty_name + '\n')
+        ascii_file.write("location, blender, right handed, scale 1.0: " + str(location.x) + "    " + str(location.y) + "    " + str(location.z) + '\n')
+        ascii_file.write("location, unity, left handed, scale 0.2: " + str(location.x * 0.2) + "    " + str(location.z * 0.2) + "    " + str(-location.y * 0.2) + '\n')
+        ascii_file.write("location, unity, left handed, scale 1.0: " + str(location.x) + "    " + str(location.z) + "    " + str(-location.y) + '\n')
+
+        euler = difference.to_euler('XYZ')
+        ascii_file.write("orientation blender euler space-fixed xyz, rad: " + str(euler.x) + "    " + str(euler.y) + "    " + str(euler.z) + '\n')
+        ascii_file.write("orientation blender euler space-fixed xyz, deg: " + str(math.degrees(euler.x)) + "    " + str(math.degrees(euler.y)) + "    " + str(math.degrees(euler.z)) + '\n\n')
+
+        # Temporarily adjust Empty for export.
+        obj.rotation_mode = 'QUATERNION'
+        obj.location = Vector((0.0, 0.0, 0.0))
+        obj.rotation_quaternion = reference
+
+        # Select collection objects and Empty.
+        for child in collection.all_objects:
+            child.select_set(True)
+
+        obj.select_set(True)
+
+        # Export GLB.
+        folder = ensure_directory(get_target_folder() / ("3D_" + folder_name))
+        filepath = folder / (get_helicopter_name() + "_" + object_name + ".glb")
+
+        log("Exporting GLB: " + str(filepath))
+        export_gltf(filepath)
+        log("GLB export successful: " + object_name)
+
+        return True
+
+    except Exception as error:
+        log("GLB export failed: " + str(error))
+        traceback.print_exc()
+        return False
+
+    finally:
+        obj.rotation_mode = original_rotation_mode
+        obj.matrix_basis = original_matrix
+        state.restore()
+
+#################################################################################
 # FBX EXPORT
 #################################################################################
-
 def export_model_as_fbx(collection_name, object_name, scale):
     log("FBX export: " + object_name)
     collection = get_collection(collection_name)
@@ -381,7 +454,6 @@ def export_model_as_fbx(collection_name, object_name, scale):
 #################################################################################
 # MAIN HELICOPTER EXPORT
 #################################################################################
-
 def export_objects():
     name = get_helicopter_name()
     target = get_target_folder()
@@ -401,12 +473,9 @@ def export_objects():
 
     rotor_exports = [
         ('MAINROTOR_EXPORT',            'Mainrotor',    'Mainrotor',        'Empty_Mainrotor'),
-        ('MAINROTOR_BLUR_EXPORT',       'Mainrotor',    'Mainrotor_Blur',   'Empty_Mainrotor_Blur'),
         ('MAINGEAR_EXPORT',             'Maingear',     'Maingear',         'Empty_Maingear'),
         ('TAILROTOR_EXPORT',            'Tailrotor',    'Tailrotor',        'Empty_Tailrotor'),
-        ('TAILROTOR_BLUR_EXPORT',       'Tailrotor',    'Tailrotor_Blur',   'Empty_Tailrotor_Blur'),
         ('PROPELLER_EXPORT',            'Propeller',    'Propeller',        'Empty_Propeller'),
-        ('PROPELLER_BLUR_EXPORT',       'Propeller',    'Propeller_Blur',   'Empty_Propeller_Blur'),
         ('MOTOR_EXPORT',                'Motor',        'Motor',            'Empty_Motor'),
     ]
 
@@ -415,6 +484,17 @@ def export_objects():
         for collection, folder, obj_name, empty in rotor_exports:
             export_rotor_as_obj(collection, folder, obj_name, empty, scale, file)
 
+    # Blur rotors: export as glTF 2.0 (GLB).
+    blur_exports = [
+        ('MAINROTOR_BLUR_EXPORT', 'Mainrotor', 'Mainrotor_Blur', 'Empty_Mainrotor_Blur'),
+        ('TAILROTOR_BLUR_EXPORT', 'Tailrotor', 'Tailrotor_Blur', 'Empty_Tailrotor_Blur'),
+        ('PROPELLER_BLUR_EXPORT', 'Propeller', 'Propeller_Blur', 'Empty_Propeller_Blur'),
+    ]
+
+    with open(info_file, 'a', encoding='utf-8') as file:
+        for collection, folder, obj_name, empty in blur_exports:
+            export_rotor_as_gltf( collection, folder, obj_name, empty, file )
+			
     # Nine setup prefabs and door animations.
     for i in range(9):
         num = str(i).zfill(3)
@@ -500,7 +580,6 @@ class EXPORT_HOVER_HERE_OT_objects(Operator):
 #################################################################################
 # MENU
 #################################################################################
-
 def export_hover_here_objects_button(self, context):
     self.layout.operator(
         EXPORT_HOVER_HERE_OT_objects.bl_idname,
