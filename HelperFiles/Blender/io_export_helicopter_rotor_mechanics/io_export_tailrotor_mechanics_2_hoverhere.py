@@ -21,6 +21,7 @@
 ##    "HoverHere a Free RC Helicopter Simulator" Unity project
 
 ## 2021.08.03 V1.00 Zulu
+## 2026.12.18 V2.00 Zulu
 
 #################################################################################
 ##    ____      ____    
@@ -53,6 +54,26 @@ import mathutils
 import math 
 from mathutils import Matrix
 #################################################################################
+
+ROTOR_PREFIX = "TR_"
+
+def strip_rotor_prefix(name):
+    if name.startswith("MR_") or name.startswith("TR_"):
+        return name[3:]
+    return name
+
+def rotor_name(name):
+    if name.startswith("MR_") or name.startswith("TR_"):
+        return name
+    return ROTOR_PREFIX + name
+
+def get_collection_by_name(collection_name):
+    if collection_name in bpy.data.collections:
+        return bpy.data.collections[collection_name]
+    prefixed = rotor_name(collection_name)
+    if prefixed in bpy.data.collections:
+        return bpy.data.collections[prefixed]
+    return None
 
 
 
@@ -99,7 +120,8 @@ def export_objects():
     ######################################################################################
     #target_folder_relative = '//..//..//HoverHere_//Assets//Helicopters_Available//'
     #target_folder_relative = '\\HoverHere\\HoverHere\\Assets\\Helicopters_Available'
-    target_folder_relative = '\\HoverHere\\Git\\HoverHere\\Assets\\Helicopters_Available'
+    #target_folder_relative = '\\HoverHere\\Git\\HoverHere\\Assets\\Helicopters_Available'
+    target_folder_relative = '//..//..//..//HoverHere//Git//HoverHere//Assets//Helicopters_Available'
     scale = 1.0
     ######################################################################################
 
@@ -107,9 +129,10 @@ def export_objects():
     ## Get the folder name of this belnder file, because the folder name is and 
     ## has to be the same, as the helicopter's name in unity.
     ######################################################################################
-    name_in_unity = os.path.basename(os.path.dirname(os.path.dirname(bpy.data.filepath)))
-    #target_folder = bpy.path.abspath(target_folder_relative + name_in_unity)
-    target_folder = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(bpy.data.filepath))))) + target_folder_relative + '\\' + name_in_unity
+    blend_dir = os.path.dirname(bpy.data.filepath)
+    name_in_unity = os.path.basename(blend_dir)
+    base_target_folder = os.path.normpath(bpy.path.abspath(target_folder_relative))
+    target_folder = os.path.normpath(os.path.join(base_target_folder, name_in_unity))
     print(target_folder)
     ######################################################################################
 
@@ -138,21 +161,18 @@ def export_objects():
         bpy.ops.object.select_all(action='DESELECT')
         
         ## check, if collection exists
-        collection_exists = False
-        for collection in bpy.data.collections:
-            #print(collection.name)
-            if collection.name == collection_name:
-                collection_exists = True
+        col = get_collection_by_name(collection_name)
                 
-        if collection_exists == True:	
+        if col is not None:	
             ## select all objects of a collection 
-            for obj in bpy.data.collections[collection_name].all_objects:
+            for obj in col.all_objects:
                 apply_transfrom(obj)
                 obj.select_set(True)
                 
             if len(bpy.context.selected_objects): 
-                target_file = os.path.join( target_folder +'\\3D_' + folder_name, name_in_unity + '_' + object_name + '.obj')
-                bpy.ops.export_scene.obj(filepath=target_file, check_existing=False, filter_glob="*.obj;*.mtl", use_selection=True, use_animation=False, use_mesh_modifiers=True, use_edges=True, use_smooth_groups=False, use_smooth_groups_bitflags=False, use_normals=True, use_uvs=True, use_materials=True, use_triangles=False, use_nurbs=False, use_vertex_groups=False, use_blen_objects=True, group_by_object=False, group_by_material=True, keep_vertex_order=False, global_scale=scale, path_mode='AUTO', axis_forward='Z', axis_up='Y')
+                clean_object_name = strip_rotor_prefix(object_name)
+                target_file = os.path.join( target_folder +'\\3D_' + folder_name, name_in_unity + '_' + clean_object_name + '.obj')
+                bpy.ops.wm.obj_export(filepath=target_file, check_existing=False, export_selected_objects=True, apply_modifiers=True, export_uv=True, export_normals=True, export_materials=True, global_scale=scale, path_mode='AUTO', forward_axis='Z', up_axis='Y')
     ######################################################################################
     
     
@@ -166,53 +186,58 @@ def export_objects():
         bpy.ops.object.select_all(action='DESELECT')
         
         ## check, if collection exists
-        collection_exists = False
-        for collection in bpy.data.collections:
-            #print(collection.name)
-            if collection.name == collection_name:
-                collection_exists = True
+        col = get_collection_by_name(collection_name)
                 
-        if collection_exists == True:
+        if col is not None:
+            scene_empty_name = rotor_name(empty_name)
         
             ## check, if name exists
             exists = False
             for ob in bpy.context.scene.objects:
-                if ob.name == empty_name:
+                if ob.name == scene_empty_name:
                     exists = True
                     
             if exists:
                 
-                ## select all objects of a collection   and also rotate and translate objects according to empty
-                ii=0
-                save_location = []
-                save_rotation_quaternion = []
-                for object in bpy.data.collections[collection_name].all_objects:
-                    apply_transfrom(object)
-                    
-                    # store the current location
-                    save_location.append(object.location.copy())
-                    save_rotation_quaternion.append(object.matrix_world.to_quaternion().copy())
-                         
-                    # adding adjustment values to the property
-                    object.location = mathutils.Quaternion(bpy.data.objects[empty_name].matrix_world.to_quaternion()).inverted() @ -bpy.data.objects[empty_name].location
-                    object.rotation_mode = 'QUATERNION'
-                    #object.rotation_quaternion = mathutils.Quaternion(bpy.data.objects[empty_name].matrix_world.to_quaternion()).copy()   # coordiante system in blender is different to unity
-                    object.rotation_quaternion = bpy.data.objects[empty_name].matrix_world.to_quaternion().inverted()
-                    
+                ## select all objects of a collection and also transform objects relative to empty
+                saved_states = []
+                empty_ob = bpy.data.objects[scene_empty_name]
+                empty_inv = empty_ob.matrix_world.inverted()
+
+                for object in col.all_objects:
+                    orig_data = object.data
+                    temp_data = None
+                    if orig_data is not None and hasattr(orig_data, "copy") and object.type == 'MESH':
+                        temp_data = orig_data.copy()
+                        object.data = temp_data
+
+                    saved_states.append((
+                        object,
+                        orig_data,
+                        temp_data,
+                        object.matrix_world.copy(),
+                        object.rotation_mode,
+                    ))
+
+                    # Transform into Empty_O's local space without mutating shared mesh instances
+                    rel_matrix = empty_inv @ object.matrix_world
+                    object.matrix_world = rel_matrix
                     object.select_set(True)
-                    ii=ii+1
-                    
-                if len(bpy.context.selected_objects): 
-                    target_file = os.path.join( target_folder +'\\3D_' + folder_name, name_in_unity + '_' + object_name + '.obj')
-                    bpy.ops.export_scene.obj(filepath=target_file, check_existing=False, filter_glob="*.obj;*.mtl", use_selection=True, use_animation=False, use_mesh_modifiers=True, use_edges=True, use_smooth_groups=False, use_smooth_groups_bitflags=False, use_normals=True, use_uvs=True, use_materials=True, use_triangles=False, use_nurbs=False, use_vertex_groups=False, use_blen_objects=True, group_by_object=False, group_by_material=True, keep_vertex_order=False, global_scale=scale, path_mode='AUTO', axis_forward='Y', axis_up='-Z')
-                
-                ii=0   
-                for object in bpy.data.collections[collection_name].all_objects:   
-                    ## restore postion and orientation 
-                    object.location = save_location[ii]
-                    object.rotation_quaternion = save_rotation_quaternion[ii]
-                    object.rotation_mode = 'XYZ'
-                    ii=ii+1
+
+                if len(bpy.context.selected_objects):
+                    clean_object_name = strip_rotor_prefix(object_name)
+                    target_file = os.path.join(target_folder + '\\3D_' + folder_name, name_in_unity + '_' + clean_object_name + '.obj')
+                    bpy.ops.wm.obj_export(filepath=target_file, check_existing=False, export_selected_objects=True, apply_modifiers=True, export_uv=True, export_normals=True, export_materials=True, global_scale=scale, path_mode='AUTO', forward_axis='Y', up_axis='NEGATIVE_Z')
+
+                ## restore original datablocks, transforms, and rotation modes
+                for object, orig_data, temp_data, orig_matrix, orig_rot_mode in saved_states:
+                    if orig_data is not None and object.data is not orig_data:
+                        object.data = orig_data
+                    if temp_data is not None and temp_data.users == 0:
+                        bpy.data.meshes.remove(temp_data)
+                    object.matrix_world = orig_matrix
+                    object.rotation_mode = orig_rot_mode
+
                     
     ######################################################################################
     
@@ -227,23 +252,20 @@ def export_objects():
         bpy.ops.object.select_all(action='DESELECT')
         
         ## check, if collection exists
-        collection_exists = False
-        for collection in bpy.data.collections:
-            #print(collection.name)
-            if collection.name == collection_name:
-                collection_exists = True
+        col = get_collection_by_name(collection_name)
 
-        if collection_exists == True:	
+        if col is not None:	
+            scene_empty_name = rotor_name(empty_name)
         
             ## check, if name exists
             exists = False
             for ob in bpy.context.scene.objects:
-                if ob.name == empty_name:
+                if ob.name == scene_empty_name:
                     exists = True
 
             if exists:
                 # get the object
-                object = bpy.data.objects[empty_name]
+                object = bpy.data.objects[scene_empty_name]
                 object.select_set(True)
                 
                 # store the current location
@@ -257,7 +279,7 @@ def export_objects():
                 difference_orientation = reference_orientation.rotation_difference(object.matrix_world.to_quaternion()).copy()
                 
                 # to_euler() function uses blender's space fixed (extrinsic), right handed x-y-z rotation (S123r)
-                # ascii_file.writelines([empty_name + '\n'])
+                # ascii_file.writelines([scene_empty_name + '\n'])
                 #ascii_file.writelines(['location, coordiante system blender, right handed, scale 1.0: ' + str(object.location.x) + '    ' + str(object.location.y) + '    ' + str(object.location.z) + '\n'])
                 #scale_test = 0.2 # 0.01132
                 #ascii_file.writelines(['location, coordiante system untiy, left handed, scale ' + str(scale_test) + ': ' + str(object.location.x*scale_test) + '    ' + str(object.location.z*scale_test) + '    ' + str(-object.location.y*scale_test) + '\n'])
@@ -272,17 +294,23 @@ def export_objects():
                 object.rotation_quaternion = reference_orientation
                 
                 ## select all objects of a collection 
-                #for obj in bpy.data.collections[collection_name].all_objects:
+                #for obj in col.all_objects:
                 #    obj.select_set(True)
                 
                 ## select all chilren objects of empty
-                for obj in bpy.data.objects[empty_name].children:
+                for obj in bpy.data.objects[scene_empty_name].children:
                     obj.select_set(True)
                                     
                 object.select_set(True)
                 
-                target_file = os.path.join( target_folder +'\\3D_' + folder_name, name_in_unity + '_' + folder_name + '_' + object_name + '.obj')
-                bpy.ops.export_scene.obj(filepath=target_file, check_existing=False, filter_glob="*.obj;*.mtl", use_selection=True, use_animation=False, use_mesh_modifiers=True, use_edges=True, use_smooth_groups=False, use_smooth_groups_bitflags=False, use_normals=True, use_uvs=True, use_materials=True, use_triangles=False, use_nurbs=False, use_vertex_groups=False, use_blen_objects=True, group_by_object=False, group_by_material=True, keep_vertex_order=False, global_scale=scale, path_mode='AUTO', axis_forward='Z', axis_up='Y')
+                clean_object_name = strip_rotor_prefix(object_name)
+                out_dir = os.path.normpath(os.path.join(target_folder, '3D_' + folder_name))
+                os.makedirs(out_dir, exist_ok=True)
+                target_file = os.path.normpath(
+                    os.path.join(out_dir, name_in_unity + '_' + folder_name + '_' + clean_object_name + '.obj')
+                )
+                bpy.ops.wm.obj_export(filepath=target_file, check_existing=False, export_selected_objects=True, apply_modifiers=True, export_uv=True, export_normals=True, export_materials=True, global_scale=scale, path_mode='AUTO', forward_axis='Z', up_axis='Y')
+                
                 
                 # restore 
                 object.location = save_location
@@ -300,54 +328,54 @@ def export_objects():
     def create_coordinate_system_from_points(par_blades_count):
                 
         # servo arms from A to B
-        B = bpy.context.scene.objects["Empty_B"].location   ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
-        A = bpy.context.scene.objects["Empty_A"].location   ## point in global system (origin)
-        A0 = bpy.context.scene.objects["Empty_A0"].location ## creates with Empty_A normal n_{Servo}
-        bpy.context.scene.objects["Empty_Axes_A"].matrix_world = create_coordinate_system(B,A,A0)
+        B = bpy.context.scene.objects[rotor_name("Empty_B")].location   ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
+        A = bpy.context.scene.objects[rotor_name("Empty_A")].location   ## point in global system (origin)
+        A0 = bpy.context.scene.objects[rotor_name("Empty_A0")].location ## creates with Empty_A normal n_{Servo}
+        bpy.context.scene.objects[rotor_name("Empty_Axes_A")].matrix_world = create_coordinate_system(B,A,A0)
         print((B-A).length)
           
         # connection rod from B to C
-        K = bpy.context.scene.objects["Empty_K"].location   ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
-        B = bpy.context.scene.objects["Empty_B"].location   ## point in global system (origin)
-        C = bpy.context.scene.objects["Empty_C"].location   ## creates with Empty_B normal n  
-        bpy.context.scene.objects["Empty_Axes_B"].matrix_world = create_coordinate_system(K,B,C)
+        K = bpy.context.scene.objects[rotor_name("Empty_K")].location   ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
+        B = bpy.context.scene.objects[rotor_name("Empty_B")].location   ## point in global system (origin)
+        C = bpy.context.scene.objects[rotor_name("Empty_C")].location   ## creates with Empty_B normal n  
+        bpy.context.scene.objects[rotor_name("Empty_Axes_B")].matrix_world = create_coordinate_system(K,B,C)
         print((C-B).length)
         
         # tail rotor lever from D to C
-        C = bpy.context.scene.objects["Empty_C"].location   ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
-        D = bpy.context.scene.objects["Empty_D"].location   ## point in global system (origin)
-        D0 = bpy.context.scene.objects["Empty_D0"].location ## creates with Empty_D normal as rotation axis for lever
-        bpy.context.scene.objects["Empty_Axes_D"].matrix_world = create_coordinate_system(C,D,D0)
+        C = bpy.context.scene.objects[rotor_name("Empty_C")].location   ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
+        D = bpy.context.scene.objects[rotor_name("Empty_D")].location   ## point in global system (origin)
+        D0 = bpy.context.scene.objects[rotor_name("Empty_D0")].location ## creates with Empty_D normal as rotation axis for lever
+        bpy.context.scene.objects[rotor_name("Empty_Axes_D")].matrix_world = create_coordinate_system(C,D,D0)
         print((D-C).length)
         
         # tail rotor sleeve from J to F   (stationary)
-        F = bpy.context.scene.objects["Empty_F"].location   ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
-        K = bpy.context.scene.objects["Empty_K"].location   ## point in global system (origin)
+        F = bpy.context.scene.objects[rotor_name("Empty_F")].location   ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
+        K = bpy.context.scene.objects[rotor_name("Empty_K")].location   ## point in global system (origin)
         nK = mathutils.Vector([0.0, 1.0, 0.0])              ## normal will define z-axis 
-        bpy.context.scene.objects["Empty_Axes_K"].matrix_world = create_coordinate_system(F,K,(nK+K))  
+        bpy.context.scene.objects[rotor_name("Empty_Axes_K")].matrix_world = create_coordinate_system(F,K,(nK+K))  
         print((F-K).length)
         
         # tail rotor pitch plate from K to G  (rotating)
-        G0 = bpy.context.scene.objects["Empty_G0"].location ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
-        J = bpy.context.scene.objects["Empty_J"].location   ## point in global system (origin)
+        G0 = bpy.context.scene.objects[rotor_name("Empty_G0")].location ## point in global system (the resulting coordinate system's y-axis will NOT hit this point (or only in special case))    
+        J = bpy.context.scene.objects[rotor_name("Empty_J")].location   ## point in global system (origin)
         nJ = mathutils.Vector([0.0, 1.0, 0.0])              ## normal will define z-axis 
-        bpy.context.scene.objects["Empty_Axes_J"].matrix_world = create_coordinate_system(G0,J,(nJ+J))
+        bpy.context.scene.objects[rotor_name("Empty_Axes_J")].matrix_world = create_coordinate_system(G0,J,(nJ+J))
         print((G0-J).length)
             
 
         for ii in range (0,par_blades_count):   
             # connection hinges from Gi to Hi
-            Hi = bpy.context.scene.objects["Empty_H"+str(ii)].location 
-            Gi = bpy.context.scene.objects["Empty_G"+str(ii)].location
-            Gi0 = bpy.context.scene.objects["Empty_G"+str(ii)+"0"].location  
-            bpy.context.scene.objects["Empty_Axes_G"+str(ii)].matrix_world = create_coordinate_system(Hi,Gi,Gi0)   
+            Hi = bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location 
+            Gi = bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location
+            Gi0 = bpy.context.scene.objects[rotor_name("Empty_G"+str(ii)+"0")].location  
+            bpy.context.scene.objects[rotor_name("Empty_Axes_G"+str(ii))].matrix_world = create_coordinate_system(Hi,Gi,Gi0)   
             print((Hi-Gi).length)
             
             # blades i
-            Hi = bpy.context.scene.objects["Empty_H"+str(ii)].location
-            PR = bpy.context.scene.objects["Empty_PR"].location      ## origin 
+            Hi = bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location
+            PR = bpy.context.scene.objects[rotor_name("Empty_PR")].location      ## origin 
             n_blade_i = mathutils.Matrix.Rotation(-ii*math.radians(360/par_blades_count), 3, 'Y') @ mathutils.Vector([1.0, 0.0, 0.0]) 
-            bpy.context.scene.objects["Empty_Axes_Blade"+str(ii)].matrix_world = create_coordinate_system(Hi,PR,(n_blade_i+PR))   
+            bpy.context.scene.objects[rotor_name("Empty_Axes_Blade"+str(ii))].matrix_world = create_coordinate_system(Hi,PR,(n_blade_i+PR))   
             
     ################################################################################  
       
@@ -378,8 +406,8 @@ def export_objects():
     ################################################################################
     def parent_3d_geometry_to_empty(name_child,name_parent):
         
-        a = bpy.data.objects[name_parent]
-        b = bpy.data.objects[name_child]
+        a = bpy.data.objects[rotor_name(name_parent)]
+        b = bpy.data.objects[rotor_name(name_child)]
 
         bpy.ops.object.select_all(action='DESELECT') # deselect all object
 
@@ -419,13 +447,13 @@ def export_objects():
     ascii_file = open( os.path.dirname(bpy.data.filepath) + '\\' + textfile1 , 'w')
         
     ### correct position of servo arm coordiante system along servo's local z-axis, that xy-plane will go through B 
-    #r_BO_O = bpy.context.scene.objects["Empty_B"].location
-    #A_AO = bpy.data.objects["Empty_Axes_A"].matrix_world.to_quaternion().to_matrix() 
+    #r_BO_O = bpy.context.scene.objects[rotor_name("Empty_B")].location
+    #A_AO = bpy.data.objects[rotor_name("Empty_Axes_A")].matrix_world.to_quaternion().to_matrix() 
     #z = A_AO @ mathutils.Vector((0,0,1))
-    #r_AO_O = bpy.data.objects["Empty_Axes_A"].location
+    #r_AO_O = bpy.data.objects[rotor_name("Empty_Axes_A")].location
     #correction_along_A_z = (r_AiO_O - r_BiO_O) @ z
-    #bpy.data.objects["Empty_Axes_A"].location = r_AO_O - z.normalized()*correction_along_A_z
-    #bpy.data.objects["Empty_A"].location = bpy.data.objects["Empty_Axes_A"].location
+    #bpy.data.objects[rotor_name("Empty_Axes_A")].location = r_AO_O - z.normalized()*correction_along_A_z
+    #bpy.data.objects[rotor_name("Empty_A")].location = bpy.data.objects[rotor_name("Empty_Axes_A")].location
         
         
     create_coordinate_system_from_points(par_blades_count)
@@ -457,9 +485,9 @@ def export_objects():
         
         xml_write_scalar_1x1_as_1x1(file, par_blades_count , 'blades_count')
        
-        reference_coordinate_system_O = bpy.data.objects["Empty_O"].matrix_world.to_quaternion()
+        reference_coordinate_system_O = bpy.data.objects[rotor_name("Empty_O")].matrix_world.to_quaternion()
        
-        #save_r_KO_O = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ bpy.context.scene.objects["Empty_K"].location
+        #save_r_KO_O = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ bpy.context.scene.objects[rotor_name("Empty_K")].location
         #xml_write_vector_1x3_as_1x3(file, save_r_KO_O , 'r_KO_O')
         
         file.write('<limb_stationary>' + '\n')
@@ -467,19 +495,19 @@ def export_objects():
         #file.write(' <stru_limb_stationary>' + '\n')
         file.write(' <parameter>' + '\n')
         
-        save_A_OLA         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects["Empty_Axes_A"].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
-        save_r_AO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects["Empty_A"].location - bpy.context.scene.objects["Empty_O"].location)
-        save_r_BA_LA       = (bpy.data.objects["Empty_Axes_A"].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects["Empty_B"].location - bpy.context.scene.objects["Empty_A"].location) ## TODO transposed???
-        save_A_OLD         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects["Empty_Axes_D"].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
-        save_r_DO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects["Empty_D"].location - bpy.context.scene.objects["Empty_O"].location) 
-        save_r_CD_LD       = (bpy.data.objects["Empty_Axes_D"].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects["Empty_C"].location - bpy.context.scene.objects["Empty_D"].location) ## TODO transposed???
-        save_r_ED_LD       = (bpy.data.objects["Empty_Axes_D"].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects["Empty_E"].location - bpy.context.scene.objects["Empty_D"].location) ## TODO transposed???
-        save_A_OLK         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects["Empty_Axes_K"].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
-        save_r_KO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects["Empty_K"].location - bpy.context.scene.objects["Empty_O"].location) 
-        save_l_BA          = (bpy.context.scene.objects["Empty_B"].location - bpy.context.scene.objects["Empty_A"].location).length
-        save_l_CB          = (bpy.context.scene.objects["Empty_C"].location - bpy.context.scene.objects["Empty_B"].location).length
-        save_l_CD          = (bpy.context.scene.objects["Empty_C"].location - bpy.context.scene.objects["Empty_D"].location).length
-        save_l_ED          = (bpy.context.scene.objects["Empty_E"].location - bpy.context.scene.objects["Empty_D"].location).length
+        save_A_OLA         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects[rotor_name("Empty_Axes_A")].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
+        save_r_AO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_A")].location - bpy.context.scene.objects[rotor_name("Empty_O")].location)
+        save_r_BA_LA       = (bpy.data.objects[rotor_name("Empty_Axes_A")].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects[rotor_name("Empty_B")].location - bpy.context.scene.objects[rotor_name("Empty_A")].location) ## TODO transposed???
+        save_A_OLD         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects[rotor_name("Empty_Axes_D")].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
+        save_r_DO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_D")].location - bpy.context.scene.objects[rotor_name("Empty_O")].location) 
+        save_r_CD_LD       = (bpy.data.objects[rotor_name("Empty_Axes_D")].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects[rotor_name("Empty_C")].location - bpy.context.scene.objects[rotor_name("Empty_D")].location) ## TODO transposed???
+        save_r_ED_LD       = (bpy.data.objects[rotor_name("Empty_Axes_D")].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects[rotor_name("Empty_E")].location - bpy.context.scene.objects[rotor_name("Empty_D")].location) ## TODO transposed???
+        save_A_OLK         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects[rotor_name("Empty_Axes_K")].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
+        save_r_KO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_K")].location - bpy.context.scene.objects[rotor_name("Empty_O")].location) 
+        save_l_BA          = (bpy.context.scene.objects[rotor_name("Empty_B")].location - bpy.context.scene.objects[rotor_name("Empty_A")].location).length
+        save_l_CB          = (bpy.context.scene.objects[rotor_name("Empty_C")].location - bpy.context.scene.objects[rotor_name("Empty_B")].location).length
+        save_l_CD          = (bpy.context.scene.objects[rotor_name("Empty_C")].location - bpy.context.scene.objects[rotor_name("Empty_D")].location).length
+        save_l_ED          = (bpy.context.scene.objects[rotor_name("Empty_E")].location - bpy.context.scene.objects[rotor_name("Empty_D")].location).length
         
         xml_write_matrix_3x3_as_1x9(file, save_A_OLA, 'A_OLA')
         xml_write_vector_1x3_as_1x3(file, save_r_AO_O, 'r_AO_O')
@@ -505,17 +533,17 @@ def export_objects():
              file.write('<!-- ############## ROTATING LIMB ' + str(ii) + ' ############## -->' + '\n')
              file.write(' <stru_limb_rotating>' + '\n')
              file.write(' <parameter>' + '\n')
-             save_A_OLJ         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects["Empty_Axes_J"].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
-             save_r_JO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects["Empty_J"].location - bpy.context.scene.objects["Empty_O"].location) 
-             save_r_GiJ_LJ      = (bpy.data.objects["Empty_Axes_J"].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects["Empty_G"+str(ii)].location - bpy.context.scene.objects["Empty_J"].location) ## TODO transposed???
-             save_A_OLGi        = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects["Empty_Axes_G"+str(ii)].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
-             save_r_GiO_O       = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects["Empty_G"+str(ii)].location - bpy.context.scene.objects["Empty_O"].location) 
-             save_r_HiO_O       = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects["Empty_H"+str(ii)].location - bpy.context.scene.objects["Empty_O"].location) 
-             save_A_OLBi        = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects["Empty_Axes_Blade"+str(ii)].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
-             save_r_IiO_Bi      = (bpy.data.objects["Empty_Axes_Blade"+str(ii)].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects["Empty_I"+str(ii)].location - bpy.context.scene.objects["Empty_O"].location) ## TODO transposed???
-             save_l_GiJ         = (bpy.context.scene.objects["Empty_G"+str(ii)].location - bpy.context.scene.objects["Empty_J"].location).length
-             save_l_HiGi        = (bpy.context.scene.objects["Empty_H"+str(ii)].location - bpy.context.scene.objects["Empty_G"+str(ii)].location).length
-             save_l_HiIi        = (bpy.context.scene.objects["Empty_H"+str(ii)].location - bpy.context.scene.objects["Empty_I"+str(ii)].location).length
+             save_A_OLJ         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects[rotor_name("Empty_Axes_J")].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
+             save_r_JO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_J")].location - bpy.context.scene.objects[rotor_name("Empty_O")].location) 
+             save_r_GiJ_LJ      = (bpy.data.objects[rotor_name("Empty_Axes_J")].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_J")].location) ## TODO transposed???
+             save_A_OLGi        = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects[rotor_name("Empty_Axes_G"+str(ii))].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
+             save_r_GiO_O       = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_O")].location) 
+             save_r_HiO_O       = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_O")].location) 
+             save_A_OLBi        = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects[rotor_name("Empty_Axes_Blade"+str(ii))].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
+             save_r_IiO_Bi      = (bpy.data.objects[rotor_name("Empty_Axes_Blade"+str(ii))].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects[rotor_name("Empty_I"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_O")].location) ## TODO transposed???
+             save_l_GiJ         = (bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_J")].location).length
+             save_l_HiGi        = (bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location).length
+             save_l_HiIi        = (bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_I"+str(ii))].location).length
              
              xml_write_matrix_3x3_as_1x9(file, save_A_OLJ, 'A_OLJ') 
              xml_write_vector_1x3_as_1x3(file, save_r_JO_O, 'r_JO_O')       
