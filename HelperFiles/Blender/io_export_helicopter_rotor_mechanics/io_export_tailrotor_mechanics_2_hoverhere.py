@@ -31,6 +31,49 @@
 ##/___/_/ /_/_/  \____/ 
 ##
 #################################################################################
+################################################################################
+## EXPORT ARCHITECTURE & CRITICAL CODE AREAS (TAILROTOR / BLENDER 5.3.1)
+################################################################################
+##
+## Overview:
+##   Exports tail-rotor mechanics (.OBJ meshes + .XML kinematic parameters) for
+##   the Unity "HoverHere" simulator using the same overall pipeline as the
+##   main-rotor exporter:
+##     1. Path & prefix resolution (TR_/MR_ lookup, stripped export names).
+##     2. Coordinate-frame setup & optional origin/datum handling.
+##     3. Geometry export via bpy.ops.wm.obj_export (per-part & collection).
+##     4. XML parameter serialization for tail-rotor mechanics.
+##
+## Key Mechanisms:
+##   - Naming helpers: rotor_name(), strip_rotor_prefix(), and
+##     get_collection_by_name() normalize scene/collection lookups while keeping
+##     exported filenames free of rotor prefixes.
+##   - Relative collection export: export_model_relative_to_empty_as_obj()
+##     evaluates meshes relative to TR_Empty_O (preferring temporary depsgraph
+##     copies/objects removed after export rather than mutating live instances).
+##   - Part export: parent2empty_and_export_part() /
+##     export_rotor_mechanics_as_obj() temporarily align the target TR_Empty_Axes_*
+##     helper to reference_orientation for bpy.ops.wm.obj_export and restore its
+##     transform afterward.
+##   - Coordinate frames: tail-rotor axis helpers and XML matrices are derived
+##     from the TR_Empty_* reference points and orientations.
+##
+## Critical Areas to Watch:
+##   - Shared mesh mutation: any apply_transfrom() or in-place mesh edit on
+##     linked duplicates (users > 1) affects all instances unless isolated to
+##     temporary data-blocks.
+##   - Parenting side effects: parent_set() in part-export helpers can leave
+##     modified matrix_parent_inverse offsets on live objects if not scoped or
+##     cleaned up.
+##   - Operator/context coupling: bpy.ops.object.* and bpy.ops.wm.obj_export
+##     depend on active object, selection, and view-layer updates.
+##   - Datum & shift consistency: if TR_Empty_O is shifted or rotated relative
+##     to the world frame, verify both relative .OBJ exports and XML fields that
+##     expect hub-relative vs. fuselage/world coordinates.
+##   - Output paths & file handles: confirm XML/log files are written to the
+##     intended directory and closed in a finally block on error.
+##
+################################################################################
 
 
 
@@ -310,8 +353,7 @@ def export_objects():
                     os.path.join(out_dir, name_in_unity + '_' + folder_name + '_' + clean_object_name + '.obj')
                 )
                 bpy.ops.wm.obj_export(filepath=target_file, check_existing=False, export_selected_objects=True, apply_modifiers=True, export_uv=True, export_normals=True, export_materials=True, global_scale=scale, path_mode='AUTO', forward_axis='Z', up_axis='Y')
-                
-                
+                          
                 # restore 
                 object.location = save_location
                 object.rotation_quaternion = save_rotation_quaternion

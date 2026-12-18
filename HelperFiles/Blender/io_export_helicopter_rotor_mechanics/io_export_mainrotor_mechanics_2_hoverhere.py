@@ -31,6 +31,60 @@
 ##/___/_/ /_/_/  \____/ 
 ##
 #################################################################################
+################################################################################
+## EXPORT ARCHITECTURE & CRITICAL CODE AREAS (BLENDER 5.3.1 / HOVERHERE)
+################################################################################
+##
+## Overview:
+##   Exports main-rotor mechanics (.OBJ meshes + .XML kinematic parameters) for
+##   the Unity "HoverHere" simulator in four stages:
+##     1. Path & prefix resolution (MR_/TR_ lookup, stripped export names).
+##     2. Temporary MR_Empty_O origin shift (unparented MR_ roots only).
+##     3. Geometry export via bpy.ops.wm.obj_export (per-part & collection).
+##     4. XML parameter serialization (<stru_mainrotor_mechanics>).
+##
+##   A try/finally guard closes ascii_file and reverses shift_mr_objects() so
+##   the temporary translation offset is removed even if an error occurs.
+##
+## Key Mechanisms:
+##   - Naming helpers: rotor_name(), strip_rotor_prefix(), and
+##     get_collection_by_name() normalize scene access while keeping exported
+##     filenames free of rotor prefixes.
+##   - Relative collection export: export_model_relative_to_empty_as_obj()
+##     evaluates each mesh via the depsgraph, bakes empty_inv @ src.matrix_world
+##     into a temporary mesh copy, links temporary objects for export
+##     (apply_modifiers=False), and deletes them in finally. This avoids
+##     mutating instanced scene objects in place.
+##   - Part export: parent2empty_and_export_part() calls parent_set() and
+##     export_rotor_mechanics_as_obj(), which temporarily moves/rotates the
+##     target Empty_Axes_* helper to reference_orientation and restores its
+##     location, quaternion, and rotation_mode after exporting.
+##   - Coordinate frames: create_coordinate_system_from_points() and
+##     create_coordinate_system() align servo frames and build Unity-compatible
+##     bases; the XML writer uses Empty_O as the reference quaternion.
+##
+## Critical Areas to Watch:
+##   - Shared mesh mutation: apply_transfrom() mutates ob.data in place for
+##     single-user meshes and skips baking matrix_basis on linked instances
+##     (users > 1), so unapplied instance transforms are not baked in
+##     export_model_as_obj().
+##   - Parenting side effects: parent_3d_geometry_to_empty() modifies live
+##     parenting and matrix_parent_inverse during the loop; finally only
+##     undoes shift_mr_objects(), not hierarchy edits.
+##   - Operator/context coupling: bpy.ops.object.* and bpy.ops.wm.obj_export
+##     depend on active object, selection, and view-layer state (sensitive to
+##     hidden/locked collections or headless runs).
+##   - Translation-only shift: shift_mr_objects() does not counter-rotate
+##     MR_Empty_O; non-identity Empty_O rotation can diverge from relative
+##     matrix math or XML expectations.
+##   - XML datum & loop bounds: several XML fields (e.g., r_KO_O, r_AiO_O,
+##     r_EiO_O, l_EiO, r_FiO_O) read raw locations without subtracting Empty_O,
+##     and limb/driver loops use hardcoded counts (3 and 2).
+##   - Output paths & unused handle: XML and ascii_file are written next to the
+##     .blend file rather than target_folder, and ascii_file is opened without
+##     active writes.
+##
+################################################################################
 
 
 
@@ -119,9 +173,7 @@ def export_objects():
     ######################################################################################
     #target_folder_relative = '//..//..//HoverHere_//Assets//Helicopters_Available//'
     #target_folder_relative = '\\HoverHere\\HoverHere\\Assets\\Helicopters_Available'
-    #target_folder_relative = '\\HoverHere\\Git\\HoverHere\\Assets\\Helicopters_Available'
     target_folder_relative = '//..//..//..//HoverHere//Git//HoverHere//Assets//Helicopters_Available'
-
     scale = 1.0
     ######################################################################################
 
@@ -137,13 +189,33 @@ def export_objects():
     ######################################################################################
 
     ######################################################################################
+    ## Temporarily shift MR_ root objects so MR_Empty_O sits at world origin (0,0,0)
+    ######################################################################################
+    def shift_mr_objects(offset):
+        if offset.length == 0.0:
+            return
+        for ob in bpy.data.objects:
+            # Only shift unparented MR_ objects so parented children inherit the offset once
+            if ob.name.startswith("MR_") and ob.parent is None:
+                ob.location = ob.location + offset
+        bpy.context.view_layer.update()
+    ######################################################################################
+
+    ######################################################################################
     ## batFINGER
     ## https://blender.stackexchange.com/questions/159538/how-to-apply-all-transformations-to-an-object-at-low-level
     ######################################################################################
     def apply_transfrom(ob):
         mb = ob.matrix_basis
         if hasattr(ob.data, "transform"):
-            ob.data.transform(mb)
+            # Only bake into mesh data if single-user; linked instances share ob.data
+            if getattr(ob.data, "users", 1) == 1:
+                ob.data.transform(mb)
+            else:
+                for c in ob.children:
+                    c.matrix_local = mb @ c.matrix_local
+                ob.matrix_basis.identity()
+                return
         for c in ob.children:
             c.matrix_local = mb @ c.matrix_local
             
@@ -169,7 +241,9 @@ def export_objects():
                 
             if len(bpy.context.selected_objects): 
                 clean_object_name = strip_rotor_prefix(object_name)
-                target_file = os.path.join( target_folder +'\\3D_' + folder_name, name_in_unity + '_' + clean_object_name + '.obj')
+                out_dir = os.path.normpath(os.path.join(target_folder, '3D_' + folder_name))
+                os.makedirs(out_dir, exist_ok=True)
+                target_file = os.path.normpath(os.path.join(out_dir, name_in_unity + '_' + clean_object_name + '.obj'))
                 bpy.ops.wm.obj_export(filepath=target_file, check_existing=False, export_selected_objects=True, apply_modifiers=True, export_uv=True, export_normals=True, export_materials=True, global_scale=scale, path_mode='AUTO', forward_axis='Z', up_axis='Y')
     ######################################################################################
     
@@ -197,45 +271,48 @@ def export_objects():
                     exists = True
                     
             if exists:
-                
-                ## select all objects of a collection and also transform objects relative to empty
-                saved_states = []
+                temp_objs = []
                 empty_ob = bpy.data.objects[scene_empty_name]
                 empty_inv = empty_ob.matrix_world.inverted()
+                depsgraph = bpy.context.evaluated_depsgraph_get()
 
-                for object in col.all_objects:
-                    orig_data = object.data
-                    temp_data = None
-                    if orig_data is not None and hasattr(orig_data, "copy") and object.type == 'MESH':
-                        temp_data = orig_data.copy()
-                        object.data = temp_data
+                for src in col.all_objects:
+                    if src.type != 'MESH' or src.data is None:
+                        continue
+                    eval_ob = src.evaluated_get(depsgraph)
+                    mesh_tmp = bpy.data.meshes.new_from_object(eval_ob)
+                    mesh_tmp.transform(empty_inv @ src.matrix_world)
+                    ob_tmp = bpy.data.objects.new(src.name + "_TMP_EXPORT", mesh_tmp)
+                    bpy.context.collection.objects.link(ob_tmp)
+                    ob_tmp.select_set(True)
+                    temp_objs.append((ob_tmp, mesh_tmp))
 
-                    saved_states.append((
-                        object,
-                        orig_data,
-                        temp_data,
-                        object.matrix_world.copy(),
-                        object.rotation_mode,
-                    ))
-
-                    # Transform into Empty_O's local space without mutating shared mesh instances
-                    rel_matrix = empty_inv @ object.matrix_world
-                    object.matrix_world = rel_matrix
-                    object.select_set(True)
-
-                if len(bpy.context.selected_objects):
-                    clean_object_name = strip_rotor_prefix(object_name)
-                    target_file = os.path.join(target_folder + '\\3D_' + folder_name, name_in_unity + '_' + clean_object_name + '.obj')
-                    bpy.ops.wm.obj_export(filepath=target_file, check_existing=False, export_selected_objects=True, apply_modifiers=True, export_uv=True, export_normals=True, export_materials=True, global_scale=scale, path_mode='AUTO', forward_axis='Y', up_axis='NEGATIVE_Z')
-
-                ## restore original datablocks, transforms, and rotation modes
-                for object, orig_data, temp_data, orig_matrix, orig_rot_mode in saved_states:
-                    if orig_data is not None and object.data is not orig_data:
-                        object.data = orig_data
-                    if temp_data is not None and temp_data.users == 0:
-                        bpy.data.meshes.remove(temp_data)
-                    object.matrix_world = orig_matrix
-                    object.rotation_mode = orig_rot_mode
+                try:
+                    if temp_objs:
+                        clean_object_name = strip_rotor_prefix(object_name)
+                        out_dir = os.path.normpath(os.path.join(target_folder, '3D_' + folder_name))
+                        os.makedirs(out_dir, exist_ok=True)
+                        target_file = os.path.normpath(os.path.join(out_dir, name_in_unity + '_' + clean_object_name + '.obj'))
+                        bpy.ops.wm.obj_export(
+                            filepath=target_file,
+                            check_existing=False,
+                            export_selected_objects=True,
+                            apply_modifiers=False,
+                            export_uv=True,
+                            export_normals=True,
+                            export_materials=True,
+                            global_scale=scale,
+                            path_mode='AUTO',
+                            forward_axis='Y',
+                            up_axis='NEGATIVE_Z',
+                        )
+                finally:
+                    bpy.ops.object.select_all(action='DESELECT')
+                    for ob_tmp, mesh_tmp in temp_objs:
+                        bpy.data.objects.remove(ob_tmp, do_unlink=True)
+                        if mesh_tmp.users == 0:
+                            bpy.data.meshes.remove(mesh_tmp)
+                    
     ######################################################################################
     
     
@@ -445,129 +522,133 @@ def export_objects():
     ################################################################################
     ## 3D object export (as .OBJ)
     ################################################################################
-    print('########################################')
-    par_blades_count = 2
-    par_scale = 1
-    textfile1 = 'mainrotor_mechanics_export_info.txt'
-    ascii_file = open( os.path.dirname(bpy.data.filepath) + '\\' + textfile1 , 'w')
-    
-    for ii in range (0,3): 
-        ## correct position of servo arm coordiante system along servo's local z-axis, that xy-plane will go through Bi
-        r_BiO_O = bpy.context.scene.objects[rotor_name("Empty_B"+str(ii))].location
-        A_AiO = bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].matrix_world.to_quaternion().to_matrix() 
-        z = A_AiO @ mathutils.Vector((0,0,1))
-        r_AiO_O = bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].location
-        correction_along_Ai_z = (r_AiO_O - r_BiO_O) @ z
-        bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].location = r_AiO_O - z. normalized()*correction_along_Ai_z
-        bpy.data.objects[rotor_name("Empty_A"+str(ii))].location = bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].location
+    empty_o = bpy.data.objects.get(rotor_name("Empty_O"))
+    shift_offset = -empty_o.matrix_world.translation.copy() if empty_o is not None else mathutils.Vector((0.0, 0.0, 0.0))
+    shift_mr_objects(shift_offset)
+    ascii_file = None
+
+    try:
+        print('########################################')
+        par_blades_count = 2
+        par_scale = 1
+        textfile1 = 'mainrotor_mechanics_export_info.txt'
+        ascii_file = open( os.path.dirname(bpy.data.filepath) + '\\' + textfile1 , 'w')
         
-    create_coordinate_system_from_points(par_blades_count)
-    
-    parent2empty_and_export_part('Rod_C0B0','Empty_Axes_B0',par_scale,ascii_file)
-    parent2empty_and_export_part('Rod_C1B1','Empty_Axes_B1',par_scale,ascii_file)
-    parent2empty_and_export_part('Rod_C2B2','Empty_Axes_B2',par_scale,ascii_file)
-
-    parent2empty_and_export_part('Servoarm_B0A0','Empty_Axes_A0',par_scale,ascii_file)
-    parent2empty_and_export_part('Servoarm_B1A1','Empty_Axes_A1',par_scale,ascii_file)
-    parent2empty_and_export_part('Servoarm_B2A2','Empty_Axes_A2',par_scale,ascii_file)
-
-    parent2empty_and_export_part('Swashpalte_Stationary','Empty_Axes_Swashplate_Stationary',par_scale,ascii_file)
-    parent2empty_and_export_part('Swashpalte_Rotating','Empty_Axes_Swashplate_Rotating',par_scale,ascii_file)
-
-    for ii in range (0,par_blades_count):   
-        parent2empty_and_export_part('Rod_E'+str(ii)+'D'+str(ii),'Empty_Axes_D'+str(ii)    ,par_scale,ascii_file)
-        parent2empty_and_export_part('Blade'+str(ii)            ,'Empty_Axes_Blade'+str(ii),par_scale,ascii_file)
-   
-    ##export_model_as_obj('MAINROTOR_MECHANICS_FIXED_EXPORT', 'Mainrotor', 'Mainrotor_Mechanics_Fixed', scale)
-    ##export_model_as_obj('MAINROTOR_MECHANICS_ROTATING_EXPORT', 'Mainrotor', 'Mainrotor_Mechanics_Rotating', scale)   
-    export_model_relative_to_empty_as_obj('MAINROTOR_MECHANICS_FIXED_EXPORT', 'Mainrotor', 'Mainrotor_Mechanics_Fixed', 'Empty_O', scale)  ###
-    export_model_relative_to_empty_as_obj('MAINROTOR_MECHANICS_ROTATING_EXPORT', 'Mainrotor', 'Mainrotor_Mechanics_Rotating', 'Empty_O', scale)    ###
-
-    parent2empty_and_export_part('Ball','Empty_Axes_Ball',par_scale,ascii_file)
-   
-    parent2empty_and_export_part('Swashplate_Driver_F0G0','Empty_Axes_F0',par_scale,ascii_file) 
-    parent2empty_and_export_part('Swashplate_Driver_G0H0','Empty_Axes_G0',par_scale,ascii_file) 
-    parent2empty_and_export_part('Swashplate_Driver_F1G1','Empty_Axes_F1',par_scale,ascii_file) 
-    parent2empty_and_export_part('Swashplate_Driver_G1H1','Empty_Axes_G1',par_scale,ascii_file) 
-    ################################################################################
-
-
-
-
-    ################################################################################
-    ## parameter export (as .XML)
-    ################################################################################
-    with open(   os.path.dirname(bpy.data.filepath) + '\\' +  name_in_unity +'_mainrotor_mechanics.xml'  , "w", encoding="utf-8") as file: 
-        file.write('<?xml version="1.0"?>' + '\n')
-        file.write('<stru_mainrotor_mechanics xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'+ '\n')  
-        reference_coordinate_system_O = bpy.data.objects[rotor_name("Empty_O")].matrix_world.to_quaternion()
-        xml_write_scalar_1x1_as_1x1(file, par_blades_count , 'blades_count')
-        save_r_KO_O = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ bpy.context.scene.objects[rotor_name("Empty_K")].location
-        xml_write_vector_1x3_as_1x3(file, save_r_KO_O , 'r_KO_O')
-        file.write('<limb_stationary>' + '\n')
-        for ii in range (0,3):
-            file.write('<!-- ############## STATIONARY LIMB ' + str(ii) + ' ############## -->' + '\n')
-            file.write(' <stru_limb_stationary>' + '\n')
-            file.write(' <parameter>' + '\n')
-            save_A_OLAi         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
-            save_r_AiO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ bpy.context.scene.objects[rotor_name("Empty_A"+str(ii))].location 
-            save_r_BiAi_LAi     = (bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects[rotor_name("Empty_B"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_A"+str(ii))].location) ## TODO transposed???
-            save_r_CiK_LK       = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_C"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_K")].location)
-            save_l_BiAi         = (bpy.context.scene.objects[rotor_name("Empty_B"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_A"+str(ii))].location).length
-            save_l_CiBi         = (bpy.context.scene.objects[rotor_name("Empty_C"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_B"+str(ii))].location).length
-            xml_write_matrix_3x3_as_1x9(file, save_A_OLAi, 'A_OLAi')
-            xml_write_vector_1x3_as_1x3(file, save_r_AiO_O, 'r_AiO_O')
-            xml_write_vector_1x3_as_1x3(file, save_r_BiAi_LAi, 'r_BiAi_LAi') # "LAi": local coordinate system of servo-i
-            xml_write_vector_1x3_as_1x3(file, save_r_CiK_LK, 'r_CiK_LK') # "LC": local coordinate system of stationary swashpalte == O == R
-            xml_write_scalar_1x1_as_1x1(file, save_l_BiAi, 'l_BiAi')
-            xml_write_scalar_1x1_as_1x1(file, save_l_CiBi, 'l_CiBi')
-            file.write(' </parameter>' + '\n')
-            file.write(' </stru_limb_stationary>' + '\n')
-        file.write('</limb_stationary>' + '\n')
-        file.write('<!-- ############## -->' + '\n')
-        file.write('<limb_rotating>' + '\n')
-        for ii in range (0,2):
-             file.write('<!-- ############## ROTATING LIMB ' + str(ii) + ' ############## -->' + '\n')
-             file.write(' <stru_limb_rotating>' + '\n')
-             file.write(' <parameter>' + '\n')
-             save_r_DiJ_LJ      =  mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_D"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_K")].location)
-             save_r_EiO_O       =  mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_E"+str(ii))].location)
-             save_l_DiJ         = (bpy.context.scene.objects[rotor_name("Empty_D"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_J")].location).length
-             save_l_EiDi        = (bpy.context.scene.objects[rotor_name("Empty_E"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_D"+str(ii))].location).length
-             save_l_EiO         = (bpy.context.scene.objects[rotor_name("Empty_E"+str(ii))].location).length
-             xml_write_vector_1x3_as_1x3(file, save_r_DiJ_LJ, 'r_DiJ_LJ')
-             xml_write_vector_1x3_as_1x3(file, save_r_EiO_O, 'r_EiO_O')
-             xml_write_scalar_1x1_as_1x1(file, save_l_DiJ, 'l_DiJ')
-             xml_write_scalar_1x1_as_1x1(file, save_l_EiDi, 'l_EiDi')
-             xml_write_scalar_1x1_as_1x1(file, save_l_EiO, 'l_EiO')
-             file.write(' </parameter>' + '\n')
-             file.write(' </stru_limb_rotating>' + '\n')
-        file.write('</limb_rotating>' + '\n')
-        file.write('<!-- ############## -->' + '\n')
-        file.write('<driver_rotating>' + '\n')
-        for ii in range (0,2):
-             file.write('<!-- ############## ROTATING SWAHPLATE DRIVE ' + str(ii) + ' ############## -->' + '\n')
-             file.write(' <stru_driver_rotating>' + '\n')
-             file.write(' <parameter>' + '\n')
-             save_r_F1O_O      =  mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_F"+str(ii))].location)
-             save_l_G1F1       = (bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_F"+str(ii))].location).length      
-             save_l_H1G1       = (bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location).length
-             save_l_H1J        = (bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_J")].location).length
-             xml_write_vector_1x3_as_1x3(file, save_r_F1O_O, 'r_FiO_O')
-             xml_write_scalar_1x1_as_1x1(file, save_l_G1F1, 'l_GiFi')
-             xml_write_scalar_1x1_as_1x1(file, save_l_H1G1, 'l_HiGi')
-             xml_write_scalar_1x1_as_1x1(file, save_l_H1J, 'l_HiJ')
-             file.write(' </parameter>' + '\n')
-             file.write(' </stru_driver_rotating>' + '\n')
-        file.write('</driver_rotating>' + '\n')
-        file.write('</stru_mainrotor_mechanics>')
-    ################################################################################
+        for ii in range (0,3): 
+            ## correct position of servo arm coordiante system along servo's local z-axis, that xy-plane will go through Bi
+            r_BiO_O = bpy.context.scene.objects[rotor_name("Empty_B"+str(ii))].location
+            A_AiO = bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].matrix_world.to_quaternion().to_matrix() 
+            z = A_AiO @ mathutils.Vector((0,0,1))
+            r_AiO_O = bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].location
+            correction_along_Ai_z = (r_AiO_O - r_BiO_O) @ z
+            bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].location = r_AiO_O - z. normalized()*correction_along_Ai_z
+            bpy.data.objects[rotor_name("Empty_A"+str(ii))].location = bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].location
+            
+        create_coordinate_system_from_points(par_blades_count)
         
-        
+        parent2empty_and_export_part('Rod_C0B0','Empty_Axes_B0',par_scale,ascii_file)
+        parent2empty_and_export_part('Rod_C1B1','Empty_Axes_B1',par_scale,ascii_file)
+        parent2empty_and_export_part('Rod_C2B2','Empty_Axes_B2',par_scale,ascii_file)
+
+        parent2empty_and_export_part('Servoarm_B0A0','Empty_Axes_A0',par_scale,ascii_file)
+        parent2empty_and_export_part('Servoarm_B1A1','Empty_Axes_A1',par_scale,ascii_file)
+        parent2empty_and_export_part('Servoarm_B2A2','Empty_Axes_A2',par_scale,ascii_file)
+
+        parent2empty_and_export_part('Swashpalte_Stationary','Empty_Axes_Swashplate_Stationary',par_scale,ascii_file)
+        parent2empty_and_export_part('Swashpalte_Rotating','Empty_Axes_Swashplate_Rotating',par_scale,ascii_file)
+
+        for ii in range (0,par_blades_count):   
+            parent2empty_and_export_part('Rod_E'+str(ii)+'D'+str(ii),'Empty_Axes_D'+str(ii)    ,par_scale,ascii_file)
+            parent2empty_and_export_part('Blade'+str(ii)            ,'Empty_Axes_Blade'+str(ii),par_scale,ascii_file)
        
+        ##export_model_as_obj('MAINROTOR_MECHANICS_FIXED_EXPORT', 'Mainrotor', 'Mainrotor_Mechanics_Fixed', scale)
+        ##export_model_as_obj('MAINROTOR_MECHANICS_ROTATING_EXPORT', 'Mainrotor', 'Mainrotor_Mechanics_Rotating', scale)   
+        export_model_relative_to_empty_as_obj('MAINROTOR_MECHANICS_FIXED_EXPORT', 'Mainrotor', 'Mainrotor_Mechanics_Fixed', 'Empty_O', scale)  ###
+        export_model_relative_to_empty_as_obj('MAINROTOR_MECHANICS_ROTATING_EXPORT', 'Mainrotor', 'Mainrotor_Mechanics_Rotating', 'Empty_O', scale)    ###
+
+        parent2empty_and_export_part('Ball','Empty_Axes_Ball',par_scale,ascii_file)
        
-       
-       
+        parent2empty_and_export_part('Swashplate_Driver_F0G0','Empty_Axes_F0',par_scale,ascii_file) 
+        parent2empty_and_export_part('Swashplate_Driver_G0H0','Empty_Axes_G0',par_scale,ascii_file) 
+        parent2empty_and_export_part('Swashplate_Driver_F1G1','Empty_Axes_F1',par_scale,ascii_file) 
+        parent2empty_and_export_part('Swashplate_Driver_G1H1','Empty_Axes_G1',par_scale,ascii_file) 
+        ################################################################################
+
+
+
+
+        ################################################################################
+        ## parameter export (as .XML)
+        ################################################################################
+        with open(   os.path.dirname(bpy.data.filepath) + '\\' +  name_in_unity +'_mainrotor_mechanics.xml'  , "w", encoding="utf-8") as file: 
+            file.write('<?xml version="1.0"?>' + '\n')
+            file.write('<stru_mainrotor_mechanics xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'+ '\n')  
+            reference_coordinate_system_O = bpy.data.objects[rotor_name("Empty_O")].matrix_world.to_quaternion()
+            xml_write_scalar_1x1_as_1x1(file, par_blades_count , 'blades_count')
+            save_r_KO_O = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ bpy.context.scene.objects[rotor_name("Empty_K")].location
+            xml_write_vector_1x3_as_1x3(file, save_r_KO_O , 'r_KO_O')
+            file.write('<limb_stationary>' + '\n')
+            for ii in range (0,3):
+                file.write('<!-- ############## STATIONARY LIMB ' + str(ii) + ' ############## -->' + '\n')
+                file.write(' <stru_limb_stationary>' + '\n')
+                file.write(' <parameter>' + '\n')
+                save_A_OLAi         = mathutils.Quaternion(reference_coordinate_system_O).rotation_difference(bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].matrix_world.to_quaternion()).to_matrix() # get rotation matrix A_RL (local --> reference) relative to reference coordinate system
+                save_r_AiO_O        = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ bpy.context.scene.objects[rotor_name("Empty_A"+str(ii))].location 
+                save_r_BiAi_LAi     = (bpy.data.objects[rotor_name("Empty_Axes_A"+str(ii))].matrix_world.to_quaternion()).to_matrix().transposed()  @ (bpy.context.scene.objects[rotor_name("Empty_B"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_A"+str(ii))].location) ## TODO transposed???
+                save_r_CiK_LK       = mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_C"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_K")].location)
+                save_l_BiAi         = (bpy.context.scene.objects[rotor_name("Empty_B"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_A"+str(ii))].location).length
+                save_l_CiBi         = (bpy.context.scene.objects[rotor_name("Empty_C"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_B"+str(ii))].location).length
+                xml_write_matrix_3x3_as_1x9(file, save_A_OLAi, 'A_OLAi')
+                xml_write_vector_1x3_as_1x3(file, save_r_AiO_O, 'r_AiO_O')
+                xml_write_vector_1x3_as_1x3(file, save_r_BiAi_LAi, 'r_BiAi_LAi') # "LAi": local coordinate system of servo-i
+                xml_write_vector_1x3_as_1x3(file, save_r_CiK_LK, 'r_CiK_LK') # "LC": local coordinate system of stationary swashpalte == O == R
+                xml_write_scalar_1x1_as_1x1(file, save_l_BiAi, 'l_BiAi')
+                xml_write_scalar_1x1_as_1x1(file, save_l_CiBi, 'l_CiBi')
+                file.write(' </parameter>' + '\n')
+                file.write(' </stru_limb_stationary>' + '\n')
+            file.write('</limb_stationary>' + '\n')
+            file.write('<!-- ############## -->' + '\n')
+            file.write('<limb_rotating>' + '\n')
+            for ii in range (0,2):
+                 file.write('<!-- ############## ROTATING LIMB ' + str(ii) + ' ############## -->' + '\n')
+                 file.write(' <stru_limb_rotating>' + '\n')
+                 file.write(' <parameter>' + '\n')
+                 save_r_DiJ_LJ      =  mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_D"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_K")].location)
+                 save_r_EiO_O       =  mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_E"+str(ii))].location)
+                 save_l_DiJ         = (bpy.context.scene.objects[rotor_name("Empty_D"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_J")].location).length
+                 save_l_EiDi        = (bpy.context.scene.objects[rotor_name("Empty_E"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_D"+str(ii))].location).length
+                 save_l_EiO         = (bpy.context.scene.objects[rotor_name("Empty_E"+str(ii))].location).length
+                 xml_write_vector_1x3_as_1x3(file, save_r_DiJ_LJ, 'r_DiJ_LJ')
+                 xml_write_vector_1x3_as_1x3(file, save_r_EiO_O, 'r_EiO_O')
+                 xml_write_scalar_1x1_as_1x1(file, save_l_DiJ, 'l_DiJ')
+                 xml_write_scalar_1x1_as_1x1(file, save_l_EiDi, 'l_EiDi')
+                 xml_write_scalar_1x1_as_1x1(file, save_l_EiO, 'l_EiO')
+                 file.write(' </parameter>' + '\n')
+                 file.write(' </stru_limb_rotating>' + '\n')
+            file.write('</limb_rotating>' + '\n')
+            file.write('<!-- ############## -->' + '\n')
+            file.write('<driver_rotating>' + '\n')
+            for ii in range (0,2):
+                 file.write('<!-- ############## ROTATING SWAHPLATE DRIVE ' + str(ii) + ' ############## -->' + '\n')
+                 file.write(' <stru_driver_rotating>' + '\n')
+                 file.write(' <parameter>' + '\n')
+                 save_r_F1O_O      =  mathutils.Quaternion(reference_coordinate_system_O).to_matrix().transposed() @ (bpy.context.scene.objects[rotor_name("Empty_F"+str(ii))].location)
+                 save_l_G1F1       = (bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_F"+str(ii))].location).length      
+                 save_l_H1G1       = (bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_G"+str(ii))].location).length
+                 save_l_H1J        = (bpy.context.scene.objects[rotor_name("Empty_H"+str(ii))].location - bpy.context.scene.objects[rotor_name("Empty_J")].location).length
+                 xml_write_vector_1x3_as_1x3(file, save_r_F1O_O, 'r_FiO_O')
+                 xml_write_scalar_1x1_as_1x1(file, save_l_G1F1, 'l_GiFi')
+                 xml_write_scalar_1x1_as_1x1(file, save_l_H1G1, 'l_HiGi')
+                 xml_write_scalar_1x1_as_1x1(file, save_l_H1J, 'l_HiJ')
+                 file.write(' </parameter>' + '\n')
+                 file.write(' </stru_driver_rotating>' + '\n')
+            file.write('</driver_rotating>' + '\n')
+            file.write('</stru_mainrotor_mechanics>')
+        ################################################################################
+    finally:
+        if ascii_file is not None and not ascii_file.closed:
+            ascii_file.close()
+        shift_mr_objects(-shift_offset)
         
 
 export_objects()
