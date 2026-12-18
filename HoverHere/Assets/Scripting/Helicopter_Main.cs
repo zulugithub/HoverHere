@@ -684,7 +684,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     public void Find_Exact_Monitor_Refreshrate()
     {
-        double refreshRate;
+        float refreshRate;
 
         if (!XRSettings.enabled)
         {
@@ -693,10 +693,21 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         }
         else
         {
-            refreshRate = XRDevice.refreshRate;
-            //UnityEngine.Debug.Log("XRDevice.refreshRate " + XRDevice.refreshRate); 
+            var displays = new List<XRDisplaySubsystem>();
+            SubsystemManager.GetSubsystems(displays);
+
+            refreshRate = 0f;
+
+            if (displays.Count > 0 && displays[0].running)
+            {
+                if (!displays[0].TryGetDisplayRefreshRate(out refreshRate))
+                {
+                    refreshRate = displays[0].displayRefreshRate;
+                }
+            }
+            //UnityEngine.Debug.Log("XRDisplaySubsystem.displayRefreshRate " + XRDisplaySubsystem.displayRefreshRate); 
             //if (refreshRate == 0) refreshRate = 90; // todo see https://docs.unity3d.com/ScriptReference/XR.XRDevice-refreshRate.html
-            if (refreshRate == 0) refreshRate = helicopter_ODE.par.simulation.various.refreshRate_VR.val; // todo see https://docs.unity3d.com/ScriptReference/XR.XRDevice-refreshRate.html
+            if (refreshRate == 0f) refreshRate = helicopter_ODE.par.simulation.various.refreshRate_VR.val; // todo see https://docs.unity3d.com/ScriptReference/XR.XRDevice-refreshRate.html
         }
 
         refresh_rate_hz = refreshRate;
@@ -2129,8 +2140,29 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         }
         else
         {
-            refresh_rate_hz = XRDevice.refreshRate; // [Hz]
-            if (refresh_rate_hz == 0) refresh_rate_hz = helicopter_ODE.par.simulation.various.refreshRate_VR.val; // todo see https://docs.unity3d.com/ScriptReference/XR.XRDevice-refreshRate.html
+            refresh_rate_hz = 0f;
+
+            var displays = new List<XRDisplaySubsystem>();
+            SubsystemManager.GetSubsystems(displays);
+
+            foreach (var display in displays)
+            {
+                if (display.running)
+                {
+                    if (display.TryGetDisplayRefreshRate(out float rate))
+                    {
+                        refresh_rate_hz = rate;
+                        break;
+                    }
+                }
+            }
+
+            // Fallback if XR refresh rate is unavailable
+            if (refresh_rate_hz <= 0f)
+            {
+                refresh_rate_hz = (float)helicopter_ODE.par.simulation.various.refreshRate_VR.val;
+            }
+
             refresh_rate_sec = 1.0 / refresh_rate_hz; // [sec]
         }
 
@@ -4458,26 +4490,26 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
 
-            // ##################################################################################
-            // mainrotor-disc BEMT  
-            // ##################################################################################
-            //if(Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available == true)
-            if (mainrotor_simplified0_or_BEMT1 == 1)
-            {
-
-
-                // mainrotor_object.rotordisk_BEMT...
-                mainrotor_object.rotordisk.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.mainrotor.posLH.ToVector3());
-                Quaternion rotation_LD = mainrotor_object.rotordisk.transform.rotation;
-                rotation_LD.w = (float)helicopter_ODE.x_states[31]; // [-] w
-                rotation_LD.x = (float)helicopter_ODE.x_states[32]; // [-] x
-                rotation_LD.y = (float)helicopter_ODE.x_states[33]; // [-] y
-                rotation_LD.z = (float)helicopter_ODE.x_states[34]; // [-] z
-                // global rotation of the BEMT disc (disc -> world of hoverhere.dll, right handed): the disc states have no rotation around the shaft
-                mainrotor_object.rotordisk.transform.rotation = Helper.ConvertRightHandedToLeftHandedQuaternion(rotation_LD);
-
-
-            }
+            //// ##################################################################################
+            //// mainrotor-disc BEMT  
+            //// ##################################################################################
+            ////if(Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available == true)
+            //if (mainrotor_simplified0_or_BEMT1 == 1)
+            //{
+//
+//
+            //    // mainrotor_object.rotordisk_BEMT...
+            //    mainrotor_object.rotordisk.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.mainrotor.posLH.ToVector3());
+            //    Quaternion rotation_LD = mainrotor_object.rotordisk.transform.rotation;
+            //    rotation_LD.w = (float)helicopter_ODE.x_states[31]; // [-] w
+            //    rotation_LD.x = (float)helicopter_ODE.x_states[32]; // [-] x
+            //    rotation_LD.y = (float)helicopter_ODE.x_states[33]; // [-] y
+            //    rotation_LD.z = (float)helicopter_ODE.x_states[34]; // [-] z
+            //    // global rotation of the BEMT disc (disc -> world of hoverhere.dll, right handed): the disc states have no rotation around the shaft
+            //    mainrotor_object.rotordisk.transform.rotation = Helper.ConvertRightHandedToLeftHandedQuaternion(rotation_LD);
+//
+//
+            //}
         }
         // ##################################################################################
 
@@ -4797,7 +4829,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         float vertical_camera_angle;
         if (XRSettings.enabled)
         {
-            XRDevice.fovZoomFactor = Helper.Clamp(helicopter_ODE.par.simulation.camera.xr_zoom_factor);
+            XRDisplaySubsystem.activeSubsystemOrStub.fovZoomFactor = Helper.Clamp(helicopter_ODE.par.simulation.camera.xr_zoom_factor);
 
             Correct_And_Limit_XR_Camera_Vertical_Position();
         }

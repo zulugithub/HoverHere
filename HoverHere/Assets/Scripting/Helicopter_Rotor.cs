@@ -85,17 +85,17 @@ namespace Rotor
         private float[] rotorblades_radial_distance_to_center;
 
         // rotor visibility
-        private Material rotordisk_top_material;
-        private Material rotordisk_bottom_material;
-        private int flip_rotordisk_angle = 1;
+        //private Material rotordisk_top_material;
+        //private Material rotordisk_bottom_material;
+        //private int flip_rotordisk_angle = 1;
         private Material rotordisk_complex_material; //new
 
-        // rotordisk complex material array
-        Mesh SSB_Mesh;
-        Material SSB_Material;
-        Material[] SSB_Materials;
-        private float SSB_BaseOpacity = 1f;
-        const int SSB_Samples = 360;
+        //// rotordisk complex material array
+        //Mesh SSB_Mesh;
+        //Material SSB_Material;
+        //Material[] SSB_Materials;
+        //private float SSB_BaseOpacity = 1f;
+        //const int SSB_Samples = 360;
 
         private GameObject blade_object;
         //private GameObject rod_C2B2_object;
@@ -256,7 +256,7 @@ namespace Rotor
                 // ##################################################################################
                 // Init rotor-disk visibility 
                 // ##################################################################################
-                var temp_rotordisk = Helicopter_Selected.transform.Find(rotor_name + "_Disk");
+                //var temp_rotordisk = Helicopter_Selected.transform.Find(rotor_name + "_Disk");
                 var temp_rotordisk_complex = Helicopter_Selected.transform.Find(helicopter_name + "_" + rotor_name + "_Blur");
 
                 // the RotorBlurController replaces the old SSB blur disk
@@ -266,12 +266,12 @@ namespace Rotor
                     temp_rotordisk_complex = null;
                 }
 
-                if (temp_rotordisk != null)
-                {
-                    rotordisk = temp_rotordisk.gameObject;
-                    rotordisk.SetActive(!rotor_disk_complexity);
-
-                }
+                //if (temp_rotordisk != null)
+                //{
+                //    rotordisk = temp_rotordisk.gameObject;
+                //    rotordisk.SetActive(!rotor_disk_complexity);
+//
+                //}
                 if (temp_rotordisk_complex != null)
                 {
                     rotordisk_complex = temp_rotordisk_complex.gameObject.transform.GetChild(0).gameObject;
@@ -281,13 +281,13 @@ namespace Rotor
 
                 //if (rotor_disk_complexity == false)
                 //{
-                    if (temp_rotordisk != null)
-                    {                        
-                        rotordisk_top_material = rotordisk.GetComponent<MeshRenderer>().materials[0];
-                        rotordisk_top_material.ChangeTransparency((1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val));
-                        rotordisk_bottom_material = rotordisk.GetComponent<MeshRenderer>().materials[1];
-                        rotordisk_bottom_material.ChangeTransparency((1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val));
-                    }
+                    // if (temp_rotordisk != null)
+                    // {                        
+                    //     rotordisk_top_material = rotordisk.GetComponent<MeshRenderer>().materials[0];
+                    //     rotordisk_top_material.ChangeTransparency((1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val));
+                    //     rotordisk_bottom_material = rotordisk.GetComponent<MeshRenderer>().materials[1];
+                    //     rotordisk_bottom_material.ChangeTransparency((1.0f - helicopter_ODE.par.simulation.graphic_settings.rotor_disk_transparency.val));
+                    // }
                 //}
                 //else
                 //{
@@ -703,18 +703,18 @@ namespace Rotor
                     {
                         //SSB_Material.ChangeTransparency(0f);
 
-                        //////////////////////////////////////////////////////////////////////////
-                        // at flat camera_angles decrease transparency
-                        //////////////////////////////////////////////////////////////////////////
-                        // https://mathinsight.org/distance_point_plane
-                        Vector3 v = (camera.transform.position - rotordisk.transform.position);
-                        float d = Vector3.Dot(v, Quaternion.Euler(-flapping_b_s_LH * Mathf.Rad2Deg, 0f, flapping_a_s_LH * Mathf.Rad2Deg) * rotordisk.transform.up); // [distance camera position to rotor's plane] 
-                        float a = (camera.transform.position - rotordisk.transform.position).magnitude; // [m] camera to rotor
-                        float alpha_by_camera_angle = Mathf.Abs(Mathf.Asin(d / a) / (Mathf.PI / 2)); // [0...1] camera_angle 
+                        // //////////////////////////////////////////////////////////////////////////
+                        // // at flat camera_angles decrease transparency
+                        // //////////////////////////////////////////////////////////////////////////
+                        // // https://mathinsight.org/distance_point_plane
+                        // Vector3 v = (camera.transform.position - rotordisk.transform.position);
+                        // float d = Vector3.Dot(v, Quaternion.Euler(-flapping_b_s_LH * Mathf.Rad2Deg, 0f, flapping_a_s_LH * Mathf.Rad2Deg) * rotordisk.transform.up); // [distance camera position to rotor's plane] 
+                        // float a = (camera.transform.position - rotordisk.transform.position).magnitude; // [m] camera to rotor
+                        // float alpha_by_camera_angle = Mathf.Abs(Mathf.Asin(d / a) / (Mathf.PI / 2)); // [0...1] camera_angle 
 
-                        alpha_by_camera_angle = Helper.Step(alpha_by_camera_angle, 0.0f, 0.9f, 0.02f, 1.0f);
-                        //print("d: " + d + " camera_angle: " + camera_angle);
-                        //////////////////////////////////////////////////////////////////////////
+                        // alpha_by_camera_angle = Helper.Step(alpha_by_camera_angle, 0.0f, 0.9f, 0.02f, 1.0f);
+                        // //print("d: " + d + " camera_angle: " + camera_angle);
+                        // //////////////////////////////////////////////////////////////////////////
                      
                         // if rpm is very low, hide rotor
                         const float rotational_speed_where_visiblity_is_full_transparent_const = 550.0f; // [rpm]

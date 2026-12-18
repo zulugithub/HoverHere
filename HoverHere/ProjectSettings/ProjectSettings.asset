@@ -153,7 +153,7 @@ PlayerSettings:
   loadStoreDebugModeEnabled: 0
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
-  bundleVersion: 2024.04.05
+  bundleVersion: 2027.01.01
   preloadedAssets:
   - {fileID: 11400000, guid: 9421252be05165542af07fc20658e309, type: 2}
   - {fileID: -944628639613478452, guid: 6f78c3414e82bf84da2ffb6cd3ff13f0, type: 3}

@@ -152,9 +152,9 @@ Shader "Custom/Bound_Hub_RotationBlurShader_URP"
                 aw = 0;
 
                 [loop]
-                for (uint j = 0; j < steps; ++j)
+                for (uint k = 0; k < steps; ++k)
                 {
-                    float f = (j + 0.5) / steps - 0.5;
+                    float f = (k + 0.5) / steps - 0.5;
                     float a = f * _spreading * PI / 180.0;
                     float w = gaussian(f, _sigma * 0.50);
                     float4x4 mr = calcRotateMatrix(a);
@@ -172,6 +172,7 @@ Shader "Custom/Bound_Hub_RotationBlurShader_URP"
                         uv,
                         0
                     );
+
                     acc += col * w;
                     aw += w;
                 }

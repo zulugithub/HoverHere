@@ -21,48 +21,56 @@ Build/*
 
 
 # Remove some model to save space
+Assets/Helicopters_Available/AgustaAW109/**/*.glb
 Assets/Helicopters_Available/AgustaAW109/**/*.obj
 Assets/Helicopters_Available/AgustaAW109/**/*.png
 Assets/Helicopters_Available/AgustaAW109/**/*.fbx
 Assets/Helicopters_Available/AgustaAW109/**/*.wav
 Assets/Helicopters_Available/AgustaAW109/**/*.jpg
 
+Assets/Helicopters_Available/AH-1W_Super_Cobra/**/*.glb
 Assets/Helicopters_Available/AH-1W_Super_Cobra/**/*.obj
 Assets/Helicopters_Available/AH-1W_Super_Cobra/**/*.png
 Assets/Helicopters_Available/AH-1W_Super_Cobra/**/*.fbx
 Assets/Helicopters_Available/AH-1W_Super_Cobra/**/*.wav
 Assets/Helicopters_Available/AH-1W_Super_Cobra/**/*.jpg
 
+Assets/Helicopters_Available/AH56_Cheyenne/**/*.glb
 Assets/Helicopters_Available/AH56_Cheyenne/**/*.obj
 Assets/Helicopters_Available/AH56_Cheyenne/**/*.png
 Assets/Helicopters_Available/AH56_Cheyenne/**/*.fbx
 Assets/Helicopters_Available/AH56_Cheyenne/**/*.wav
 Assets/Helicopters_Available/AH56_Cheyenne/**/*.jpg
 
+Assets/Helicopters_Available/Bell206/**/*.glb
 Assets/Helicopters_Available/Bell206/**/*.obj
 Assets/Helicopters_Available/Bell206/**/*.png
 Assets/Helicopters_Available/Bell206/**/*.fbx
 Assets/Helicopters_Available/Bell206/**/*.wav
 Assets/Helicopters_Available/Bell206/**/*.jpg
 
+Assets/Helicopters_Available/Bell222/**/*.glb
 Assets/Helicopters_Available/Bell222/**/*.obj
 Assets/Helicopters_Available/Bell222/**/*.png
 Assets/Helicopters_Available/Bell222/**/*.fbx
 Assets/Helicopters_Available/Bell222/**/*.wav
 Assets/Helicopters_Available/Bell222/**/*.jpg
 
+Assets/Helicopters_Available/Bell61/**/*.glb
 Assets/Helicopters_Available/Bell61/**/*.obj
 Assets/Helicopters_Available/Bell61/**/*.png
 Assets/Helicopters_Available/Bell61/**/*.fbx
 Assets/Helicopters_Available/Bell61/**/*.wav
 Assets/Helicopters_Available/Bell61/**/*.jpg
 
+Assets/Helicopters_Available/BO105/**/*.glb
 Assets/Helicopters_Available/BO105/**/*.obj
 Assets/Helicopters_Available/BO105/**/*.png
 Assets/Helicopters_Available/BO105/**/*.fbx
 Assets/Helicopters_Available/BO105/**/*.wav
 Assets/Helicopters_Available/BO105/**/*.jpg
 
+Assets/Helicopters_Available/EC135/**/*.glb
 Assets/Helicopters_Available/EC135/**/*.obj
 Assets/Helicopters_Available/EC135/**/*.png
 Assets/Helicopters_Available/EC135/**/*.fbx
@@ -71,54 +79,63 @@ Assets/Helicopters_Available/EC135/**/*.jpg
 
 # Assets/Helicopters_Available/Logo600SE_V3/
 
+Assets/Helicopters_Available/OH-6/**/*.glb
 Assets/Helicopters_Available/OH-6/**/*.obj
 Assets/Helicopters_Available/OH-6/**/*.png
 Assets/Helicopters_Available/OH-6/**/*.fbx
 Assets/Helicopters_Available/OH-6/**/*.wav
 Assets/Helicopters_Available/OH-6/**/*.jpg
 
+Assets/Helicopters_Available/SA315b_Lama/**/*.glb
 Assets/Helicopters_Available/SA315b_Lama/**/*.obj
 Assets/Helicopters_Available/SA315b_Lama/**/*.png
 Assets/Helicopters_Available/SA315b_Lama/**/*.fbx
 Assets/Helicopters_Available/SA315b_Lama/**/*.wav
 Assets/Helicopters_Available/SA315b_Lama/**/*.jpg
 
+Assets/Helicopters_Available/SA342_Gazelle/**/*.glb
 Assets/Helicopters_Available/SA342_Gazelle/**/*.obj
 Assets/Helicopters_Available/SA342_Gazelle/**/*.png
 Assets/Helicopters_Available/SA342_Gazelle/**/*.fbx
 Assets/Helicopters_Available/SA342_Gazelle/**/*.wav
 Assets/Helicopters_Available/SA342_Gazelle/**/*.jpg
 
+Assets/Helicopters_Available/SikorskyS48/**/*.glb
 Assets/Helicopters_Available/SikorskyS48/**/*.obj
 Assets/Helicopters_Available/SikorskyS48/**/*.png
 Assets/Helicopters_Available/SikorskyS48/**/*.fbx
 Assets/Helicopters_Available/SikorskyS48/**/*.wav
 Assets/Helicopters_Available/SikorskyS48/**/*.jpg
 
+Assets/Helicopters_Available/SikorskyS61/**/*.glb
 Assets/Helicopters_Available/SikorskyS61/**/*.obj
 Assets/Helicopters_Available/SikorskyS61/**/*.png
 Assets/Helicopters_Available/SikorskyS61/**/*.fbx
 Assets/Helicopters_Available/SikorskyS61/**/*.wav
 Assets/Helicopters_Available/SikorskyS61/**/*.jpg
 
+Assets/Helicopters_Available/SikorskyS67/**/*.glb
 Assets/Helicopters_Available/SikorskyS67/**/*.obj
 Assets/Helicopters_Available/SikorskyS67/**/*.png
 Assets/Helicopters_Available/SikorskyS67/**/*.fbx
 Assets/Helicopters_Available/SikorskyS67/**/*.wav
 Assets/Helicopters_Available/SikorskyS67/**/*.jpg
 
+Assets/Helicopters_Available/TRex450L_Dominator_6S/**/*.glb
 Assets/Helicopters_Available/TRex450L_Dominator_6S/**/*.obj
 Assets/Helicopters_Available/TRex450L_Dominator_6S/**/*.png
 Assets/Helicopters_Available/TRex450L_Dominator_6S/**/*.fbx
 Assets/Helicopters_Available/TRex450L_Dominator_6S/**/*.wav
 Assets/Helicopters_Available/TRex450L_Dominator_6S/**/*.jpg
 
+Assets/Helicopters_Available/Tron5p5/**/*.glb
 Assets/Helicopters_Available/Tron5p5/**/*.obj
 Assets/Helicopters_Available/Tron5p5/**/*.png
 Assets/Helicopters_Available/Tron5p5/**/*.fbx
 Assets/Helicopters_Available/Tron5p5/**/*.wav
 Assets/Helicopters_Available/Tron5p5/**/*.jpg
 
+Assets/Helicopters_Available/RAH66_Comanche/**/*.glb
 Assets/Helicopters_Available/RAH66_Comanche/**/*.obj
 Assets/Helicopters_Available/RAH66_Comanche/**/*.png
 Assets/Helicopters_Available/RAH66_Comanche/**/*.fbx
