@@ -5,54 +5,84 @@
 // they generate - Build_Settings.asset (Scriptable Object) that can be accessed in game to show the version/build info
 //               - Build/Version.txt that is used by InnoSetup when creating an installer (see InnoSetup.iss)
 // ##################################################################################
+#if UNITY_EDITOR
 using System;
+using System.Diagnostics;
+using System.IO;
 using PlotKids.Infra;
 using UnityEditor;
-using Debug = UnityEngine.Debug;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
 
-public class PlotBuildTools : Editor, IPreprocessBuildWithReport
+public class PlotBuildTools : IPreprocessBuildWithReport
 {
-    public int callbackOrder
-    {
-        get { return 0; }
-    }
+    public int callbackOrder => 0;
 
     public void OnPreprocessBuild(BuildReport report)
     {
-        Debug.Log(
-            $"[PlotBuildTools] OnPreprocessBuild for target {report.summary.platform} at path {report.summary.outputPath}");
+        Debug.Log("[PlotBuildTools] Preparing build...");
+        string[] guids = AssetDatabase.FindAssets("t:PlotBuildSettings");
+        if (guids.Length == 0) { Debug.LogError("[PlotBuildTools] Build_Settings.asset not found!"); return; }
+        if (guids.Length > 1) Debug.LogWarning("[PlotBuildTools] Multiple Build Settings found. Using first one.");
+        string path = AssetDatabase.GUIDToAssetPath(guids[0]);
+        var settings = AssetDatabase.LoadAssetAtPath<PlotBuildSettings>(path);
+        if (settings == null) { Debug.LogError("[PlotBuildTools] Could not load Build Settings!"); return; }
 
-        #region Set Build Properties LastBuildTime - Reference: https: //answers.unity.com/questions/1425758/how-can-i-find-all-instances-of-a-scriptable-objec.html
-        //FindAssets uses tags check documentation for more info
-        string[] guids = AssetDatabase.FindAssets($"t:{typeof(PlotBuildSettings)}");
-        if (guids.Length > 1)
-            Debug.LogErrorFormat("[PlotBuildTools] Found more than 1 Build Properties: {0}. Using first one!",
-                guids.Length);
-
-        if (guids.Length > 0)
-        {
-            string path = AssetDatabase.GUIDToAssetPath(guids[0]);
-            PlotBuildSettings buildSettings = AssetDatabase.LoadAssetAtPath<PlotBuildSettings>(path);
-            buildSettings.LastBuildTime = DateTime.Now.ToString("yyyy/MM/dd (HH:mm)"); // case sensitive
-            buildSettings.EditorRefreshScriptingBackend(report.summary.platform);
-            buildSettings.RepositoryVersion = PlotBuildSettings.GetHgVersion();
+        settings.LastBuildTime = DateTime.Now.ToString("yyyy/MM/dd (HH:mm)");
+        var group = BuildPipeline.GetBuildTargetGroup(report.summary.platform);
+        var namedBuildTarget = NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(report.summary.platform));
+        settings.ScriptingBackend = PlayerSettings.GetScriptingBackend(namedBuildTarget).ToString();
+        settings.RepositoryVersion = GetGitVersion();
 #if UNITY_CLOUD_BUILD
-            buildSettings.RepositoryVersion += "-cloud";
+        settings.RepositoryVersion += "-cloud";
 #endif
-            EditorUtility.SetDirty(buildSettings);
-            Debug.LogFormat("[PlotBuildTools] Updated settings LastBuildDate to \"{0}\". Settings Path: {1}",
-                buildSettings.LastBuildTime, path);
+        EditorUtility.SetDirty(settings);
+        AssetDatabase.SaveAssets();
 
-            System.IO.File.WriteAllText(@"Build\Version.txt", "version = '" + buildSettings.LastBuildTime + "'");
-
-        }
-        else
-        {
-            // TODO: AUTO-CREATE ONE!
-            Debug.LogWarning("[PlotBuildTools] Couldn't find Build Settings, please create one!");
-        }
-        #endregion
+        Directory.CreateDirectory("Build");
+        File.WriteAllText(Path.Combine("Build", "Version.txt"), $"version = '{settings.LastBuildTime}'");
+        Debug.Log($"[PlotBuildTools] Build information updated: {settings.RepositoryVersion}");
     }
+
+
+    private static string GetGitVersion()
+    {
+        try
+        {
+            var info = new ProcessStartInfo
+            {
+                FileName = "git",
+                Arguments = "rev-parse --short HEAD",
+                WorkingDirectory = Path.GetFullPath("."),
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            using (var process = Process.Start(info))
+            {
+                string version = process.StandardOutput.ReadToEnd().Trim();
+                string error = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+
+                if (process.ExitCode != 0)
+                {
+                    Debug.LogWarning("[PlotBuildTools] Git error: " + error);
+                    return "unknown";
+                }
+
+                return version;
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[PlotBuildTools] Unable to get Git version: " + e.Message);
+            return "unknown";
+        }
+    }
+
 }
+#endif
