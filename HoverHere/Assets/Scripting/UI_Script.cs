@@ -910,6 +910,14 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     GUI.Label(new Rect(104, 104, 200, 100), "Using controller \"" + connected_input_devices_names[selected_input_device_id] + "\"", style);
                     style.normal.textColor = Color.white;
                     GUI.Label(new Rect(100, 100, 200, 100), "Using controller \"" + connected_input_devices_names[selected_input_device_id] + "\"", style);
+
+                    if (Keyboard_Transmitter_Active())
+                    {
+                        style.normal.textColor = Color.black;
+                        GUI.Label(new Rect(104, 164, 200, 100), keyboard_transmitter_hint, style);
+                        style.normal.textColor = Color.white;
+                        GUI.Label(new Rect(100, 160, 200, 100), keyboard_transmitter_hint, style);
+                    }
                 }
             }
             else

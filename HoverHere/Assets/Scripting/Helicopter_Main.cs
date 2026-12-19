@@ -1584,7 +1584,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     void ui_menu_logic_controller_calibration_menu()
     {
-        if (calibration_state == State_Calibration.not_running && !ui_parameter_panel_flag && first_start_flag == 0)
+        // the keyboard transmitter has a fixed setup
+        if (calibration_state == State_Calibration.not_running && !ui_parameter_panel_flag && first_start_flag == 0 && !Keyboard_Transmitter_Active())
         {
             calibration_state = State_Calibration.starting;
             calibration_abortable = true; // if started manually, calibration can be abborted
@@ -2074,6 +2075,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         IO_Get_Connected_Gamepads_And_Joysticks();
         connected_input_devices_count_old = connected_input_devices_count;
+        keyboard_transmitter_active_old = Keyboard_Transmitter_Active();
         // ##################################################################################
 
 
@@ -2868,6 +2870,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         // new input system
         // ##################################################################################
+        if (Keyboard_Transmitter_Active())
+            Keyboard_Transmitter_Update(Time.unscaledDeltaTime);
+
         for (int i = 0; i < 8; i++)
             input_channel_used_in_game[i] = input_channel_from_event_proccessing[i];
 
@@ -3104,7 +3109,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
                 // s-key has two functions: pressing and release fast triggers first function. Holding longer than 0.3 sec triggers second function
-                if (ui_helicopter_selection_menu_flag == false && !gl_pause_flag)
+                // (not while the keyboard is the transmitter: S is yaw then)
+                if (ui_helicopter_selection_menu_flag == false && !gl_pause_flag && !Keyboard_Transmitter_Active())
                 {
                     if (UnityEngine.InputSystem.Keyboard.current.sKey.wasPressedThisFrame)
                     {
@@ -3263,7 +3269,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     }
 
 
-                    if (UnityEngine.InputSystem.Keyboard.current.dKey.wasPressedThisFrame)
+                    if (UnityEngine.InputSystem.Keyboard.current.dKey.wasPressedThisFrame && !Keyboard_Transmitter_Active())
                     {
                         if (UnityEngine.InputSystem.Keyboard.current.leftShiftKey.isPressed || UnityEngine.InputSystem.Keyboard.current.rightShiftKey.isPressed)
                             ui_debug_panel_state--;
@@ -3430,7 +3436,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     }
 
                     // recenter xr camera
-                    if (UnityEngine.InputSystem.Keyboard.current.numpad5Key.wasPressedThisFrame)
+                    if (UnityEngine.InputSystem.Keyboard.current.numpad5Key.wasPressedThisFrame && !Keyboard_Transmitter_Active())
                     {
                         XR_Origin_Recentering(helicopters_available.transform.position);
                     }
@@ -3718,15 +3724,19 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 }
             }
 
-            // if number of connected joysticks changed
-            if (connected_input_devices_count != connected_input_devices_count_old)
+            // if number of connected joysticks changed (or a joystick replaced the keyboard transmitter or vice versa)
+            bool keyboard_transmitter_active = Keyboard_Transmitter_Active();
+            if (connected_input_devices_count != connected_input_devices_count_old || keyboard_transmitter_active != keyboard_transmitter_active_old)
             {
                 //Init_Controller();
                 Get_Connected_Controller();
+                if (keyboard_transmitter_active != keyboard_transmitter_active_old)
+                    UI_show_new_controller_name_flag = true;
             }
 
             // nedded to detect change in variable
             connected_input_devices_count_old = connected_input_devices_count;
+            keyboard_transmitter_active_old = keyboard_transmitter_active;
         }
         // ##################################################################################
 

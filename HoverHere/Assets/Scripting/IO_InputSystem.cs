@@ -105,6 +105,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             connected_input_devices_count++;
             //UnityEngine.Debug.Log("Joystick " + each.name + "    deviceId " + each.deviceId.ToString());
         }
+        Keyboard_Transmitter_Add_Device();
         //UnityEngine.Debug.Log("selected_input_device_id "  + selected_input_device_id);
     }
     // ##################################################################################

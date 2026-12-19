@@ -229,8 +229,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
             gl_controller_connected_flag = true;
 
+            if (Keyboard_Transmitter_Active())
+            {
+                stru_controller_settings_work = Keyboard_Transmitter_Setup();
+            }
             // if no calibartion data for selected controller device is stored
-            if (!Get_Controller_Calibration())
+            else if (!Get_Controller_Calibration())
             {
                 // calibration needed
                 calibration_state = State_Calibration.starting;
