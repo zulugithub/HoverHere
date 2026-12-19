@@ -1,0 +1,179 @@
+## ##### BEGIN GPL LICENSE BLOCK #####
+##
+##  This program is free software; you can redistribute it and/or
+##  modify it under the terms of the GNU General Public License
+##  as published by the Free Software Foundation; either version 2
+##  of the License, or (at your option) any later version.
+##
+##  This program is distributed in the hope that it will be useful,
+##  but WITHOUT ANY WARRANTY; without even the implied warranty of
+##  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+##  GNU General Public License for more details.
+##
+## ##### END GPL LICENSE BLOCK #####
+
+## glTF (GLB) export of a scanned helicopter and a check of the written file.
+## The scene is changed only temporarily (temporary collection, detached actions, baked material look) and restored.
+
+import json
+import struct
+
+import bpy
+from mathutils import Matrix
+
+from . import hh_material_switch as switch
+
+GLTF_SETTINGS = dict(
+    export_format='GLB', use_selection=False, use_visible=False, use_renderable=False, use_active_scene=False,
+    use_active_collection=True, use_active_collection_with_nested=True,
+    export_yup=True, export_apply=True, export_extras=True, export_lights=True, export_cameras=False,
+    export_materials='EXPORT', export_image_format='AUTO', export_texcoords=True, export_normals=True,
+    export_animations=True, export_animation_mode='ACTIONS', export_merge_animation='ACTION',
+    export_anim_single_armature=False, export_nla_strips=True, export_force_sampling=True,
+    export_anim_slide_to_zero=True, export_reset_pose_bones=True, export_skins=True, export_influence_nb=4,
+    export_def_bones=False, export_morph=True, export_hierarchy_flatten_objs=False,
+)
+TEMP_COLLECTION = 'HH_PACK_EXPORT_TMP'
+
+
+def _supported_settings():
+    names = {p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties}
+    return {k: v for k, v in GLTF_SETTINGS.items() if k in names}, sorted(k for k in GLTF_SETTINGS if k not in names)
+
+
+def _layer_collection(layer, name):
+    if layer.collection.name == name:
+        return layer
+    for child in layer.children:
+        found = _layer_collection(child, name)
+        if found:
+            return found
+    return None
+
+
+def _object_matrix(o):
+    """World matrix of an object inside its own collection (linked objects that are only instanced are never evaluated)."""
+    if o.parent is None:
+        return o.matrix_basis.copy()
+    return _object_matrix(o.parent) @ o.matrix_parent_inverse @ o.matrix_basis
+
+
+def realize_instances(names, collection):
+    """Temporary local copies of the objects of collection instances (e.g. the linked NexusXR receiver), parented to the
+    instancing empty - the glTF exporter does not export instanced collections. Returns the created objects."""
+    created = []
+    for name in names:
+        inst = bpy.data.objects[name]
+        coll = inst.instance_collection if inst.instance_type == 'COLLECTION' else None
+        if coll is None:
+            continue
+        offset = Matrix.Translation(-coll.instance_offset)
+        for src in coll.all_objects:
+            if src.type in ('CAMERA', 'LIGHT_PROBE'):
+                continue
+            copy = src.copy()
+            copy.name = src.name
+            collection.objects.link(copy)
+            world = inst.matrix_world @ offset @ _object_matrix(src)
+            copy.parent = inst
+            copy.matrix_world = world
+            created.append(copy)
+    return created
+
+
+def export_glb(scan, filepath):
+    """Exports the objects of the scan into one GLB. Returns the list of glTF options this Blender does not know."""
+    scene = bpy.context.scene
+    view_layer = bpy.context.view_layer
+    settings, unknown = _supported_settings()
+    previous_active = view_layer.active_layer_collection.collection.name
+    tmp = bpy.data.collections.new(TEMP_COLLECTION)
+    scene.collection.children.link(tmp)
+    detached = []
+    realized = []
+    try:
+        for name in scan.export_objects:
+            tmp.objects.link(bpy.data.objects[name])
+        realized = realize_instances(scan.export_objects, tmp)
+        for name, _ in scan.unmapped_actions:
+            ad = bpy.data.objects[name].animation_data
+            detached.append((ad, ad.action, getattr(ad, 'action_slot', None)))
+            ad.action = None
+        view_layer.active_layer_collection = _layer_collection(view_layer.layer_collection, tmp.name)
+        materials = [bpy.data.materials[m] for m in scan.materials]
+        with switch.baked_for_export(materials):
+            bpy.ops.export_scene.gltf(filepath=filepath, **settings)
+    finally:
+        for o in realized:
+            bpy.data.objects.remove(o, do_unlink=True)
+        for ad, action, slot in detached:
+            ad.action = action
+            if slot is not None and getattr(ad, 'action_slot', None) != slot:
+                try:
+                    ad.action_slot = slot
+                except (TypeError, AttributeError, RuntimeError):
+                    pass
+        bpy.data.collections.remove(tmp)
+        restored = _layer_collection(view_layer.layer_collection, previous_active)
+        if restored:
+            view_layer.active_layer_collection = restored
+    return unknown
+
+
+def read_glb_json(filepath):
+    with open(filepath, 'rb') as f:
+        data = f.read()
+    magic, version, length = struct.unpack_from('<4sII', data, 0)
+    if magic != b'glTF' or version != 2:
+        raise ValueError('%s is no glTF 2.0 binary' % filepath)
+    chunk_length, chunk_type = struct.unpack_from('<I4s', data, 12)
+    if chunk_type != b'JSON':
+        raise ValueError('%s: first chunk is not JSON' % filepath)
+    return json.loads(data[20:20 + chunk_length].decode('utf-8'))
+
+
+def dedupe_animation_channels(filepath):
+    """Removes animation channels that target the same node property twice (Blender exports an action that is
+    stashed twice in the NLA twice into the same animation). Returns {animation name: removed channels}."""
+    with open(filepath, 'rb') as f:
+        data = f.read()
+    json_length = struct.unpack_from('<I', data, 12)[0]
+    doc = json.loads(data[20:20 + json_length].decode('utf-8'))
+    removed = {}
+    for anim in doc.get('animations', []):
+        seen, keep = set(), []
+        for ch in anim['channels']:
+            key = (ch['target'].get('node'), ch['target']['path'])
+            if key in seen:
+                removed[anim.get('name', '')] = removed.get(anim.get('name', ''), 0) + 1
+                continue
+            seen.add(key)
+            keep.append(ch)
+        anim['channels'] = keep
+    if not removed:
+        return removed
+    new_json = json.dumps(doc, separators=(',', ':')).encode('utf-8')
+    new_json += b' ' * (-len(new_json) % 4)
+    rest = data[20 + json_length:]  # BIN chunk (header + data), unchanged
+    total = 12 + 8 + len(new_json) + len(rest)
+    with open(filepath, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, total))
+        f.write(struct.pack('<I4s', len(new_json), b'JSON'))
+        f.write(new_json)
+        f.write(rest)
+    return removed
+
+
+def summary(doc):
+    """Counts and names of a glTF document for the export report."""
+    nodes = [n.get('name', '') for n in doc.get('nodes', [])]
+    return {
+        'nodes': nodes,
+        'meshes': len(doc.get('meshes', [])),
+        'materials': [m.get('name', '') for m in doc.get('materials', [])],
+        'images': len(doc.get('images', [])),
+        'skins': len(doc.get('skins', [])),
+        'animations': [a.get('name', '') for a in doc.get('animations', [])],
+        'lights': len(doc.get('extensions', {}).get('KHR_lights_punctual', {}).get('lights', [])),
+        'extras_nodes': [n.get('name', '') for n in doc.get('nodes', []) if any(k.startswith('hh_') for k in n.get('extras', {}))],
+    }

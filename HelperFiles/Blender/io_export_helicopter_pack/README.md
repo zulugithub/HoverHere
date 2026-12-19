@@ -1,0 +1,50 @@
+# HoverHere Helicopter Pack exporter
+
+Blender add-on that exports a helicopter `.blend` as a HoverHere runtime pack: one GLB, a manifest, the geometry and
+mechanics parameter files, the parameter sets, setup textures, sounds, preview and licence.
+Conventions and file formats: [HELICOPTER_PACK_SPEC.md](../../HelicopterPack/HELICOPTER_PACK_SPEC.md).
+
+Tested with Blender 5.3.1. The `.blend` file is never saved by the exporter.
+
+## Install
+
+Zip the folder `io_export_helicopter_pack` and install it with *Edit > Preferences > Add-ons > Install from Disk*.
+The add-on adds *File > Export > HoverHere Pack* and the sidebar tab *HoverHere* in the 3D viewport:
+
+| Button | What it does |
+|---|---|
+| Check Helicopter | Read-only scan; the report is printed to the system console (*Window > Toggle System Console*) |
+| Export HoverHere Pack | Writes the pack to `<repository>/004_Pack/<helicopter>/` |
+| Procedural / Baked | Switches all materials with `HH_Procedural` / `HH_Baked` nodes |
+| Update Mechanics Frames | Recomputes the `MR_`/`TR_Empty_Axes_*` empties from the mechanics points (changes the scene) |
+
+## Headless
+
+```
+blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/run_hh_pack.py -- report
+blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/run_hh_pack.py -- export [--out <folder>]
+blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/hh_material_switch.py -- baked|procedural|toggle|report [--save]
+```
+
+The exit code is 1 if the scan found errors or the export failed.
+
+## Repository layout the exporter expects
+
+```
+HoverHere-Heli-<id>/
+  002_3D_Model/<id>.blend      the file name is the helicopter id (case-sensitive), textures next to it
+  003_Audio/<id>_*.wav|ogg     optional
+  005_Parameter/               <id>_parameter_file*.xml, <id>_information_file.xml, <id>_preview_image.jpg
+  004_Pack/<id>/               output (git-ignored)
+  LICENSE.txt, CREDITS.md      copied into the pack
+HoverHere-Heli-Common/         shared parts linked with relative paths (clone side by side)
+```
+
+## Properties
+
+| Property | On | Meaning |
+|---|---|---|
+| `hh_scale` | scene | export scale (default 1; OH-6: 0.2) |
+| `hh_name` | scene | helicopter id if the file name cannot be used |
+| `hh_clip_<kind>` | armature | action to use for a clip kind (`transition`, `deflection`, `rolling`, `steering`, `stick_forward`, …) |
+| `hh_audio`, `hh_light`, `hh_fx`, `hh_fx_trigger`, `hh_material` | object / material | anchors for the game (specification chapter 5.3) |
