@@ -145,6 +145,29 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             helicopter_packs_failed.Clear();
             Helicopter_Packs_Reload_Helicopter(); // Load_Helicopter applies or restores the packs
         }
+        Helicopter_Packs_Apply_Audio_Settings();
+    }
+
+    // 3D sound settings of the pack's audio sources from the helicopter parameters (every frame: changes in the parameter menu apply at once)
+    void Helicopter_Packs_Apply_Audio_Settings()
+    {
+        HelicopterPackSlot slot = Active_Helicopter_Pack();
+        if (slot == null || slot.Audio_Sources.Count == 0)
+            return;
+        Parameter.stru_audio_sources settings = helicopter_ODE.par.transmitter_and_helicopter.helicopter.audio_sources;
+        foreach (KeyValuePair<string, AudioSource> entry in slot.Audio_Sources)
+        {
+            if (entry.Value == null)
+                continue;
+            Parameter.stru_audio_source source_settings = entry.Key == "motor" ? settings.motor :
+                                                          entry.Key == "mainrotor" ? settings.mainrotor :
+                                                          entry.Key == "tailrotor" ? settings.tailrotor :
+                                                          entry.Key == "propeller" ? settings.propeller : settings.servo;
+            entry.Value.minDistance = source_settings.min_distance.val;
+            entry.Value.maxDistance = source_settings.max_distance.val;
+            entry.Value.spatialBlend = source_settings.spatial_blend.val;
+            entry.Value.spread = source_settings.spread.val;
+        }
     }
     // ##################################################################################
 

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GLTFast;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace HoverHere.HelicopterPack
 {
@@ -22,14 +23,16 @@ namespace HoverHere.HelicopterPack
 
         private GltfImport gltf;
         private readonly Dictionary<string, Transform> nodes = new Dictionary<string, Transform>();
+        private readonly Dictionary<string, AudioClip> audio_clips;
 
-        internal LoadedHelicopterPack(HelicopterPackManifest manifest, string folder, GameObject root, Transform model, GltfImport gltf)
+        internal LoadedHelicopterPack(HelicopterPackManifest manifest, string folder, GameObject root, Transform model, GltfImport gltf, Dictionary<string, AudioClip> audio_clips)
         {
             Manifest = manifest;
             Folder = folder;
             Root = root;
             Model = model;
             this.gltf = gltf;
+            this.audio_clips = audio_clips ?? new Dictionary<string, AudioClip>();
 
             // node names are unique in Blender, the first one wins if a name occurs twice
             foreach (Transform node in model.GetComponentsInChildren<Transform>(true))
@@ -40,6 +43,15 @@ namespace HoverHere.HelicopterPack
         }
 
         public int Node_Count => nodes.Count;
+
+        /// <summary>Number of sounds of the pack (audio/*.wav, *.ogg).</summary>
+        public int Audio_Clip_Count => audio_clips.Count;
+
+        /// <summary>Sound of the pack by file name without extension ("Logo600SE_V3_motor"), null if there is none.</summary>
+        public AudioClip Audio_Clip(string file_stem)
+        {
+            return file_stem != null && audio_clips.TryGetValue(file_stem, out AudioClip clip) ? clip : null;
+        }
 
         /// <summary>The glTF node with this (Blender object) name, null if there is none.</summary>
         public Transform Node(string node_name)
@@ -123,6 +135,16 @@ namespace HoverHere.HelicopterPack
                     UnityEngine.Object.DestroyImmediate(Root);
                 Root = null;
             }
+            foreach (AudioClip clip in audio_clips.Values)
+            {
+                if (clip == null)
+                    continue;
+                if (Application.isPlaying)
+                    UnityEngine.Object.Destroy(clip);
+                else
+                    UnityEngine.Object.DestroyImmediate(clip);
+            }
+            audio_clips.Clear();
             if (gltf != null)
             {
                 gltf.Dispose();
@@ -142,6 +164,8 @@ namespace HoverHere.HelicopterPack
         // glTFast converts the right handed glTF into Unity by mirroring the x axis: the helicopter (glTF: +X forward, +Y up, -Z left)
         // arrives with -X forward and -Z left. A half turn about y gives the helicopter frame of the scripts (+X forward, +Y up, +Z left). [V1]
         public static readonly Quaternion axis_compensation = Quaternion.Euler(0f, 180f, 0f);
+
+        public const string audio_folder_name = "audio";
 
         public static async Task<LoadedHelicopterPack> Load_Async(string pack_folder, Transform parent, CancellationToken cancellation_token = default)
         {
@@ -170,7 +194,8 @@ namespace HoverHere.HelicopterPack
                 if (!await gltf.InstantiateMainSceneAsync(instantiator, cancellation_token))
                     throw new InvalidDataException(model_path + ": glTFast could not instantiate the scene (details in the Console)");
 
-                return new LoadedHelicopterPack(manifest, pack_folder, root, model, gltf);
+                Dictionary<string, AudioClip> audio_clips = await Load_Audio_Async(pack_folder, cancellation_token);
+                return new LoadedHelicopterPack(manifest, pack_folder, root, model, gltf, audio_clips);
             }
             catch
             {
@@ -179,6 +204,41 @@ namespace HoverHere.HelicopterPack
                 gltf.Dispose();
                 throw;
             }
+        }
+
+        /// <summary>Sounds of the pack folder audio/ (wav, ogg), by file name without extension. A file that cannot be read is skipped.</summary>
+        private static async Task<Dictionary<string, AudioClip>> Load_Audio_Async(string pack_folder, CancellationToken cancellation_token)
+        {
+            var clips = new Dictionary<string, AudioClip>();
+            string audio_folder = Path.Combine(pack_folder, audio_folder_name);
+            if (!Directory.Exists(audio_folder))
+                return clips;
+
+            foreach (string file in Directory.GetFiles(audio_folder))
+            {
+                string extension = Path.GetExtension(file).ToLowerInvariant();
+                AudioType type = extension == ".wav" ? AudioType.WAV : extension == ".ogg" ? AudioType.OGGVORBIS : AudioType.UNKNOWN;
+                if (type == AudioType.UNKNOWN)
+                    continue;
+                using (UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.GetFullPath(file)).AbsoluteUri, type))
+                {
+                    UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+                    while (!operation.isDone)
+                    {
+                        cancellation_token.ThrowIfCancellationRequested();
+                        await Task.Yield();
+                    }
+                    if (request.result != UnityWebRequest.Result.Success)
+                    {
+                        Debug.LogWarning("[HelicopterPack] " + file + " could not be loaded: " + request.error);
+                        continue;
+                    }
+                    AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
+                    clip.name = Path.GetFileNameWithoutExtension(file);
+                    clips[clip.name] = clip;
+                }
+            }
+            return clips;
         }
     }
     // ##################################################################################

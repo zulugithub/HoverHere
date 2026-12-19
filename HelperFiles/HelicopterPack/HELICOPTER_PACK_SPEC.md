@@ -201,8 +201,8 @@ that setup (this replaces e.g. the hard-coded "afterburner only in setup 0" in `
 
 | Property | On | Values | Replaces in Unity |
 |---|---|---|---|
-| `hh_audio` | empty | `motor`, `mainrotor`, `mainrotor_stall`, `tailrotor`, `tailrotor_stall`, `propeller`, `propeller_stall`, `servo_0`…`servo_3`, `booster`, `booster_continuous` | `Audio Source …` objects |
-| `hh_audio_clip` | same | file name in `audio/` (default `<Name>_<role>`) | clip assigned in the inspector |
+| `hh_audio` | empty | `motor`, `mainrotor`, `tailrotor`, `propeller`, `servo_0`…`servo_3`, `booster`, `booster_continuous` (no stall source: the stall sound is not played by the scripts) | `Audio Source …` objects |
+| `hh_audio_clip` | same | file name in `audio/` (default `<Name>_<role>`, servos fall back to `<Name>_servo`) | clip assigned in the inspector |
 | `hh_light` | Blender light (point/spot) | `position_blinking` (0.5 s on / 1.0 s off), `landing` | `Point Light …` + `Blinking.cs`, `Landing_Lights.cs` |
 | `hh_light_range`, `hh_light_intensity` | same | Unity range [m] and intensity of today's scene light (default per role: blinking 0.02 / 300, landing point 0.013 / 100, landing spot 10 / 7) | the inspector values of the scene light |
 | `hh_fx` | empty | `afterburner` (game prefab, +Y = exhaust direction) | `Booster/Afterburner_Left/Right` particle systems |
@@ -217,8 +217,9 @@ The right skid / gear is no longer modelled or marked: if a channel `gear_left` 
 
 Defaults that make most anchors unnecessary:
 
-- Audio without `hh_audio` empty: `motor` at `Empty_Motor`, `<rotor>` and `<rotor>_stall` at `Empty_<Rotor>`,
-  servos at the servo arms of the mechanics.
+- Audio without `hh_audio` empty: `motor` at `Empty_Motor`, `<rotor>` at `Empty_<Rotor>`, servos 0–2 at the main rotor
+  servo arms, servo 3 at the tail rotor servo arm. The sounds come from `003_Audio` (`<Name>_motor`, `_mainrotor`,
+  `_tailrotor`, `_servo`; Logo600SE_V3 since 2026-12-19). Their 3D settings are helicopter parameters (chapter 7).
 - Rotor strike trigger boxes (today `BoxCollider` + `Helicopter_CollisionDetection` on `Mainrotor_Model` and
   `Tailrotor_Model`, e.g. 1.3 × 0.02 × 0.129 m) are generated from the bounding box of the rotor geometry.
 - Missile pylons keep their names `missile_pylon_000` … inside the setup collection.
@@ -439,6 +440,11 @@ Objects that are in no setup and no channel are always visible; setup objects ar
   loader applies them to the `RotorBlurController`; the blade count comes from the physics (`b`). Blender only
   provides the blur geometry (`Rotor_Blade`, `Rotor_Blade_Bound`, `Rotor_Hub`, `Rotor_Hub_Bound` below `Empty_*_Blur`)
   and the low-rpm objects (tag collection `<ROTOR>_LOW_RPM_EXPORT`, chapter 5.1).
+- 3D sound settings are no physics either: `audio_sources/motor`, `mainrotor`, `tailrotor`, `propeller`, `servo`
+  (min/max distance, spatial blend, spread) in `Helicopter_Parameter.cs`, defaults = the Logo600SE_V3 scene values,
+  stored in `<Name>_parameter_file.xml` and tunable in the in-game menu. They are applied to the audio sources of a pack
+  every frame; the scene helicopters keep their inspector values until they are converted (e.g. the scale helicopters:
+  motor 10–50 m, spread 165°). Pitch and volume stay computed by the scripts.
 
 ## 8 Exporter (Blender)
 
@@ -510,8 +516,12 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm 
   geometry in a kept container (particle systems; lights while the pack has none, i.e. until step 2d) stay in place;
   the pack wrapper stays the first child (`Helicopter_Model.GetChild(0)` is the helicopter object). Tested with a test
   pack (3 lights added to the Logo in memory, exported to a temporary folder).
-- Not yet in pack mode (next commits): audio and rotor strike boxes stay those of the scene model, canopy textures
-  **[V2]**, the animation adapter (5.2, 5.6) and the mirrored right skid **[V9]**.
+- Audio: the loader reads the pack's `audio/*.wav|ogg` (`UnityWebRequestMultimedia`). With sounds in the pack the
+  scene model's `Audio Source …` objects wait in the holder and the pack's sources are created (5.3; motor and, with
+  mechanics, servos 0–3 always, because the scripts look them up without a null check); without sounds the scene
+  sources stay. Compared with the scene model: same clips, same pitch/volume from the scripts, same 3D values.
+- Not yet in pack mode (next commits): rotor strike boxes stay those of the scene model, canopy textures **[V2]**, the
+  animation adapter (5.2, 5.6) and the mirrored right skid **[V9]**.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
   `HelicopterPackSlot`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,

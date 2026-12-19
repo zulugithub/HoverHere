@@ -1140,6 +1140,52 @@ namespace Parameter
 
 
     // ##################################################################################
+    // 3D sound of the audio sources of a helicopter pack ("Audio Source <Role>"), one set per role. Only used in pack mode (the scene
+    // helicopters keep their inspector values); pitch and volume are set by the scripts every frame.
+    // ##################################################################################
+    [Serializable]
+    public class stru_audio_source
+    {
+        public stru_float min_distance { get; set; } // [m]
+        public stru_float max_distance { get; set; } // [m]
+        public stru_float spatial_blend { get; set; } // [0...1]
+        public stru_float spread { get; set; } // [deg]
+
+        public stru_audio_source() : this(2f, 60f) { }
+
+        public stru_audio_source(float min_distance_m, float max_distance_m)
+        {
+            min_distance = new stru_float { val = min_distance_m, min = 0.01f, max = 1000f, hint = "Sound: distance up to which the volume does not decrease", comment = "", unit = "m" };
+            max_distance = new stru_float { val = max_distance_m, min = 0.1f, max = 5000f, hint = "Sound: distance where the volume stops decreasing", comment = "", unit = "m" };
+            spatial_blend = new stru_float { val = 1f, min = 0.0f, max = 1.0f, hint = "Sound: 0 = 2D (same everywhere), 1 = 3D (position and distance)", comment = "", unit = "-" };
+            spread = new stru_float { val = 0f, min = 0.0f, max = 360f, hint = "Sound: spread angle of a 3D sound in the speakers", comment = "", unit = "deg" };
+        }
+    }
+
+    // defaults: Logo600SE_V3 (Main.unity)
+    [Serializable]
+    public class stru_audio_sources
+    {
+        public stru_audio_source motor { get; set; }
+        public stru_audio_source mainrotor { get; set; }
+        public stru_audio_source tailrotor { get; set; }
+        public stru_audio_source propeller { get; set; }
+        public stru_audio_source servo { get; set; }
+
+        public stru_audio_sources()
+        {
+            motor = new stru_audio_source(2f, 60f);
+            mainrotor = new stru_audio_source(8f, 100f);
+            tailrotor = new stru_audio_source(5f, 150f);
+            propeller = new stru_audio_source(5f, 150f);
+            servo = new stru_audio_source(0.15f, 4f);
+        }
+    }
+    // ##################################################################################
+
+
+
+    // ##################################################################################
     // initial conditions parameter
     // ##################################################################################
     [Serializable]
@@ -1376,6 +1422,7 @@ namespace Parameter
         public List<string> pinned_parameters { get; set; }
 
         public stru_visual_effects visual_effects { get; set; }
+        public stru_audio_sources audio_sources { get; set; }
 
         public stru_helicopter()
         {
@@ -1385,6 +1432,7 @@ namespace Parameter
 
 
             visual_effects = new stru_visual_effects();
+            audio_sources = new stru_audio_sources();
 
 
 

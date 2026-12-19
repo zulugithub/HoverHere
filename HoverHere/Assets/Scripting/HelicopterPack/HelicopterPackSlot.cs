@@ -62,6 +62,10 @@ namespace HoverHere.HelicopterPack
         private readonly List<(Transform node, Transform parent, int index)> moved = new List<(Transform, Transform, int)>();
         private readonly List<GameObject> created = new List<GameObject>();
         private readonly Dictionary<string, Transform> part_of_axes_empty = new Dictionary<string, Transform>();
+        private readonly Dictionary<string, Vector3> part_rest_position = new Dictionary<string, Vector3>(); // mechanics parts, frame of the slot
+
+        /// <summary>Audio sources of the pack by role (motor, mainrotor, tailrotor, propeller, servo_0 ... servo_3); empty if the pack has no sounds.</summary>
+        public Dictionary<string, AudioSource> Audio_Sources { get; } = new Dictionary<string, AudioSource>();
 
         private HelicopterPackSlot(LoadedHelicopterPack pack, Transform slot)
         {
@@ -141,6 +145,7 @@ namespace HoverHere.HelicopterPack
             Bind_Blur("propeller_blur", "Propeller_Blur", rest.propeller);
 
             Setup_Lights();
+            Setup_Audio(rest);
 
             source.gameObject.SetActive(false);
         }
@@ -213,6 +218,7 @@ namespace HoverHere.HelicopterPack
                 foreach (Transform child in children)
                     child.SetParent(part, true);
                 part_of_axes_empty[root_name] = part;
+                part_rest_position[part.name] = Slot.InverseTransformPoint(part.position);
             }
             container.SetLocalPositionAndRotation(saved.position, saved.rotation);
         }
@@ -392,6 +398,96 @@ namespace HoverHere.HelicopterPack
 
 
 
+        // ##################################################################################
+        // Sounds of the pack (audio/<id>_<role>.wav|ogg, HELICOPTER_PACK_SPEC.md chapter 5.3). The scripts look the sources up by name below the
+        // slot; motor and servos (with mechanics) without null check, so these are always created. Place: hh_audio empty, else Empty_Motor,
+        // the rotor position, the servo arm. Pitch and volume come from the scripts, the 3D settings from the helicopter parameters.
+        // Without sounds in the pack the scene model's sources stay.
+        // ##################################################################################
+        private static readonly (string role, string object_name, int priority)[] audio_roles =
+        {
+            ("motor", "Audio Source Motor", 128),
+            ("mainrotor", "Audio Source Mainrotor", 128),
+            ("tailrotor", "Audio Source Tailrotor", 128),
+            ("propeller", "Audio Source Propeller", 128),
+            ("servo_0", "Audio Source Servo 0", 84),
+            ("servo_1", "Audio Source Servo 1", 84),
+            ("servo_2", "Audio Source Servo 2", 84),
+            ("servo_3", "Audio Source Servo 3", 84),
+        };
+
+        private void Setup_Audio(HelicopterPackRestPoses rest)
+        {
+            if (Pack.Audio_Clip_Count == 0)
+                return;
+
+            var scene_sources = new List<(Transform node, int index)>();
+            for (int i = 0; i < Slot.childCount; i++)
+            {
+                Transform child = Slot.GetChild(i);
+                if (child.name.StartsWith("Audio Source ") && child.GetComponent<AudioSource>() != null)
+                    scene_sources.Add((child, i));
+            }
+            foreach ((Transform node, int index) in scene_sources)
+            {
+                moved.Add((node, Slot, index));
+                node.SetParent(holder, false);
+            }
+
+            string id = Pack.Manifest.id;
+            bool mechanics = Pack.Manifest.Group("mainrotor_mechanics") != null;
+            foreach ((string role, string object_name, int priority) in audio_roles)
+            {
+                PackAnchor anchor = Pack.Manifest.anchors.Find(a => a.Property("hh_audio") == role);
+                string anchor_clip = anchor != null ? anchor.Property("hh_audio_clip") : null;
+                AudioClip clip = Pack.Audio_Clip(anchor_clip != null ? Path.GetFileNameWithoutExtension(anchor_clip) : null)
+                                 ?? Pack.Audio_Clip(id + "_" + role)
+                                 ?? (role.StartsWith("servo_") ? Pack.Audio_Clip(id + "_servo") : null);
+                bool required = role == "motor" || (role.StartsWith("servo_") && mechanics);
+                if (clip == null && !required)
+                    continue;
+
+                var source_object = new GameObject(object_name);
+                source_object.SetActive(false); // play on awake starts with the clip
+                source_object.transform.SetParent(Slot, false);
+                source_object.transform.localPosition = Audio_Position(role, anchor, rest, id);
+                created.Add(source_object);
+
+                AudioSource source = source_object.AddComponent<AudioSource>();
+                source.clip = clip;
+                source.loop = true;
+                source.playOnAwake = true;
+                source.volume = 0f;
+                source.dopplerLevel = 0f; // the scripts compute the doppler effect
+                source.rolloffMode = AudioRolloffMode.Logarithmic;
+                source.priority = priority;
+                source_object.SetActive(true);
+                Audio_Sources[role] = source;
+            }
+        }
+
+        private Vector3 Audio_Position(string role, PackAnchor anchor, HelicopterPackRestPoses rest, string id)
+        {
+            Transform anchor_node = anchor != null ? Pack.Node(anchor.node) : null;
+            if (anchor_node != null)
+                return Slot.InverseTransformPoint(anchor_node.position);
+            switch (role)
+            {
+                case "motor":
+                    PackGroup motor = Pack.Manifest.Group("motor");
+                    Transform origin = motor != null ? Pack.Node(motor.origin) : null;
+                    return origin != null ? Slot.InverseTransformPoint(origin.position) : Vector3.zero;
+                case "mainrotor": return rest.mainrotor.position;
+                case "tailrotor": return rest.tailrotor.position;
+                case "propeller": return rest.propeller.position;
+            }
+            string servo_arm = role == "servo_3" ? id + "_Tailrotor_Servoarm_BA" : id + "_Mainrotor_Servoarm_B" + role[6] + "A" + role[6];
+            return part_rest_position.TryGetValue(servo_arm, out Vector3 position) ? position : Vector3.zero;
+        }
+        // ##################################################################################
+
+
+
         /// <summary>Full path of the mechanics file of a mechanics group ("mainrotor_mechanics"), null if the pack has none.</summary>
         public string Mechanics_File(string role)
         {
@@ -421,6 +517,7 @@ namespace HoverHere.HelicopterPack
                 }
             }
             created.Clear();
+            Audio_Sources.Clear();
 
             moved.Sort((a, b) => a.index.CompareTo(b.index));
             foreach ((Transform node, Transform parent, int index) in moved)
