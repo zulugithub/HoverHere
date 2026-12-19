@@ -1,7 +1,7 @@
 # HoverHere Helicopter Pack – Specification
 
-Status: **draft 0.4 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
-switch of chapter 5.7.
+Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
+switch (chapter 5.7) and the Blender exporter (chapter 8); the Unity loader is the next step.
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -44,18 +44,22 @@ Non-goals (for now)
 
 ```
 Logo600SE_V3/
-  Logo600SE_V3_pack.xml                    manifest (generated)
-  Logo600SE_V3.glb                         geometry, materials, embedded textures, animations, lights, anchors (generated)
-  Logo600SE_V3_default_parameter.xml       hand-tuned physics overlay (from 005_Parameter)
-  Logo600SE_V3_geometry_parameter.xml      rotor positions/orientations from Blender (generated)
-  Logo600SE_V3_mainrotor_mechanics.xml     kinematics (generated, optional)
-  Logo600SE_V3_tailrotor_mechanics.xml     kinematics (generated, optional)
-  setups/000/Logo600SE_V3_Canopy_000_A.png per-setup swap textures, loaded when the setup is selected
-  audio/Logo600SE_V3_motor.ogg             sounds (wav or ogg)
-  Logo600SE_V3_preview_image.jpg
+  Logo600SE_V3_pack.xml                       manifest (generated)
+  Logo600SE_V3.glb                            geometry, materials, embedded textures, animations, lights, anchors (generated)
+  Logo600SE_V3_parameter_file.xml             hand-tuned physics overlays, copied from 005_Parameter
+  Logo600SE_V3_parameter_file_12S_Setup.xml   (the manifest marks <id>_parameter_file.xml as default)
+  Logo600SE_V3_geometry_parameter.xml         rotor positions/orientations from Blender (generated)
+  Logo600SE_V3_mainrotor_mechanics.xml        kinematics (generated, if the .blend has mechanics)
+  Logo600SE_V3_tailrotor_mechanics.xml        kinematics (generated, if the .blend has mechanics)
+  setups/000/Logo600SE_V3_Canopy_000_A.png    per-setup swap textures, loaded when the setup is selected
+  audio/Logo600SE_V3_motor.ogg                sounds from 003_Audio (wav or ogg)
+  Logo600SE_V3_preview_image.jpg              from 005_Parameter
   LICENSE.txt
-  CREDITS.md                               origin of every texture and sound
+  CREDITS.md                                  origin of every texture and sound
 ```
+
+Name, author, version, date and info of the manifest come from `005_Parameter/<id>_information_file.xml` (today's
+information file of the game).
 
 - `<Name>` is the helicopter id used today (`helicopter_name`, PlayerPrefs keys like
   `SavedSetting____Logo600SE_V3____...`). It must never change.
@@ -81,6 +85,11 @@ Logo600SE_V3/
   pack root (expected: 180° about Unity Y). **[V1]**
 - Note: the line "location, unity, left handed" in today's `rotor_export_info.txt` actually contains the physics
   (right-handed) value; that is the value that was copied into `posLH`.
+- Scale: some `.blend` files are modelled larger than the game uses them (OH-6: 5×, the old "scale 0.2"). The scene
+  property `hh_scale` (default 1) holds the factor. The GLB stays in Blender units and the manifest carries `<scale>`
+  for the loader's root node; `posLH` and the mechanics positions and lengths are multiplied by it. Verified with
+  `OH-6.blend` (`hh_scale = 0.2`): main rotor (0, 0.189, 0) and tail rotor oriLH (-90, 0, 0) equal
+  `OH-6_parameter_file.xml`.
 
 Example, computed from `Logo600SE_V3.blend`:
 
@@ -123,7 +132,14 @@ Skipped by the exporter (nothing is deleted from the `.blend`):
 - the point empties of the mechanics (`Points`, `Points.001`): used only to compute the kinematics XML;
 - actions that are not mapped to a channel (e.g. `ConnectorAction`, `Controller_ROTORAction.001` in Logo600SE_V3).
 
-Curves with geometry (wires, antennas) are exported as meshes. **[V7]**
+Collection instances (e.g. the NexusXR receiver linked from `HoverHere-Heli-Common`) are exported as real objects below
+their instancing empty. The sub-collections `MAINROTOR_MECHANICS_FIXED_EXPORT` / `…_ROTATING_EXPORT` (and the tail
+rotor ones) are listed in the manifest as `fixed` / `rotating` parts of the mechanics group. A collection whose name
+contains `EXPORT` but matches no rule (e.g. `ANIMATION_DOORS_SETUP_001_EXPORT.` with a trailing dot in `OH-6.blend`)
+is reported.
+
+Curves with geometry (wires, antennas) are exported as meshes (verified: 24 curves of `Logo600SE_V3.blend`; the bevel
+profile `BezierCircle_Wire` has no geometry of its own and stays an empty).
 
 ### 5.2 Compatibility hierarchy
 
@@ -152,9 +168,13 @@ that setup (this replaces e.g. the hard-coded "afterburner only in setup 0" in `
 | `hh_light` | Blender light (point/spot) | `position_blinking` (0.5 s on / 1.0 s off), `landing` | `Point Light …` + `Blinking.cs`, `Landing_Lights.cs` |
 | `hh_fx` | empty | `afterburner` (game prefab, +Y = exhaust direction) | `Booster/Afterburner_Left/Right` particle systems |
 | `hh_fx_trigger` | same | `booster` | code that switches the afterburner on |
-| `hh_mirror` | armature of a gear/skid channel | `Y` (mirror plane Blender XZ) | `…_Right Variant.prefab` (scale z −1, rotation 180°) |
 | `hh_material` | material | `rotor_disk_top`, `rotor_disk_bottom`, `rotor_blades`, `rotor_blur` | special shaders/materials (chapter 5.7) |
-| `hh_clip_<channel>` | armature | action name | explicit clip choice when the name rule (5.6) is ambiguous |
+| `hh_clip_<kind>` | armature | action name | explicit clip choice (kinds: `transition`, `deflection`, `rolling`, `steering`, `transition_rear`, `stick_forward`, …, `collective`) |
+| `hh_scale` | scene | factor, default 1 | the old export scale (chapter 4) |
+| `hh_name` | scene | helicopter id | only if the file name cannot be the id (chapter 3) |
+
+The right skid / gear is no longer modelled or marked: if a channel `gear_left` (or `gear_steering_left`) has no
+`gear_right` counterpart, the manifest declares the right side as mirror of the left one (chapter 5.6).
 
 Defaults that make most anchors unnecessary:
 
@@ -205,13 +225,20 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 | special | `…_Transition` | toggle | `Status` |
 | pilot | `Stick_Forward` (override), `Stick_Backward`, `Stick_Left`, `Stick_Right`, `Yaw_Left`, `Yaw_Right`, `Stick_Collective` (additive) | driven | `stick_forward`, …, `collective` |
 
-- Candidate actions of an armature: its active action and its NLA strips (also stashed actions); further actions only
-  via `hh_clip_<channel>`. The existing names already follow the rule (`Setup_001_Armature_Skid_Left_Deflection`,
-  `Setup_003_Armature_Skid_Left_Transition`, `Stick_*`, `Yaw_*`). If a rule matches two actions (OH-6:
-  `Doors_Transition` and `Doors_Transition_002`) the exporter stops and asks for `hh_clip_<channel>`. **[Q2]**
-- Mirroring: for an armature with `hh_mirror` the exporter adds a mirrored copy (right side) with the same clips to the
-  GLB. The copy only exists during the export; in Blender one animation is maintained, as with the Unity variants
-  today. **[V9]**
+- Candidate actions of a channel: the active actions and NLA strips (also stashed actions) of its objects; further
+  actions only via `hh_clip_<kind>`. The kind comes from the action name (`transition`, `deflection`, `rolling` /
+  `rotation`, `steering`, `doorsrear…transition`; pilot: `stick_forward` … `collective`; `opened` / `closed` are end
+  poses and not used). The existing names already follow the rule (`Setup_001_Armature_Skid_Left_Deflection`,
+  `Setup_003_Armature_Skid_Left_Transition`, `Stick_*`, `Yaw_*`). Two actions of the same kind in one channel stop the
+  export until `hh_clip_<kind>` decides. OH-6 doors: only `Doors_Transition_002` is assigned (active action), so it
+  is used. **[Q2]**
+- An action stashed twice in the NLA (OH-6: `Stick_Forward`) is reported; the exporter removes the duplicate glTF
+  channels. A pilot clip that exists in the file but not on the pilot armature (OH-6: `Stick_Right`, active action of
+  the mesh `Skids.003`) is reported as well.
+- Identical channels of several setups (same objects, same clips) are merged into one channel with a setup list.
+- Mirroring: the loader builds the right side from the left channel at load time - it instantiates the channel a
+  second time below a node mirrored at the Blender XZ plane, like today's `…_Right Variant.prefab` (scale z −1,
+  rotation 180°). In Blender only the left side and one animation are maintained. **[V9]**
 - Unity side: glTFast creates legacy `Animation` clips at runtime. Layers via `AnimationState.layer`, additive via
   `AnimationState.blendMode`, driven clips with `speed = 0` and `normalizedTime` set every frame. Toggle clip speed
   follows `landing_gear_main_transition_time_gear` + `…_bay` as the collision detection does. **[V4]**
@@ -220,10 +247,11 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 
 - Principled BSDF with image textures becomes glTF PBR (metallic-roughness). The look changes slightly against the
   current URP/Lit specular-setup materials; Blender becomes the reference.
-- Not exportable: procedural nodes (Bevel, Noise, Bump from noise, Checker, Color Ramp, Mix Shader). In
-  `Logo600SE_V3.blend` this concerns 10 of 76 materials: `Black`, `Hobbywing`, `Hobbywing_Metallic`, `Kugelgelenk`,
-  `Kunstoff_Schwarz.001`, `Kunstoff_Schwarz.005`, `Messing_Motor`, `Schrauben_Schwarz`, `Wire_Tricolor`, `Zahnrad`.
-  Options: bake them (`HelperFiles/Blender/bake_maps/bake.py`) or accept the simplified look. The exporter lists them.
+- Not exportable: procedural nodes (Bevel, Noise, Bump from noise, Checker, Color Ramp, Mix Shader). The exporter
+  only looks at the nodes that feed the Material Output: in `Logo600SE_V3.blend` 8 of 76 materials
+  (`Hobbywing`, `Hobbywing_Metallic`, `Kugelgelenk`, `Kunstoff_Schwarz.001`, `Kunstoff_Schwarz.005`, `Messing_Motor`,
+  `Schrauben_Schwarz`, `Zahnrad`). Options: bake them (`HelperFiles/Blender/bake_maps/bake.py`) or accept the
+  simplified look. The exporter lists them.
 - Switch between procedural and baked look (tested, `HelperFiles/Blender/io_export_helicopter_pack/hh_material_switch.py`):
   a material that has both looks contains two shader nodes whose node name or label is `HH_Procedural` (any shader
   node, e.g. a Principled BSDF or a Mix Shader) and `HH_Baked` (a Principled BSDF with the baked textures). The script
@@ -237,11 +265,18 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 
 ### 5.8 Mechanics
 
-- The two mechanics exporters (`io_export_mainrotor_mechanics_2_hoverhere.py`, `io_export_tailrotor_…`) become
-  modules of the pack exporter. Kept: computing the axes frames from the point empties and writing the kinematics XML
-  (format: `HoverHerePhysics/schema/mechanics.yaml`). Dropped: one OBJ per part, re-parenting, applying transforms.
-- The export itself is read-only. Recomputing the axes frames (it changes the `*_Empty_Axes_*` transforms) becomes a
-  separate button.
+- The two mechanics exporters (`io_export_mainrotor_mechanics_2_hoverhere.py`, `io_export_tailrotor_…`) became the
+  module `hh_mechanics.py` of the pack exporter: it computes the axes frames from the point empties and writes the
+  kinematics XML (format: `HoverHerePhysics/schema/mechanics.yaml`) in memory. Dropped: one OBJ per part,
+  re-parenting, applying transforms.
+- Verified with `Logo600SE_V3.blend`: the computed frames equal the stored `*_Empty_Axes_*` empties (0.0000 mm,
+  0.0000°); the main rotor XML equals the output of the old script on the same file (positions/lengths within
+  4.4e-7 m, rotation matrices within 2.3e-5, the remainder is float32 rounding of the old script); the tail rotor XML
+  equals the committed `Logo600SE_V3_tailrotor_mechanics.xml` (within 4e-7). The committed
+  `Logo600SE_V3_mainrotor_mechanics.xml` is outdated for servo 3 (0.6° arm orientation, 0.03 mm), the next export
+  replaces it.
+- The export itself is read-only. "Update Mechanics Frames" (add-on button) writes the computed frames into the
+  `*_Empty_Axes_*` empties; the scan warns when they differ from the points.
 - The mechanics nodes are placed below `Mainrotor_Mechanics_Model` / `Tailrotor_Mechanics_Model`, relative to
   `MR_Empty_O` / `TR_Empty_O`; the scripts position that node with `posLH`/`oriLH` as today.
 - Consistency check: the rotor empties are authoritative (`Empty_Mainrotor`, z = 0.182387, as in `parameters.yaml`).
@@ -280,8 +315,7 @@ state particles are dropped (the code in `Helicopter_Main.cs` is removed in a la
 
 ## 6 Manifest
 
-XML, like the existing `*_information_file.xml` (read with `XmlSerializer`). Shortened example; the exact schema is
-fixed together with the exporter.
+XML, like the existing `*_information_file.xml`. Excerpt of the generated `Logo600SE_V3_pack.xml` (264 lines):
 
 ```xml
 <?xml version="1.0"?>
@@ -289,38 +323,64 @@ fixed together with the exporter.
   <id>Logo600SE_V3</id>
   <name>Mikado Logo 600 V3 (6S)</name>
   <author>zulu</author>
-  <version>2.1.0</version>
-  <date>2026-12-19</date>
+  <version>2.0</version>
+  <date>31.01.2020</date>
+  <info>Updated 01.09.2021. The LOGO 600 SE is a special version of the LOGO 600 series with a longer tail boom. …</info>
   <license>CC-BY-NC-4.0</license>
-  <info>The LOGO 600 SE is a special version of the LOGO 600 series with a longer tail boom.</info>
+  <generator>HoverHere pack exporter 0.1.0, Blender 5.3.1, 2026-12-19</generator>
+  <source>Logo600SE_V3.blend</source>
+  <scale>1.0</scale>
   <parameter_schema_version>1</parameter_schema_version>
   <model>Logo600SE_V3.glb</model>
-  <parameter_default>Logo600SE_V3_default_parameter.xml</parameter_default>
-  <parameter_geometry>Logo600SE_V3_geometry_parameter.xml</parameter_geometry>
-  <mechanics_mainrotor>Logo600SE_V3_mainrotor_mechanics.xml</mechanics_mainrotor>
-  <mechanics_tailrotor>Logo600SE_V3_tailrotor_mechanics.xml</mechanics_tailrotor>
+  <preview>Logo600SE_V3_preview_image.jpg</preview>
+  <parameter_files>
+    <file default="true">Logo600SE_V3_parameter_file.xml</file>
+    <file>Logo600SE_V3_parameter_file_12S_Setup.xml</file>
+  </parameter_files>
+  <geometry_parameter>Logo600SE_V3_geometry_parameter.xml</geometry_parameter>
+  <groups>                                   <!-- always visible; root = top node of the group in the GLB -->
+    <group role="fuselage" collection="FUSELAGE_EXPORT"> <root>Empty_Hull</root> … </group>
+    <group role="mainrotor" collection="MAINROTOR_EXPORT" origin="Empty_Mainrotor"> <root>Empty_Mainrotor</root> </group>
+    <group role="mainrotor_mechanics" collection="MAINROTOR_MECHANICS_EXPORT+MAINROTOR_MECHANICS_EXPORT_OBJECTS"
+           origin="MR_Empty_O" mechanics="Logo600SE_V3_mainrotor_mechanics.xml">
+      <root>MR_Empty_Axes_A0</root> … <fixed>MR_Mairotor_Mechanics_001 - Servo_SAVOEX_SB_2271SG-3.002</fixed> … <rotating>MR_Empty_O</rotating> …
+    </group>
+    …
+  </groups>
+  <canopy_materials> <material slot="A">Canopy_A</material> <material slot="A">Canopy_A.001</material> </canopy_materials>
   <setups>
-    <setup id="000" name="Standard">
-      <node>Canopy</node> <node>Canopy_Gummi</node> <node>Fin_rear_large</node> <!-- … -->
-      <channel>gear_left_setup_000</channel> <channel>gear_right_setup_000</channel>
+    <setup id="000" collection="SETUP_000_EXPORT">
+      <root>Canopy</root> …
+      <channel>gear_left_1</channel> <channel>gear_right_1</channel>
+      <texture slot="A" map="color">setups/000/Logo600SE_V3_Canopy_000_A.png</texture>
     </setup>
-    <setup id="003" name="Retractable skids"> <!-- … --> </setup>
+    …
   </setups>
   <channels>
-    <channel id="gear_left_setup_000" role="gear_left" node="Setup_001_Armature_Skid_Left">
-      <clip action="Setup_001_Armature_Skid_Left_Deflection" kind="driven" input="Wheel_Deflection" layer="0" blend="override"/>
+    <channel id="gear_left_2" role="gear_left" setups="003" collections="SKIDS_LEFT_SETUP_003_EXPORT">
+      <root>Setup_003_Armature_Skid_Left_Retractable</root>
+      <root>Logo600SE_V3_Setup_000_Armature_Skid_Left.001</root>
+      <clip animation="Setup_003_Armature_Skid_Left_Transition" kind="transition" input="Wheel_Status" mode="toggle" layer="0" blend="override" />
+      <clip animation="Setup_003_Armature_Skid_Left_Deflection" kind="deflection" input="Wheel_Deflection" mode="driven" layer="1" blend="additive" />
     </channel>
-    <channel id="gear_right_setup_000" role="gear_right" mirror_of="gear_left_setup_000"/>
+    <channel id="gear_right_2" role="gear_right" setups="003" mirror_of="gear_left_2" mirror_plane="blender_xz" />
+    …
   </channels>
+  <anchors />                                <!-- objects with hh_ properties -->
+  <lights />                                 <!-- Blender lights with hh_light -->
 </stru_helicopter_pack>
 ```
 
+Objects that are in no setup and no channel are always visible; setup objects are only visible in their setups.
+
 ## 7 Parameters
 
-- Load order: schema defaults → `<Name>_default_parameter.xml` (hand-tuned) → `<Name>_geometry_parameter.xml`
-  (generated, wins for geometry keys) → the user's saved parameter set.
-- Generated keys: `posLH`/`oriLH` of `mainrotor`, `tailrotor`, `propeller`, `booster`. This removes the copy step
-  from `rotor_export_info.txt`. Contact points of skids/gear stay hand-tuned for now (possible later from empties).
+- Load order: schema defaults → `<Name>_parameter_file.xml` (hand-tuned, default set of the manifest) →
+  `<Name>_geometry_parameter.xml` (generated, wins for geometry keys) → the user's saved parameter set.
+- Generated keys: `posLH`/`oriLH` of `mainrotor`, `tailrotor`, `propeller` (rounded to 0.1 µm / 0.0001°). This
+  removes the copy step from `rotor_export_info.txt`. `booster.oriLH` uses another Euler order (B123) and follows when
+  a helicopter with booster empty can be checked. Contact points of skids/gear stay hand-tuned for now. The scan
+  compares the generated values with every `<Name>_parameter_file*.xml` in `005_Parameter` and reports differences.
 - Geometry keys (decision Q4) always come from the pack: they get a schema flag in `parameters.yaml` (like the
   existing `player_pref`), are shown read-only in the in-game parameter menu and are not taken from saved user sets.
   So a saved set can never keep an outdated `posLH`.
@@ -331,24 +391,42 @@ fixed together with the exporter.
 
 ## 8 Exporter (Blender)
 
-New add-on `HelperFiles/Blender/io_export_helicopter_pack/io_export_hoverhere_pack.py`; the old exporters stay until
-the new path has reached parity.
+Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.1.0, usage in its `README.md`); the old exporters
+stay until the new path has reached parity.
 
-- Output: the pack folder (default `../004_Pack/<Name>/` next to `002_3D_Model`, configurable), not the Unity project.
+| File | Content |
+|---|---|
+| `__init__.py` | add-on: File > Export > HoverHere Pack, sidebar panel "HoverHere" (Check Helicopter, Export, Procedural / Baked, Update Mechanics Frames) |
+| `run_hh_pack.py` | headless: `blender -b <file>.blend -P run_hh_pack.py -- report` or `-- export [--out <dir>]` |
+| `hh_scan.py` | read-only scan: groups, setups, channels, clips, anchors, materials, paths, skinning, report |
+| `hh_mechanics.py`, `hh_params.py` | kinematics XML, geometry XML, comparison with the parameter files |
+| `hh_gltf.py`, `hh_manifest.py`, `hh_pack.py` | GLB export and check, manifest, pack folder |
+| `hh_material_switch.py`, `hh_common.py` | procedural/baked switch, names and conversions |
+
+- Output: the pack folder (default `<repository>/004_Pack/<Name>/`, configurable), not the Unity project. A previous
+  pack of the same helicopter is replaced; any other non-empty folder is refused.
 - glTF settings: GLB, +Y up, apply modifiers, custom properties (extras), punctual lights, materials, images in their
-  original format, animations as actions merged by action name, only mapped actions, skins with 4 influences,
-  no cameras, no compression for now (later meshopt / KTX2).
-- No permanent change of the scene: hidden collections are exported without unhiding them, temporary objects
-  (mirrored skids, curve meshes) are removed afterwards, the file is not saved.
-- Also runs headless: `blender -b <file>.blend -P io_export_hoverhere_pack.py -- --out <dir>` (batch re-export of all
-  helicopters, like `HelperFiles/Blender/render/run_render_heli.bat`).
+  original format, animations as actions merged by action name (per armature, `export_anim_single_armature` off,
+  slid to frame 0), skins with 4 influences, no cameras, no tangents (they produced validator errors on degenerate
+  UVs; glTFast computes them), no compression for now (later meshopt / KTX2).
+- No permanent change of the scene, the file is not saved. Temporary during the export: a collection that holds all
+  exported objects (so hidden collections need no unhiding), local copies of collection instances, detached actions
+  of objects outside channels, the baked material look.
+- After the export the GLB is checked against the manifest (every referenced node and clip exists), duplicate
+  animation channels are removed and the report lists all files.
 - Validation, reported in the console and the operator report:
-  - error: two actions match one clip rule; a setup references a missing collection; a material with only one of
-    `HH_Procedural` / `HH_Baked`, or an `HH_Baked` that is no Principled BSDF;
-  - warning: procedural material nodes; more than 4 bone influences; mechanics origin ≠ rotor empty (> 0.1 mm);
-    missing textures; absolute paths or paths leaving the repository (links into `HoverHere-Heli-Common` are allowed,
-    Blender's own asset libraries such as the essentials brushes are ignored); packed images (licence check);
-    texture > 4096 px.
+  - error: two actions of the same clip kind in one channel; a missing origin empty, mechanics point or library; a
+    material with only one of `HH_Procedural` / `HH_Baked`, or an `HH_Baked` that is no Principled BSDF;
+  - warning: unrecognised `*EXPORT*` collection names; procedural material nodes; more than 4 bone influences;
+    mechanics origin ≠ rotor empty (> 0.1 mm) or axes empties ≠ points; geometry ≠ parameter files; actions stashed
+    twice; pilot clips that are not on the pilot armature; missing textures; absolute paths or paths leaving the
+    repository (links into `HoverHere-Heli-Common` are allowed, Blender's own asset libraries are ignored);
+  - info: packed images (licence check), actions that are not exported, collection instances.
+- Test results 2026-12-19 (Blender 5.3.1): `Logo600SE_V3` → 15 files, 32 MB GLB in 3 s; `OH-6` (hh_scale 0.2) →
+  26 MB GLB with pilot, doors and 8 clips. Khronos glTF Validator 2.0.0-dev.3.10: 0 errors for both (warnings: normal
+  maps without tangents, skinned meshes below their armature, the 16-bit PNG `Scorpion_001.png`). Re-import into an
+  empty Blender: all 175 objects of Logo600SE_V3, world positions within 1 µm, orientations of rotor empties and
+  mechanics axes exact, NexusXR at the place of its instance.
 
 ## 9 Unity loader (overview)
 
@@ -386,9 +464,10 @@ the new path has reached parity.
 - All paths in a `.blend` are relative; textures lie next to the `.blend` (`//<file>`). `Logo600SE_V3.blend` and
   `NexusXR.blend` were converted on 2026-12-19 (absolute `D:\…`, `F:\…`, `C:\Temp\…` paths and paths leaving the
   repository replaced by `//<file>`; backups `LOGO600SE_V3_backup_20261219.blend`, `NexusXR_backup_20261219.blend`).
-  Still missing next to `Logo600SE_V3.blend`: `mesh_Fuselage_normal.png`, `Logo600SE_V3_Tailrotor_yellow_tip.png`
-  (and the unused `Logo600SE_V3_Fuselage_AO.png`); next to `NexusXR.blend`: `Nexus_XR_Normal.exr`. The other
-  Logo600SE_V3 textures are stand-ins copied from the Unity project until the originals arrive.
+  Still missing next to `Logo600SE_V3.blend`: the unused `Logo600SE_V3_Fuselage_AO.png` and the setup 004 canopy
+  texture `Logo600SE_V3_Canopy_004_A.png` (exists in the Unity project). Several Logo600SE_V3 textures are stand-ins
+  copied from the Unity project until the originals arrive. `OH-6.blend`: none of its textures lie next to the file
+  yet, and the rotor disk images still point into the old Unity project (`//..\..\Git\…`).
 - `NexusXR.blend` still references the images `HP0157.0114-GRY*` (from a former folder `Meshy_AI`, probably
   manufacturer product images). No material uses them; they must not be added to the public repository.
 - Every repository has `LICENSE.txt` (CC BY-NC 4.0 legal code), a licence section in `README.md` and `CREDITS.md`,
@@ -397,34 +476,43 @@ the new path has reached parity.
 
 ## 12 Verification items (pilot: Logo600SE_V3)
 
-| Id | Check |
-|---|---|
-| V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation |
-| V2 | Canopy texture swap with the `T` key for setups 000–004 |
-| V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) |
-| V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter |
-| V5 | Transparency and sorting of canopy, blades and blur |
-| V6 | Pilot skinning with 4 influences (OH-6) |
-| V7 | Bezier wires and antennas arrive as meshes |
-| V8 | Load time, memory (`Logo600SE_V3_AO.png` is 9.5 MB) and VR draw calls |
-| V9 | Mirrored skid equals the current `…_Right Variant` |
-| V10 | glTFast shaders survive shader stripping in a player build |
+| Id | Check | Status |
+|---|---|---|
+| V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation | Unity |
+| V2 | Canopy texture swap with the `T` key for setups 000–004 | Unity |
+| V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | XML verified (chapter 5.8), motion in Unity |
+| V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Unity |
+| V5 | Transparency and sorting of canopy, blades and blur | Unity |
+| V6 | Pilot skinning with 4 influences (OH-6) | exported, look in Unity |
+| V7 | Bezier wires and antennas arrive as meshes | done (Blender re-import) |
+| V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | Unity |
+| V9 | Mirrored skid equals the current `…_Right Variant` | Unity |
+| V10 | glTFast shaders survive shader stripping in a player build | Unity |
+| V11 | The 16-bit PNG `Scorpion_001.png` loads (convert to 8 bit when baking) | Unity |
 
 ## 13 Decisions and open questions
 
 | Id | Question | Status |
 |---|---|---|
 | Q1 | Pilot figure: option 1, 2 or 3 of chapter 5.9? | open |
-| Q2 | OH-6 doors: which action is used, `Doors_Transition` or `Doors_Transition_002`? | open, checked when OH-6 is converted |
+| Q2 | OH-6 doors: which action is used, `Doors_Transition` or `Doors_Transition_002`? | exporter takes the assigned `Doors_Transition_002`; confirm |
 | Q3 | Mechanics origin: `Empty_Mainrotor` (0.182387) or `MR_Empty_O` (0.182)? | `Empty_Mainrotor` is correct (chapter 5.8) |
 | Q4 | May the user's saved parameter set override geometry parameters from Blender? | no, always from the pack, read-only in the menu (chapter 7) |
 | Q5 | Licence for own models, textures and sounds in the packs | CC BY-NC 4.0 (the game code stays GPLv3; packs are separate data) |
 | Q6 | `Armature_WELLE` (17 bones, in no collection) | not needed, ignored (chapter 5.1) |
+| Q7 | OH-6 tail rotor: `OH-6.blend` gives z = −0.06574, `OH-6_parameter_file.xml` has −0.062 (3.7 mm) | open |
+| Q8 | Logo600SE_V3 servo 3: the `.blend` differs from the committed `…_mainrotor_mechanics.xml` (0.6°) - is the `.blend` right? | open |
+
+Found in `OH-6.blend` (to fix in Blender before converting OH-6): `hh_scale = 0.2` is not set yet; collection name
+`ANIMATION_DOORS_SETUP_001_EXPORT.` (trailing dot); `Stick_Forward` twice in the NLA of `Animation_Pilot`;
+`Stick_Right` is the active action of `Skids.003` instead of being on the pilot armature; four meshes the glTF
+exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`).
 
 ## 14 Steps
 
 1. Review of this specification; Q1 (pilot) is needed before OH-6, not before Logo600SE_V3.
-2. Exporter for Logo600SE_V3 → pack in `004_Pack`.
+2. Exporter for Logo600SE_V3 → pack in `004_Pack` – **done (add-on 0.1.0)**; lights, audio anchors and the transfer
+   of the Unity lights/audio positions into the `.blend` follow with the loader.
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight.
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
 5. Repositories, releases, catalog, first-start download.
