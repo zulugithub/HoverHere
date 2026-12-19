@@ -29,6 +29,10 @@ unity_only:
     - "helicopter/pinned_parameters"
     - "helicopter/visual_effects/mainrotor_idle_deformation"
     - "helicopter/visual_effects/mainrotor_running_deformation"
+    - "helicopter/visual_effects/mainrotor_blur"
+    - "helicopter/visual_effects/tailrotor_blur"
+    - "helicopter/visual_effects/propeller_blur"
+    # the old blur parameters (no longer used by the application, still in older parameter files)
     - "helicopter/visual_effects/mainrotor_blur_transparency"
     - "helicopter/visual_effects/mainrotor_blur_n_blades"
     - "helicopter/visual_effects/mainrotor_blur_rpm_factor"
