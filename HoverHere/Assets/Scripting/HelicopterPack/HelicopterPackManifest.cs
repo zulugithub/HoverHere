@@ -101,7 +101,10 @@ namespace HoverHere.HelicopterPack
         [XmlText] public string file;
     }
 
-    /// <summary>Always visible group (fuselage, rotors, mechanics, ...); roots are the top glTF nodes of the group, origin its reference empty.</summary>
+    /// <summary>
+    /// Always visible group (fuselage, rotors, mechanics, ...); roots are the top glTF nodes of the group, origin its reference empty.
+    /// A blur group lists the objects shown at low rpm and replaced by the blur at speed (low_rpm, tag collection &lt;ROTOR&gt;_LOW_RPM_EXPORT).
+    /// </summary>
     public class PackGroup
     {
         [XmlAttribute] public string role;
@@ -111,6 +114,7 @@ namespace HoverHere.HelicopterPack
         [XmlElement("root")] public List<string> roots = new List<string>();
         [XmlElement("fixed")] public List<string> fixed_parts = new List<string>();
         [XmlElement("rotating")] public List<string> rotating_parts = new List<string>();
+        [XmlElement("low_rpm")] public List<string> low_rpm = new List<string>();
     }
 
     public class PackCanopyMaterial

@@ -76,6 +76,11 @@ def base_name(name):
     return head if dot and tail.isdigit() else name
 
 
+def low_rpm_collection(rotor_collection):
+    """Tag collection of the objects the rotor blur replaces at speed: MAINROTOR_EXPORT -> MAINROTOR_LOW_RPM_EXPORT."""
+    return rotor_collection.replace('_EXPORT', '_LOW_RPM_EXPORT')
+
+
 def pos_lh(v):
     """Blender world position -> physics posLH (right handed, x forward, y up, z right)."""
     return (v.x, v.z, -v.y)

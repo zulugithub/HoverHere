@@ -157,6 +157,7 @@ class Scan:
         scene_colls = list(bpy.context.scene.collection.children_recursive)
         names = {c.name for c in scene_colls}
         known = {}
+        low_rpm = {}   # tag collection -> role of the blur group
         for role, coll, origin in hc.PARTS:
             if coll in names:
                 known[coll] = Group(role, [coll], origin)
@@ -165,6 +166,8 @@ class Scan:
                 known[coll] = Group(role, [coll], empty)
             if blur_coll in names:
                 known[blur_coll] = Group(role + '_blur', [blur_coll], blur_empty)
+            if hc.low_rpm_collection(coll) in names:
+                low_rpm[hc.low_rpm_collection(coll)] = role + '_blur'
         mech_sub = {}
         for role, prefix, colls in hc.MECHANICS:
             present = [c for c in colls if c in names]
@@ -189,7 +192,7 @@ class Scan:
             if m:
                 role = dict(hc.CHANNEL_COLLECTIONS)[m.group(1)]
                 channel_colls.append((c, role, m.group(2)))
-        recognized = set(known) | set(mech_sub) | {c.name for c, _, _ in channel_colls}
+        recognized = set(known) | set(mech_sub) | set(low_rpm) | {c.name for c, _, _ in channel_colls}
 
         for c in scene_colls:
             if c.name not in recognized and 'EXPORT' in c.name.upper():
@@ -234,6 +237,24 @@ class Scan:
                     g.objects.remove(n)
                 else:
                     owner[n] = g
+
+        # tag collections <ROTOR>_LOW_RPM_EXPORT: objects shown at low rpm that the blur replaces at speed; they are linked
+        # additionally and exported by their own collection (rotor, mechanics, fuselage)
+        exported = {n for g in self.groups + list(self.setups.values()) for n in g.objects} | \
+                   {n for ch in self.channels for n in ch.objects}
+        for tag, blur_role in low_rpm.items():
+            blur = next((g for g in self.groups if g.role == blur_role), None)
+            objs = _unique(self._owned(bpy.data.collections[tag], recognized))
+            if blur is None:
+                self.issues.warning('collections', '%s is ignored: there is no %s' % (tag, blur_role.upper() + '_EXPORT'))
+                continue
+            for n in objs:
+                if n not in exported:
+                    self.issues.warning('collections', '%r is in %s but in no exported collection - link it into its rotor '
+                                        'or mechanics collection as well' % (n, tag))
+            blur.subgroups['low_rpm'] = [n for n in objs if n in exported]
+            if not blur.subgroups['low_rpm']:
+                self.issues.info('collections', '%s is empty' % tag)
 
     def _owned(self, coll, recognized):
         """Exported objects of a collection, including child collections that are not recognised collections themselves."""
@@ -556,6 +577,9 @@ class Scan:
             sub = ''.join(' | %s: %d' % (k, len(v)) for k, v in g.subgroups.items())
             add('  %-22s %-46s origin=%-22s objects=%3d roots=%d%s' % (g.role, '+'.join(g.collections), g.origin or '-',
                                                                      len(g.objects), len(g.roots), sub))
+        for g in self.groups:
+            if g.subgroups.get('low_rpm'):
+                add('  %-22s low rpm (replaced by the blur at speed): %s' % (g.role, ', '.join(g.subgroups['low_rpm'])))
         add('ROTORS (physics parameters, right handed)')
         for role, r in self.rotors.items():
             add('  %-10s %-16s posLH=(%s)  oriLH=(%s)' % (role, r['empty'], ', '.join(hc.fmt(v, 6) for v in r['posLH']),

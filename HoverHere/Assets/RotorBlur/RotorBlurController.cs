@@ -113,6 +113,24 @@ namespace HoverHere.RotorBlur
             set => lowRpmGeometryThreshold = Mathf.Max(0f, value);
         }
 
+        /// <summary>
+        /// Replaces the Low-RPM Geometry of the inspector at runtime (helicopter packs). Before the first activation only the list is
+        /// set; an initialized controller gives the previous objects their materials back and prepares the new ones.
+        /// </summary>
+        public void SetLowRpmObjects(IEnumerable<GameObject> objects)
+        {
+            ReleaseLowRpmMaterials();
+            foreach (GameObject obj in lowRpmObjects)
+            {
+                if (obj != null)
+                    obj.SetActive(true);
+            }
+
+            lowRpmObjects = new List<GameObject>(objects);
+            if (_initialized)
+                InitializeLowRpmMaterials();
+        }
+
         [Header("Low-RPM Dither Material")]
         [SerializeField] private Material lowRpmDitherMaterial;
 

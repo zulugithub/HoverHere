@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1512429172544856690
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9190867598865965005}
+  - component: {fileID: 3845822498818462980}
+  m_Layer: 0
+  m_Name: Rotor_Blur
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9190867598865965005
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1512429172544856690}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3845822498818462980
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1512429172544856690}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25f559477d10f7947a7837e4a7301654, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HoverHere.RotorBlur.RotorBlurController
+  bladeName: Rotor_Blade
+  bladeBoundName: Rotor_Blade_Bound
+  hubName: Rotor_Hub
+  hubBoundName: Rotor_Hub_Bound
+  lowRpmObjects: []
+  lowRpmGeometryThreshold: 50
+  lowRpmDitherMaterial: {fileID: 2100000, guid: 739c078ebc380c04497682b1fe1c37f8,
+    type: 2}
+  boundRotorBladesBlurMaterial: {fileID: 2100000, guid: 0f36dd01cbb7ed047a5b0419a4358b1a,
+    type: 2}
+  sourceRotorBladesBlurMaterial: {fileID: 2100000, guid: 47151f8c023072048aabe8fc9ff096e6,
+    type: 2}
+  bladeBoundSortingOrder: 0
+  boundRotorHubBlurMaterial: {fileID: 2100000, guid: 3e52fa40875ccf24cb22777d87625e6d,
+    type: 2}
+  sourceRotorHubBlurMaterial: {fileID: 2100000, guid: 6fe7090d520055441a1eaba98727e38f,
+    type: 2}
+  hubBoundSortingOrder: 1
+  captureLayerName: RotorCapture
+  bladeTextureSize: 4096
+  hubTextureSize: 2048
+  colorRTFormat: 2
+  renderDepth: 1
+  controlClipping: 1
+  clippingDivisor: 1.4
+  receiveSceneShadows: 1
+  captureRendererIndex: 1
+  shadowCasterLayers:
+    serializedVersion: 2
+    m_Bits: 1
+  innerBoreRadius: 0.5
+  deformationChangeThreshold: 0.01
+  rotor_rotation_angle_phi: 0
+  rpm: 550
+  flap_A_deg: 0
+  flap_B_deg: 0
+  cone_angle_deg: 0
+  blade_angle_deg: 8
+  automaticSpreading: 0
+  rpmFadeStart: 150
+  rpmFadeEnd: 500
+  initialBladeSpreadDeg: 30
+  initialBladeSpreading: 30
+  initialBladeSigma: 0.35
+  initialBladeTransparency: 0.95
+  initialHubSpreadDeg: 30
+  initialHubSpreading: 30
+  initialHubSigma: 0.35
+  initialHubTransparency: 0.95
+  bladeCount: 2
+  bladeSpreadSamples: 81
+  bladeSpreadDeg: 178
+  bladeSpreading: 23
+  bladeSigma: 0.245
+  overrideBladeBaseColor: 1
+  bladeBaseColorOverride: {r: 0.8679245, g: 0.8679245, b: 0.8679245, a: 1}
+  overrideBladeSpecColor: 1
+  bladeSpecColorOverride: {r: 0.1254902, g: 0.1254902, b: 0.1254902, a: 1}
+  overrideBladeSpecIntensity: 1
+  bladeSpecIntensityOverride: 2500
+  overrideBladeSpecSharpness: 1
+  bladeSpecSharpnessOverride: 25000
+  overrideBladeSpecThreshold: 1
+  bladeSpecThresholdOverride: 50
+  overrideBladeSmoothness: 1
+  bladeSmoothnessOverride: 1
+  overrideBladeDiffuseStrength: 1
+  bladeDiffuseStrengthOverride: 3
+  overrideBladeAmbientStrength: 1
+  bladeAmbientStrengthOverride: 0.4
+  overrideBladeEnvReflectionIntensity: 1
+  bladeEnvReflectionIntensityOverride: 0
+  bladeTransparency: 0.973
+  hubCount: 1
+  hubSpreadSamples: 27
+  hubSpreadDeg: 174
+  hubSpreading: 31
+  hubSigma: 0.385
+  overrideHubBaseColor: 1
+  hubBaseColorOverride: {r: 0.38993704, g: 0.38993704, b: 0.38993704, a: 1}
+  overrideHubMetallic: 1
+  hubMetallicOverride: 1
+  overrideHubSmoothness: 1
+  hubSmoothnessOverride: 0.5
+  hubSpecularHighlights: 1
+  hubEnvironmentReflections: 1
+  hubTransparency: 0.96
+  bypassDepthTexture: 0
+  logProjectionDebug: 0
+  diagnosticLogIntervalSec: 2
+  showColorRtPreview: 0

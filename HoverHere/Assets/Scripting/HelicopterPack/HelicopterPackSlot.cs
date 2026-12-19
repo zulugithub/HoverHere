@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using HoverHere.RotorBlur;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace HoverHere.HelicopterPack
 {
@@ -26,13 +29,19 @@ namespace HoverHere.HelicopterPack
     //   <Rotor>_Model/<id>_<Rotor>                   rotor (exactly one child, Helicopter_Rotor uses GetChild(0) and GetChild(1))
     //   Motor_Model/<id>_Motor, Maingear_Model/<id>_Maingear
     //   <Rotor>_Mechanics_Model/<id>_<Rotor>_<Part>  one node per mechanics part, plus <id>_<Rotor>_Mechanics_Fixed / _Mechanics_Rotating
+    //   <Rotor>_Blur                                 RotorBlurController (game template) with the blur meshes and the low-rpm objects of the pack
     // Existing containers of the scene model are kept with their components (rotor trigger boxes, ...); their old geometry goes into an
-    // inactive holder and comes back with Restore(). Pack nodes without a place yet (blur geometry) stay in the inactive Pack_Source.
+    // inactive holder and comes back with Restore(). The scene model's <Rotor>_Blur is replaced as a whole and also waits in the holder.
     // ##################################################################################
     public sealed class HelicopterPackSlot
     {
         public const string holder_name = "Scene_Model_Replaced_By_Pack";
         public const string source_name = "Pack_Source";
+        public const string blur_template = "HelicopterPack/Rotor_Blur"; // Resources: RotorBlurController with the blur materials
+        // RotorBlurController was tuned with blur meshes imported by UnityGLTF (glTF z mirrored, identity transforms below the blur root); it
+        // applies flapping tilt, cone and pitch in the frame of these meshes. glTFast mirrors x instead: the same mesh turned by 180 deg about
+        // the shaft (+Y of the blur root). This turn restores the frame the controller expects (the blur content moves by half a revolution).
+        public static readonly Quaternion blur_frame_correction = Quaternion.Euler(0f, 180f, 0f);
 
         // The old mechanics parts were exported in the frame of their axes empty, Blender (x, y, z) -> Unity (x, y, -z); glTF and glTFast give
         // (-x, z, -y). The node the scripts move is therefore the axes empty turned by this fixed rotation (180 deg about (0, 1, -1)).
@@ -50,6 +59,7 @@ namespace HoverHere.HelicopterPack
         private Transform holder;
         private readonly List<(Transform node, Transform parent, int index)> moved = new List<(Transform, Transform, int)>();
         private readonly List<GameObject> created = new List<GameObject>();
+        private readonly Dictionary<string, Transform> part_of_axes_empty = new Dictionary<string, Transform>();
 
         private HelicopterPackSlot(LoadedHelicopterPack pack, Transform slot)
         {
@@ -123,6 +133,11 @@ namespace HoverHere.HelicopterPack
                 Bind_Mechanics(role, container, id + "_" + rotor + "_", prefix, pose);
             }
 
+            // after the mechanics: the low-rpm objects are mechanics parts
+            Bind_Blur("mainrotor_blur", "Mainrotor_Blur", rest.mainrotor);
+            Bind_Blur("tailrotor_blur", "Tailrotor_Blur", rest.tailrotor);
+            Bind_Blur("propeller_blur", "Propeller_Blur", rest.propeller);
+
             source.gameObject.SetActive(false);
         }
 
@@ -192,8 +207,82 @@ namespace HoverHere.HelicopterPack
                 part.SetPositionAndRotation(node.position, node.rotation * part_frame_correction);
                 foreach (Transform child in children)
                     child.SetParent(part, true);
+                part_of_axes_empty[root_name] = part;
             }
             container.SetLocalPositionAndRotation(saved.position, saved.rotation);
+        }
+
+        /// <summary>
+        /// Replaces the scene model's &lt;Rotor&gt;_Blur by a RotorBlurController from the game template with the blur meshes of the pack.
+        /// The controller is configured in the inactive holder; Awake/Initialize run when it is put into the slot.
+        /// </summary>
+        private void Bind_Blur(string role, string blur_name, Pose rest)
+        {
+            PackGroup group = Pack.Manifest.Group(role);
+            if (group == null)
+                return;
+            RotorBlurController template = Resources.Load<RotorBlurController>(blur_template);
+            if (template == null)
+                throw new InvalidOperationException("Resources/" + blur_template + " is missing");
+
+            Transform scene_blur = Slot.Find(blur_name);
+            int index = scene_blur != null ? scene_blur.GetSiblingIndex() : Slot.childCount;
+            if (scene_blur != null)
+            {
+                moved.Add((scene_blur, Slot, index));
+                scene_blur.SetParent(holder, false);
+            }
+
+            RotorBlurController blur = Object.Instantiate(template, holder, false);
+            blur.name = blur_name;
+            created.Add(blur.gameObject);
+            blur.transform.SetLocalPositionAndRotation(rest.position, rest.rotation); // the holder has the frame of the slot
+
+            // the controller finds its meshes by name: Rotor_Blade, Rotor_Blade_Bound, Rotor_Hub, Rotor_Hub_Bound (".001" of Blender dropped)
+            foreach (string root_name in group.roots)
+            {
+                Transform root = Pack.Node(root_name);
+                if (root == null)
+                    continue;
+                var nodes = new List<Transform>();
+                if (root_name == group.origin)
+                    foreach (Transform child in root)
+                        nodes.Add(child);
+                else
+                    nodes.Add(root);
+                foreach (Transform node in nodes)
+                {
+                    node.SetParent(blur.transform, true);
+                    node.SetLocalPositionAndRotation(blur_frame_correction * node.localPosition, blur_frame_correction * node.localRotation);
+                    node.name = Base_Name(node.name);
+                }
+            }
+
+            var low_rpm = new List<GameObject>();
+            foreach (string node_name in group.low_rpm)
+            {
+                Transform node = part_of_axes_empty.TryGetValue(node_name, out Transform part) ? part : Pack.Node(node_name);
+                if (node != null)
+                    low_rpm.Add(node.gameObject);
+            }
+            blur.SetLowRpmObjects(low_rpm);
+
+            blur.transform.SetParent(Slot, false);
+            blur.transform.SetSiblingIndex(Mathf.Min(index, Slot.childCount - 1));
+        }
+
+        /// <summary>Name without Blender's duplicate suffix: "Rotor_Blade.001" -> "Rotor_Blade".</summary>
+        private static string Base_Name(string node_name)
+        {
+            int dot = node_name.LastIndexOf('.');
+            if (dot <= 0 || dot == node_name.Length - 1)
+                return node_name;
+            for (int i = dot + 1; i < node_name.Length; i++)
+            {
+                if (!char.IsDigit(node_name[i]))
+                    return node_name;
+            }
+            return node_name.Substring(0, dot);
         }
 
         /// <summary>The container of the scene model (its old children go into the holder) or a new one; it is put into its rest pose.</summary>

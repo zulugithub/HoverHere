@@ -324,7 +324,8 @@ public static class HelicopterPackDevMenu
     // ##################################################################################
     // V3 (pack shown in the scene slot, switch simulation/gameplay/helicopter_packs on): the geometry of each pack part in the frame of the
     // node the scripts move, against the old part of the scene model (now in the holder) in its frame. Equal bounds mean that the part
-    // frames of the pack fit the kinematics of the scripts. Rotor, motor and main gear: in the frame of their container.
+    // frames of the pack fit the kinematics of the scripts. Rotor, motor and main gear: in the frame of their container; blur meshes: in
+    // the frame of the blur root. Also lists the objects the scene model hides and whether the pack shows them.
     // ##################################################################################
     [MenuItem(menu + "V3 Report (Pack In Scene Slot)")]
     private static void V3_Menu()
@@ -376,7 +377,55 @@ public static class HelicopterPackDevMenu
             Transform wrapper = container.GetChild(0);
             Compare(container_name + "/" + wrapper.name, wrapper, holder.Find(wrapper.name), true);
         }
+        foreach (string blur_name in new[] { "Mainrotor_Blur", "Tailrotor_Blur", "Propeller_Blur" })
+        {
+            // blur meshes in the frame of the blur root (the old <Rotor>_Blur waits in the holder)
+            Transform blur = slot.Find(blur_name);
+            Transform old_blur = holder.Find(blur_name);
+            if (blur == null || old_blur == null)
+                continue;
+            foreach (Transform child in blur)
+                Compare(blur_name + "/" + child.name, child, old_blur.Find(child.name), true);
+        }
+
+        // objects the scene model hides by hand (e.g. the simple rotor of a helicopter with mechanics) must not be shown by the pack;
+        // the low-rpm objects of the old blur are switched at runtime and are skipped
+        var switched = new HashSet<Transform>();
+        foreach (HoverHere.RotorBlur.RotorBlurController old_controller in holder.GetComponentsInChildren<HoverHere.RotorBlur.RotorBlurController>(true))
+        {
+            SerializedProperty list = new SerializedObject(old_controller).FindProperty("lowRpmObjects");
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue is GameObject switched_object)
+                    switched.Add(switched_object.transform);
+            }
+        }
+        foreach (Transform node in holder.GetComponentsInChildren<Transform>(true))
+        {
+            if (node == holder || node.gameObject.activeSelf || switched.Contains(node) || node.GetComponentsInChildren<Renderer>(true).Length == 0)
+                continue;
+            Transform counterpart = Pack_Counterpart(slot, holder, node.name);
+            int shown = 0;
+            if (counterpart != null)
+            {
+                foreach (Renderer renderer in counterpart.GetComponentsInChildren<Renderer>(false))
+                    shown += renderer.enabled ? 1 : 0;
+            }
+            report.AppendFormat("  hidden in the scene model: {0} -> {1}\n", node.name,
+                counterpart == null ? "no pack node of this name (part of a pack mesh?)" :
+                shown > 0 ? "SHOWN BY THE PACK (" + shown + " renderers)" : "the pack shows nothing");
+        }
         return report.ToString();
+    }
+
+    private static Transform Pack_Counterpart(Transform slot, Transform holder, string node_name)
+    {
+        foreach (Transform node in slot.GetComponentsInChildren<Transform>(true))
+        {
+            if (node.name == node_name && !node.IsChildOf(holder))
+                return node;
+        }
+        return null;
     }
     // ##################################################################################
 }

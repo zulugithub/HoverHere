@@ -2,7 +2,7 @@
 
 Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
 switch (chapter 5.7), the Blender exporter (chapter 8) and the first parts of the Unity loader (chapter 9: loading,
-compatibility hierarchy, switch); blur, audio, lights, textures and animations of the pack follow.
+compatibility hierarchy, switch, rotor blur); audio, lights, strike boxes, textures and animations of the pack follow.
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -110,10 +110,11 @@ Objects are taken from `collection.all_objects`, i.e. child collections (`WORK`,
 | Collection | Content / role | Unity node today (compatibility hierarchy) |
 |---|---|---|
 | `FUSELAGE_EXPORT` | always visible body | `Helicopter_Model/<child>` |
-| `MAINROTOR_EXPORT` + `Empty_Mainrotor` | main rotor (shaft = empty Y axis) | `Mainrotor_Model` |
-| `TAILROTOR_EXPORT` + `Empty_Tailrotor` | tail rotor, or rear rotor of a tandem | `Tailrotor_Model` |
+| `MAINROTOR_EXPORT` + `Empty_Mainrotor` | main rotor (shaft = empty Y axis); with mechanics collections only the empty (see below) | `Mainrotor_Model` |
+| `TAILROTOR_EXPORT` + `Empty_Tailrotor` | tail rotor, or rear rotor of a tandem; with mechanics collections only the empty | `Tailrotor_Model` |
 | `PROPELLER_EXPORT` + `Empty_Propeller` | pusher propeller (AH56 Cheyenne) | `Propeller_Model` |
 | `*_BLUR_EXPORT` + `Empty_*_Blur` | rotor blur geometry | `<Rotor>_Blur` (+ `RotorBlurController`) |
+| `MAINROTOR_LOW_RPM_EXPORT`, `TAILROTOR_LOW_RPM_EXPORT`, `PROPELLER_LOW_RPM_EXPORT` | tag collection: objects shown at low rpm and replaced by the blur at speed, linked additionally (they stay in their own collection) | `lowRpmObjects` of the `RotorBlurController` |
 | `MOTOR_EXPORT` + `Empty_Motor` | motor | `Motor_Model` |
 | `MAINGEAR_EXPORT` + `Empty_Maingear` | main gear | `Maingear_Model` |
 | `MAINROTOR_MECHANICS_EXPORT`, `…_OBJECTS`, `…_FIXED_EXPORT`, `…_ROTATING_EXPORT` + `MR_Empty_O` | swashplate mechanics | `Mainrotor_Mechanics_Model` |
@@ -135,7 +136,11 @@ Skipped by the exporter (nothing is deleted from the `.blend`):
 - actions that are not mapped to a channel (e.g. `ConnectorAction`, `Controller_ROTORAction.001` in Logo600SE_V3).
 
 Visibility in Blender does not matter: helper objects (e.g. the `Controller_*` objects of Logo600SE_V3) are kept out
-of the export by not linking them into an `*_EXPORT` collection. **[Q10]**
+of the export by not linking them into an `*_EXPORT` collection. **[Q10]** The same holds for the simple rotor model
+of a helicopter with mechanics collections: the mechanics show blades and head, so `MAINROTOR_EXPORT` /
+`TAILROTOR_EXPORT` hold only the rotor empty (the scene model had the simple tail rotor switched off by hand;
+Logo600SE_V3: the objects `Mainrotor` and `Tailrotor` were deleted from the `.blend` on 2026-12-19). Helicopters
+without mechanics keep their rotor models there.
 
 Collection instances (e.g. the NexusXR receiver linked from `HoverHere-Heli-Common`) are exported as real objects below
 their instancing empty. The sub-collections `MAINROTOR_MECHANICS_FIXED_EXPORT` / `…_ROTATING_EXPORT` (and the tail
@@ -169,7 +174,18 @@ In the first step the loader (`HelicopterPackSlot`) puts the pack into the slot 
 - A mechanics part node is its axes empty turned by a fixed 180° about (0, 1, −1)/√2: the old OBJ parts were exported
   in the frame of their axes empty (Blender (x, y, z) → Unity (x, y, −z)), glTF and glTFast give (−x, z, −y). The mesh
   stays its child. **[V3]**
-- Nodes without a place yet (blur groups) stay in the inactive glTF scene root `Pack_Source`.
+- Nodes without a place yet (none since the blur, see below) stay in the inactive glTF scene root `Pack_Source`.
+- `<Rotor>_Blur`: the scene model's blur (controller and geometry) waits in the holder. A `RotorBlurController` from
+  the game template `Resources/HelicopterPack/Rotor_Blur` (blur and dither materials, tuned defaults) is configured
+  while inactive: the blur meshes of the group go below it (Blender's `.001` suffix dropped, the controller finds
+  `Rotor_Blade`, `Rotor_Blade_Bound`, `Rotor_Hub`, `Rotor_Hub_Bound` by name), the `low_rpm` nodes of the manifest
+  become its low-rpm objects (`SetLowRpmObjects`), then it is put into the slot and initializes itself. The
+  controller applies flapping tilt, cone and pitch in the frame of these meshes and was tuned with blur meshes
+  imported by UnityGLTF (z mirrored); glTFast mirrors x, i.e. the same mesh turned by 180° about the shaft, so the
+  loader turns the blur meshes back by 180° about the blur root's +Y (the blur content moves by half a revolution,
+  which is invisible). Verified: source meshes equal the old ones (0.000 mm main, 0.489 mm tail = offset in the
+  `.blend`), the deformed blade bound (cone 4°, pitch 10°, flapping 3°/−2°) has its highest and lowest point at the
+  same place as the old one. **[V3]**
 
 `Animator` calls in `Helicopter_Main.cs` are replaced by a small adapter with the same parameter names
 (`Wheel_Status`, `Wheel_Deflection`, `Wheel_Rolling`, `Wheel_Steering`, `DoorsStatus`, `DoorsRearStatus`,
@@ -416,12 +432,13 @@ Objects that are in no setup and no channel are always visible; setup objects ar
   blade/hub transparency, spread, spreading, sigma and colour, rpm fade start/end, low-rpm threshold) in
   `Helicopter_Parameter.cs`, tuned in the in-game menu and stored in the hand-tuned `<Name>_parameter_file.xml`. The
   loader applies them to the `RotorBlurController`; the blade count comes from the physics (`b`). Blender only
-  provides the blur geometry (`Rotor_Blade`, `Rotor_Blade_Bound`, `Rotor_Hub`, `Rotor_Hub_Bound` below `Empty_*_Blur`).
+  provides the blur geometry (`Rotor_Blade`, `Rotor_Blade_Bound`, `Rotor_Hub`, `Rotor_Hub_Bound` below `Empty_*_Blur`)
+  and the low-rpm objects (tag collection `<ROTOR>_LOW_RPM_EXPORT`, chapter 5.1).
 
 ## 8 Exporter (Blender)
 
-Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.1.0, usage in its `README.md`); the old exporters
-stay until the new path has reached parity.
+Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm tag collections; usage in its
+`README.md`); the old exporters stay until the new path has reached parity.
 
 | File | Content |
 |---|---|
@@ -482,13 +499,15 @@ stay until the new path has reached parity.
   pack is applied or restored; this resets the motor state like a helicopter change.
 - Setups: the `T` key cycles through the setups of the manifest and shows their objects
   (`LoadedHelicopterPack.Show_Setup`); no setup prefab of the scene model is instantiated.
-- Not yet in pack mode (next commits): blur, audio, lights and rotor trigger boxes stay those of the scene model (the
-  scene blur is shown, the pack blades are not hidden at speed), canopy textures **[V2]**, the animation adapter
-  (5.2, 5.6) and the mirrored right skid **[V9]**.
+- Blur: each blur group gets its own `RotorBlurController` with the pack's blur meshes and low-rpm objects (5.2); the
+  per-helicopter tuning comes from the parameters as before. Compared with the scene model at 0 and 1450 rpm.
+- Not yet in pack mode (next commits): audio, lights and rotor trigger boxes stay those of the scene model, canopy
+  textures **[V2]**, the animation adapter (5.2, 5.6) and the mirrored right skid **[V9]**.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
   `HelicopterPackSlot`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
-  load it next to the scene model in Play Mode, V1 report, V3 report).
+  load it next to the scene model in Play Mode, V1 report, V3 report incl. blur meshes and the objects the scene
+  model hides).
 
 ## 10 Distribution and repositories
 
@@ -532,7 +551,7 @@ stay until the new path has reached parity.
 |---|---|---|
 | V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation | done 2026-12-19: rotor, blur and motor empties 0.000 mm, shafts 0.000°; `MR_Empty_O` 0.387 mm (5.8), `TR_Empty_O` 0.011 mm, `Empty_Maingear` 0.887 mm along the shaft |
 | V2 | Canopy texture swap with the `T` key for setups 000–004 | Unity |
-| V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | done 2026-12-19 (V3 report: mesh bounds in the frame of each part node): all parts within 0.008 mm; `…_Mechanics_Fixed` / `…_Rotating` 0.387 mm (`MR_Empty_O`, 5.8), `Mainrotor_Servoarm_B2A2` 0.279 mm (Q8); in Play Mode swashplate, servo arms and rods follow the sticks and stay connected |
+| V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | done 2026-12-19 (V3 report: mesh bounds in the frame of each part node): all parts within 0.008 mm; `…_Mechanics_Fixed` / `…_Rotating` 0.387 mm (`MR_Empty_O`, 5.8), `Mainrotor_Servoarm_B2A2` 0.279 mm (Q8); in Play Mode swashplate, servo arms and rods follow the sticks and stay connected; blur meshes see 5.2. The report also lists the objects the scene model hides by hand (Logo600SE_V3: the simple tail rotor, now deleted from the `.blend`; one material part of `Blattlagerwelle-1`, kept visible) |
 | V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Unity |
 | V5 | Transparency and sorting of canopy, blades and blur | Unity |
 | V6 | Pilot skinning with 4 influences (OH-6) | exported, look in Unity |

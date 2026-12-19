@@ -62,6 +62,7 @@ namespace HoverHere.HelicopterPack
                 group.roots.ForEach(Check);
                 group.fixed_parts.ForEach(Check);
                 group.rotating_parts.ForEach(Check);
+                group.low_rpm.ForEach(Check);
             }
             foreach (PackSetup setup in Manifest.setups)
                 setup.roots.ForEach(Check);
