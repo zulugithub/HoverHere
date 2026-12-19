@@ -69,7 +69,7 @@ def inspect_material(mat):
     status: 'none' (convention not used), 'procedural', 'baked', 'other' (another node feeds the output),
             or an error text for an incomplete or invalid setup.
     """
-    if not mat.use_nodes or mat.node_tree is None:
+    if mat.node_tree is None:
         return 'none', None, None, None
     tree = mat.node_tree
     procedural = [n for n in tree.nodes if _tagged(n, PROCEDURAL)]
