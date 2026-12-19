@@ -269,35 +269,114 @@ public static class HelicopterPackDevMenu
 
     private static Bounds Local_Bounds(Transform frame, params Transform[] parts)
     {
+        return Local_Bounds(frame, false, Matrix4x4.identity, parts);
+    }
+
+    // bounds of the meshes below parts in the frame `frame`, then transformed by `to_frame` (vertices if the mesh is readable, else the
+    // corners of the mesh bounds)
+    private static Bounds Local_Bounds(Transform frame, bool include_inactive, Matrix4x4 to_frame, params Transform[] parts)
+    {
         bool any = false;
         Bounds bounds = new Bounds();
+        void Add(Vector3 point)
+        {
+            point = to_frame.MultiplyPoint3x4(point);
+            if (!any)
+            {
+                bounds = new Bounds(point, Vector3.zero);
+                any = true;
+            }
+            else
+            {
+                bounds.Encapsulate(point);
+            }
+        }
         foreach (Transform part in parts)
         {
             if (part == null)
                 continue;
-            foreach (MeshFilter filter in part.GetComponentsInChildren<MeshFilter>(false))
+            foreach (MeshFilter filter in part.GetComponentsInChildren<MeshFilter>(include_inactive))
             {
-                if (filter.sharedMesh == null)
+                Mesh mesh = filter.sharedMesh;
+                if (mesh == null)
                     continue;
-                Bounds mesh_bounds = filter.sharedMesh.bounds;
+                if (mesh.isReadable)
+                {
+                    foreach (Vector3 vertex in mesh.vertices)
+                        Add(frame.InverseTransformPoint(filter.transform.TransformPoint(vertex)));
+                    continue;
+                }
+                Bounds mesh_bounds = mesh.bounds;
                 Vector3 min = mesh_bounds.min, max = mesh_bounds.max;
                 for (int corner = 0; corner < 8; corner++)
                 {
                     Vector3 local = new Vector3((corner & 1) == 0 ? min.x : max.x, (corner & 2) == 0 ? min.y : max.y, (corner & 4) == 0 ? min.z : max.z);
-                    Vector3 point = frame.InverseTransformPoint(filter.transform.TransformPoint(local));
-                    if (!any)
-                    {
-                        bounds = new Bounds(point, Vector3.zero);
-                        any = true;
-                    }
-                    else
-                    {
-                        bounds.Encapsulate(point);
-                    }
+                    Add(frame.InverseTransformPoint(filter.transform.TransformPoint(local)));
                 }
             }
         }
         return bounds;
+    }
+    // ##################################################################################
+
+
+
+    // ##################################################################################
+    // V3 (pack shown in the scene slot, switch simulation/gameplay/helicopter_packs on): the geometry of each pack part in the frame of the
+    // node the scripts move, against the old part of the scene model (now in the holder) in its frame. Equal bounds mean that the part
+    // frames of the pack fit the kinematics of the scripts. Rotor, motor and main gear: in the frame of their container.
+    // ##################################################################################
+    [MenuItem(menu + "V3 Report (Pack In Scene Slot)")]
+    private static void V3_Menu()
+    {
+        Debug.Log(V3_Report(dev_id));
+    }
+
+    public static string V3_Report(string id)
+    {
+        GameObject slot_object = GameObject.Find("Helicopters_Available/" + id);
+        Transform slot = slot_object != null ? slot_object.transform : null;
+        Transform holder = slot != null ? slot.Find(HelicopterPackSlot.holder_name) : null;
+        if (holder == null)
+            return "[HelicopterPack] V3: no pack in the slot of " + id + " (switch simulation/gameplay/helicopter_packs off or not loaded yet)";
+
+        var report = new StringBuilder("[HelicopterPack] V3 (pack part vs old part, mm: |centre difference|, |size difference|):\n");
+        void Compare(string label, Transform pack_node, Transform old_node, bool in_parent_frame)
+        {
+            if (old_node == null)
+            {
+                report.AppendFormat("  {0,-50} no old part\n", label);
+                return;
+            }
+            Matrix4x4 pack_to = in_parent_frame ? Matrix4x4.TRS(pack_node.localPosition, pack_node.localRotation, pack_node.localScale) : Matrix4x4.identity;
+            Matrix4x4 old_to = in_parent_frame ? Matrix4x4.TRS(old_node.localPosition, old_node.localRotation, old_node.localScale) : Matrix4x4.identity;
+            Bounds pack_bounds = Local_Bounds(pack_node, true, pack_to, pack_node);
+            Bounds old_bounds = Local_Bounds(old_node, true, old_to, old_node);
+            report.AppendFormat(CultureInfo.InvariantCulture, "  {0,-50} {1,8:0.000} {2,8:0.000}   pack size {3}  old size {4}\n", label,
+                (pack_bounds.center - old_bounds.center).magnitude * 1000f, (pack_bounds.size - old_bounds.size).magnitude * 1000f,
+                pack_bounds.size.ToString("F4"), old_bounds.size.ToString("F4"));
+        }
+
+        foreach (string container_name in new[] { "Mainrotor_Mechanics_Model", "Tailrotor_Mechanics_Model" })
+        {
+            Transform container = slot.Find(container_name);
+            if (container == null)
+                continue;
+            foreach (Transform part in container)
+            {
+                // the fixed parts do not move: compared in the frame of the container
+                Compare(part.name, part, holder.Find(part.name), part.name.EndsWith("_Mechanics_Fixed"));
+            }
+        }
+        foreach (string container_name in new[] { "Mainrotor_Model", "Tailrotor_Model", "Motor_Model", "Maingear_Model" })
+        {
+            Transform container = slot.Find(container_name);
+            if (container == null || container.childCount == 0)
+                continue;
+            Transform wrapper = container.GetChild(0);
+            Compare(container_name + "/" + wrapper.name, wrapper, holder.Find(wrapper.name), true);
+        }
+        return report.ToString();
     }
     // ##################################################################################
 }

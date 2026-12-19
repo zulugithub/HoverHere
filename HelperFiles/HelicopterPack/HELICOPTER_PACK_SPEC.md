@@ -1,7 +1,8 @@
 # HoverHere Helicopter Pack – Specification
 
 Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
-switch (chapter 5.7) and the Blender exporter (chapter 8); the Unity loader is the next step.
+switch (chapter 5.7), the Blender exporter (chapter 8) and the first parts of the Unity loader (chapter 9: loading,
+compatibility hierarchy, switch); blur, audio, lights, textures and animations of the pack follow.
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -133,6 +134,9 @@ Skipped by the exporter (nothing is deleted from the `.blend`):
 - the point empties of the mechanics (`Points`, `Points.001`): used only to compute the kinematics XML;
 - actions that are not mapped to a channel (e.g. `ConnectorAction`, `Controller_ROTORAction.001` in Logo600SE_V3).
 
+Visibility in Blender does not matter: helper objects (e.g. the `Controller_*` objects of Logo600SE_V3) are kept out
+of the export by not linking them into an `*_EXPORT` collection. **[Q10]**
+
 Collection instances (e.g. the NexusXR receiver linked from `HoverHere-Heli-Common`) are exported as real objects below
 their instancing empty. The sub-collections `MAINROTOR_MECHANICS_FIXED_EXPORT` / `…_ROTATING_EXPORT` (and the tail
 rotor ones) are listed in the manifest as `fixed` / `rotating` parts of the mechanics group. A collection whose name
@@ -144,11 +148,28 @@ profile `BezierCircle_Wire` has no geometry of its own and stays an empty).
 
 ### 5.2 Compatibility hierarchy
 
-In the first step the loader creates the GameObject names the current scripts search for (table 5.1), so that
-`Helicopter_Main`, `Helicopter_Rotor` and the mechanics scripts keep working. Mechanics parts are renamed by rule:
-`MR_<Part>` → `<Name>_Mainrotor_<Part>`, `TR_<Part>` → `<Name>_Tailrotor_<Part>` (e.g. `MR_Servoarm_B0A0` →
-`Logo600SE_V3_Mainrotor_Servoarm_B0A0`, the name `Helicopter_Mainrotor_Mechanics.cs` looks for). The node that gets the
-part name is its axes empty (`MR_Empty_Axes_A0`), the mesh stays its child. **[V3]**
+In the first step the loader (`HelicopterPackSlot`) puts the pack into the slot of the scene helicopter
+(`Helicopters_Available/<Name>`) with the GameObject names the current scripts search for (table 5.1), so that
+`Helicopter_Main`, `Helicopter_Rotor` and the mechanics scripts keep working unchanged:
+
+| Node | Content |
+|---|---|
+| `Helicopter_Model/<Name>_Fuselage` | the fuselage group and the roots of all setups and channels (the setup decides what is visible) |
+| `<Rotor>_Model/<Name>_<Rotor>` | rotor group; the only child, because `Helicopter_Rotor` uses `GetChild(0)` |
+| `Motor_Model/<Name>_Motor`, `Maingear_Model/<Name>_Maingear` | motor, main gear |
+| `<Rotor>_Mechanics_Model/<Name>_<Rotor>_<Part>` | one node per mechanics part, named after the mesh child of its axes empty: `MR_<Part>` → `<Name>_Mainrotor_<Part>`, `TR_<Part>` → `<Name>_Tailrotor_<Part>` (e.g. `MR_Servoarm_B0A0` → `Logo600SE_V3_Mainrotor_Servoarm_B0A0`, the name `Helicopter_Mainrotor_Mechanics.cs` looks for) |
+| `<Rotor>_Mechanics_Model/<Name>_<Rotor>_Mechanics_Fixed`, `…_Mechanics_Rotating` | the `fixed` / `rotating` parts of the mechanics group |
+
+- The containers of the scene model (`Mainrotor_Model`, …) are kept with their components (rotor trigger boxes,
+  audio sources, …); their old children move into the inactive node `Scene_Model_Replaced_By_Pack` and return in
+  their old order when the switch is turned off (chapter 9). Missing containers are created.
+- The pack nodes keep their place: they are re-parented while their container is in its rest pose (rotors and
+  mechanics at `posLH`/`oriLH` of the parameters, motor at its fixed 180° about z, main gear at the main rotor
+  orientation); the scripts move the containers from that pose.
+- A mechanics part node is its axes empty turned by a fixed 180° about (0, 1, −1)/√2: the old OBJ parts were exported
+  in the frame of their axes empty (Blender (x, y, z) → Unity (x, y, −z)), glTF and glTFast give (−x, z, −y). The mesh
+  stays its child. **[V3]**
+- Nodes without a place yet (blur groups) stay in the inactive glTF scene root `Pack_Source`.
 
 `Animator` calls in `Helicopter_Main.cs` are replaced by a small adapter with the same parameter names
 (`Wheel_Status`, `Wheel_Deflection`, `Wheel_Rolling`, `Wheel_Steering`, `DoorsStatus`, `DoorsRearStatus`,
@@ -278,8 +299,10 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
   replaces it.
 - The export itself is read-only. "Update Mechanics Frames" (add-on button) writes the computed frames into the
   `*_Empty_Axes_*` empties; the scan warns when they differ from the points.
-- The mechanics nodes are placed below `Mainrotor_Mechanics_Model` / `Tailrotor_Mechanics_Model`, relative to
-  `MR_Empty_O` / `TR_Empty_O`; the scripts position that node with `posLH`/`oriLH` as today.
+- The mechanics nodes are placed below `Mainrotor_Mechanics_Model` / `Tailrotor_Mechanics_Model` at their place in the
+  `.blend` (chapter 5.2); the scripts position that node with `posLH`/`oriLH` and move the parts with the kinematics
+  XML of the pack as today. The old OBJ export put `MR_Empty_O` at `posLH`, so the fixed and rotating mechanics of the
+  pack sit 0.39 mm lower than the old ones, i.e. where they are in the `.blend`.
 - Consistency check: the rotor empties are authoritative (`Empty_Mainrotor`, z = 0.182387, as in `parameters.yaml`).
   `MR_Empty_O` (z = 0.182) is 0.39 mm lower; the exporter warns when `MR_Empty_O` / `TR_Empty_O` differ from
   `Empty_Mainrotor` / `Empty_Tailrotor` by more than 0.1 mm, so the mechanics origin can be corrected in Blender. It
@@ -448,9 +471,24 @@ stay until the new path has reached parity.
   broken scene references). The Standalone scripting defines `GLTFAST_FORCE_DEFAULT_IMPORTER_OFF` and
   `UNITYGLTF_FORCE_DEFAULT_IMPORTER_ON` keep UnityGLTF the default importer; the runtime loader is not affected. Packs
   in `StreamingAssets` are not imported (`DefaultImporter`).
-- Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`),
-  development menu *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored
-  `StreamingAssets/Helicopters/`, load it next to the scene model in Play Mode, V1 report).
+- Switch `simulation/gameplay/helicopter_packs` (parameter menu, saved in the PlayerPrefs, default off) while the old
+  path exists. On: when a helicopter that has a pack (`HelicopterPackLocator`: downloaded before `StreamingAssets`)
+  is loaded, its pack is loaded asynchronously (the scene model is shown meanwhile), put into the compatibility
+  hierarchy (5.2) and the helicopter is loaded again, the same sequence as the helicopter selection (`H` key). A pack
+  that cannot be loaded or applied is reported and the scene model is used until the switch is changed. Off: the
+  scene models get their geometry back and the packs are released. The switch also works at runtime.
+- Mechanics: with a pack, the mechanics scripts and the native physics read the kinematics XML of the pack (manifest
+  `mechanics` of the group) instead of `Resources/<Name>_*_mechanics`. The native physics is set up again after a
+  pack is applied or restored; this resets the motor state like a helicopter change.
+- Setups: the `T` key cycles through the setups of the manifest and shows their objects
+  (`LoadedHelicopterPack.Show_Setup`); no setup prefab of the scene model is instantiated.
+- Not yet in pack mode (next commits): blur, audio, lights and rotor trigger boxes stay those of the scene model (the
+  scene blur is shown, the pack blades are not hidden at speed), canopy textures **[V2]**, the animation adapter
+  (5.2, 5.6) and the mirrored right skid **[V9]**.
+- Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
+  `HelicopterPackSlot`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
+  *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
+  load it next to the scene model in Play Mode, V1 report, V3 report).
 
 ## 10 Distribution and repositories
 
@@ -494,7 +532,7 @@ stay until the new path has reached parity.
 |---|---|---|
 | V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation | done 2026-12-19: rotor, blur and motor empties 0.000 mm, shafts 0.000°; `MR_Empty_O` 0.387 mm (5.8), `TR_Empty_O` 0.011 mm, `Empty_Maingear` 0.887 mm along the shaft |
 | V2 | Canopy texture swap with the `T` key for setups 000–004 | Unity |
-| V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | XML verified (chapter 5.8), motion in Unity |
+| V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | done 2026-12-19 (V3 report: mesh bounds in the frame of each part node): all parts within 0.008 mm; `…_Mechanics_Fixed` / `…_Rotating` 0.387 mm (`MR_Empty_O`, 5.8), `Mainrotor_Servoarm_B2A2` 0.279 mm (Q8); in Play Mode swashplate, servo arms and rods follow the sticks and stay connected |
 | V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Unity |
 | V5 | Transparency and sorting of canopy, blades and blur | Unity |
 | V6 | Pilot skinning with 4 influences (OH-6) | exported, look in Unity |
@@ -516,6 +554,7 @@ stay until the new path has reached parity.
 | Q6 | `Armature_WELLE` (17 bones, in no collection) | not needed, ignored (chapter 5.1) |
 | Q7 | OH-6 tail rotor: `OH-6.blend` gives z = −0.06574, `OH-6_parameter_file.xml` has −0.062 (3.7 mm) | open |
 | Q8 | Logo600SE_V3 servo 3: the `.blend` differs from the committed `…_mainrotor_mechanics.xml` (0.6°) - is the `.blend` right? | open |
+| Q10 | Helper objects (`Controller_*` in Logo600SE_V3) end up in the pack: exporter rule or Blender? | Blender: only collection membership decides, no visibility rule in the exporter (5.1); remove them from the `*_EXPORT` collections |
 
 Found in `OH-6.blend` (to fix in Blender before converting OH-6): `hh_scale = 0.2` is not set yet; collection name
 `ANIMATION_DOORS_SETUP_001_EXPORT.` (trailing dot); `Stick_Forward` twice in the NLA of `Animation_Pilot`;
@@ -527,7 +566,8 @@ exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`)
 1. Review of this specification; Q1 (pilot) is needed before OH-6, not before Logo600SE_V3.
 2. Exporter for Logo600SE_V3 → pack in `004_Pack` – **done (add-on 0.1.0)**; lights, audio anchors and the transfer
    of the Unity lights/audio positions into the `.blend` follow with the loader.
-3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight.
+3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
+   **in progress**: loading (V1), compatibility hierarchy, switch and mechanics (V3) done (chapter 9).
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
 5. Repositories, releases, catalog, first-start download.
 6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).

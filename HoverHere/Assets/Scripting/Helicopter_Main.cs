@@ -601,11 +601,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             native_physics_setup_rotor_model = mainrotor_simplified0_or_BEMT1;
             native_physics_attempt_revision = native_parameters.Revision;
 
-            TextAsset main_mechanics = (TextAsset)Resources.Load(helicopter_name + "_mainrotor_mechanics", typeof(TextAsset));
-            TextAsset tail_mechanics = (TextAsset)Resources.Load(helicopter_name + "_tailrotor_mechanics", typeof(TextAsset));
-            bool ok = native_physics.Initialize(helicopter_ODE, native_parameters,
-                                                main_mechanics != null ? main_mechanics.text : null,
-                                                tail_mechanics != null ? tail_mechanics.text : null,
+            string main_mechanics = Helicopter_Mechanics_Xml("mainrotor_mechanics", helicopter_name + "_mainrotor_mechanics");
+            string tail_mechanics = Helicopter_Mechanics_Xml("tailrotor_mechanics", helicopter_name + "_tailrotor_mechanics");
+            bool ok = native_physics.Initialize(helicopter_ODE, native_parameters, main_mechanics, tail_mechanics,
                                                 mainrotor_simplified0_or_BEMT1 == 1);
             native_physics.AttachMechanics(Helicopter_Mainrotor_Mechanics, Helicopter_Tailrotor_Mechanics);
             if (ok)
@@ -829,6 +827,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     void Load_Helicopter_Different_Setups()
     {
+        // a helicopter pack has its setups in the pack
+        if (Helicopter_Packs_Load_Setup())
+            return;
+
         // textures
         string setup_foldername = helicopter_name + "_Setup_00" + helicopter_canopy_material_ID + "/";
 
@@ -2376,6 +2378,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 if (temp != null) helicopter_vortex_ring_state_particles_gameobject = temp.gameObject; else helicopter_vortex_ring_state_particles_gameobject = null;
 
 
+                // helicopter pack instead of the scene geometry (switch simulation/gameplay/helicopter_packs)
+                Helicopter_Packs_Prepare_Slot(each_helicopter);
+
+
 
 
                 // mainrotor mechanics 
@@ -2405,7 +2411,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available = false;
                 }
                 // initialize kinematics parameter and 3D geometry (if 3D geometry is available)
-                Helicopter_Mainrotor_Mechanics.Initialize(helicopter_name, "Mainrotor", Mainrotor_Mechanics_Model);
+                Helicopter_Mainrotor_Mechanics.Initialize(helicopter_name, "Mainrotor", Mainrotor_Mechanics_Model, Helicopter_Packs_Mechanics_File("mainrotor_mechanics"));
 
 
                 // tailrotor mechanics
@@ -2423,7 +2429,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     Helicopter_Tailrotor_Mechanics.rotor_3d_mechanics_geometry_available = false;
                 }
                 // initialize kinematics parameter and 3D geometry (if 3D geometry is available)
-                Helicopter_Tailrotor_Mechanics.Initialize(helicopter_name, "Tailrotor", Tailrotor_Mechanics_Model);
+                Helicopter_Tailrotor_Mechanics.Initialize(helicopter_name, "Tailrotor", Tailrotor_Mechanics_Model, Helicopter_Packs_Mechanics_File("tailrotor_mechanics"));
 
 
 
@@ -2705,6 +2711,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         update_called_cntr++;
         Native_Physics_Update();
+        Helicopter_Packs_Update();
         //////if(Time.frameCount == 200)
         if (update_called_cntr == 1) // TODO remove this complete if(...){}
         {
@@ -3308,11 +3315,15 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                         else
                             helicopter_canopy_material_ID++;
 
-                        int number_of_available_textures = 0;
-                        foreach (var t in all_textures)
+                        int number_of_available_textures = Helicopter_Packs_Setup_Count();
+                        if (number_of_available_textures < 0)
                         {
-                            if (t.name.Contains(helicopter_name + "_Canopy_0") && t.name.Substring(t.name.Length - 2).Contains("_A"))
-                                number_of_available_textures++;
+                            number_of_available_textures = 0;
+                            foreach (var t in all_textures)
+                            {
+                                if (t.name.Contains(helicopter_name + "_Canopy_0") && t.name.Substring(t.name.Length - 2).Contains("_A"))
+                                    number_of_available_textures++;
+                            }
                         }
 
                         // clamp canopy texture number to number of availabe textures for selected helicopter

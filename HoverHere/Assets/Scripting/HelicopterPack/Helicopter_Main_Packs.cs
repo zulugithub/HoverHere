@@ -1,0 +1,219 @@
+using System.Collections.Generic;
+using System.IO;
+using Common;
+using HoverHere.HelicopterPack;
+using UnityEngine;
+
+// ##################################################################################
+// Helicopter packs (HELICOPTER_PACK_SPEC.md, chapter 9). With simulation/gameplay/helicopter_packs on, a helicopter of the scene that has a
+// pack shows the pack instead of its scene geometry (HelicopterPackSlot). The pack is loaded asynchronously the first time the helicopter
+// is selected - meanwhile the scene model is shown - and the helicopter is then loaded again, the same way as the helicopter selection does.
+// Loaded packs stay in their slot until the switch is turned off.
+// ##################################################################################
+public partial class Helicopter_Main : Helicopter_TimestepModel
+{
+    readonly Dictionary<string, HelicopterPackSlot> helicopter_pack_slots = new Dictionary<string, HelicopterPackSlot>();
+    readonly HashSet<string> helicopter_packs_failed = new HashSet<string>();
+    string helicopter_pack_loading_id = null;
+    bool helicopter_packs_switch_applied = false;
+
+    bool Helicopter_Packs_Enabled()
+    {
+        return helicopter_ODE != null && helicopter_ODE.par.simulation.gameplay.helicopter_packs.val && native_parameters != null;
+    }
+
+    /// <summary>The pack shown by the selected helicopter, null for a scene model.</summary>
+    HelicopterPackSlot Active_Helicopter_Pack()
+    {
+        return helicopter_name != null && helicopter_pack_slots.TryGetValue(helicopter_name, out HelicopterPackSlot slot) ? slot : null;
+    }
+
+
+
+    // ##################################################################################
+    // called by Load_Helicopter for the selected helicopter after its parameters are loaded, before its objects are looked up
+    // ##################################################################################
+    void Helicopter_Packs_Prepare_Slot(Transform slot)
+    {
+        helicopter_packs_switch_applied = Helicopter_Packs_Enabled();
+        if (!helicopter_packs_switch_applied)
+        {
+            if (helicopter_pack_slots.Count > 0)
+            {
+                foreach (HelicopterPackSlot applied in helicopter_pack_slots.Values)
+                    applied.Restore();
+                helicopter_pack_slots.Clear();
+                native_physics_setup_helicopter = null; // physics with the mechanics files of the scene model again
+            }
+            return;
+        }
+
+        if (helicopter_pack_slots.ContainsKey(slot.name) || helicopter_pack_loading_id != null || helicopter_packs_failed.Contains(slot.name))
+            return;
+        string folder = HelicopterPackLocator.Find_Pack_Folder(slot.name);
+        if (folder != null)
+            Helicopter_Packs_Load(slot.name, folder);
+    }
+
+    async void Helicopter_Packs_Load(string id, string folder)
+    {
+        helicopter_pack_loading_id = id;
+        Native_Show_Message("Loading helicopter " + id + " ...", 30);
+        LoadedHelicopterPack pack = null;
+        try
+        {
+            pack = await HelicopterPackLoader.Load_Async(folder, null);
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogException(e);
+            helicopter_packs_failed.Add(id);
+            Native_Show_Message("The helicopter pack " + id + " could not be loaded, the scene model is used: " + e.Message, 10);
+            return;
+        }
+        finally
+        {
+            helicopter_pack_loading_id = null;
+        }
+
+        // the rest poses come from the parameters of the selected helicopter: a pack of another helicopter is loaded again when it is selected
+        Transform slot = helicopters_available != null ? helicopters_available.transform.Find(id) : null;
+        if (this == null || slot == null || helicopter_name != id || !Helicopter_Packs_Enabled())
+        {
+            pack.Dispose();
+            return;
+        }
+        try
+        {
+            helicopter_pack_slots[id] = HelicopterPackSlot.Apply(pack, slot, Helicopter_Packs_Rest_Poses());
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogException(e);
+            helicopter_packs_failed.Add(id);
+            pack.Dispose();
+            Native_Show_Message("The helicopter pack " + id + " could not be used, the scene model is used: " + e.Message, 10);
+            return;
+        }
+        Native_Clear_Message();
+        native_physics_setup_helicopter = null; // physics with the mechanics files of the pack
+        Helicopter_Packs_Reload_Helicopter();
+    }
+
+    // the same sequence as the helicopter selection (H key)
+    void Helicopter_Packs_Reload_Helicopter()
+    {
+        bool pause = gl_pause_flag;
+        gl_pause_flag = true;
+        Load_Helicopter(ref active_helicopter_id);
+        UI_Update_Parameter_Settings_UI();
+        Reset_Simulation_States();
+        gl_pause_flag = pause;
+        Reset_Animation_Wheels(Wheels_Status_Variants.lowered);
+    }
+
+    HelicopterPackRestPoses Helicopter_Packs_Rest_Poses()
+    {
+        var helicopter = native_parameters.Values.helicopter;
+        Pose Rotor(Vector3 posLH, Vector3 oriLH)
+        {
+            return new Pose(Helper.ConvertRightHandedToLeftHandedVector(posLH), Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(oriLH)));
+        }
+        Pose mainrotor = Rotor(helicopter.mainrotor.posLH.ToVector3(), helicopter.mainrotor.oriLH.ToVector3());
+        return new HelicopterPackRestPoses
+        {
+            mainrotor = mainrotor,
+            tailrotor = Rotor(helicopter.tailrotor.posLH.ToVector3(), helicopter.tailrotor.oriLH.ToVector3()),
+            propeller = Rotor(helicopter.propeller.posLH.ToVector3(), helicopter.propeller.oriLH.ToVector3()),
+            motor_rotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(new Vector3(0, 0, 180))), // as in the motor rotation of Update
+            maingear_rotation = mainrotor.rotation,
+        };
+    }
+    // ##################################################################################
+
+
+
+    // ##################################################################################
+    // every frame: the switch was changed in the parameter menu
+    // ##################################################################################
+    void Helicopter_Packs_Update()
+    {
+        if (helicopter_ODE == null || helicopter_pack_loading_id != null)
+            return;
+        if (Helicopter_Packs_Enabled() != helicopter_packs_switch_applied)
+        {
+            helicopter_packs_failed.Clear();
+            Helicopter_Packs_Reload_Helicopter(); // Load_Helicopter applies or restores the packs
+        }
+    }
+    // ##################################################################################
+
+
+
+    // ##################################################################################
+    // setups of a pack (T key): the objects of the selected setup are shown; false for a scene model
+    // ##################################################################################
+    bool Helicopter_Packs_Load_Setup()
+    {
+        HelicopterPackSlot slot = Active_Helicopter_Pack();
+        if (slot == null)
+            return false;
+
+        // setup prefabs of an earlier load of the scene model
+        if (helicopter_setup_instance != null) Destroy(helicopter_setup_instance);
+        if (helicopter_setup_doors_animation_instance != null) { Destroy(helicopter_setup_doors_animation_instance); animator_doors = null; }
+        if (helicopter_setup_gear_or_skids_left_instance != null) { Destroy(helicopter_setup_gear_or_skids_left_instance); animator_wheels_left = null; }
+        if (helicopter_setup_gear_or_skids_right_instance != null) { Destroy(helicopter_setup_gear_or_skids_right_instance); animator_wheels_right = null; }
+        if (helicopter_setup_gear_or_skids_steering_center_instance != null) { Destroy(helicopter_setup_gear_or_skids_steering_center_instance); animator_wheels_steering_center = null; }
+        if (helicopter_setup_special_animation_instance != null) Destroy(helicopter_setup_special_animation_instance);
+        animator_special_animation = null;
+        helicopter_setup_missile_gameobject = null;
+        list_helicopter_setup_missile_pylon_localposition.Clear();
+
+        List<PackSetup> setups = slot.Pack.Manifest.setups;
+        if (setups.Count > 0)
+        {
+            helicopter_canopy_material_ID = Mathf.Clamp(helicopter_canopy_material_ID, 0, setups.Count - 1);
+            slot.Pack.Show_Setup(setups[helicopter_canopy_material_ID].id);
+        }
+        return true;
+    }
+
+    /// <summary>Number of setups of the selected pack, -1 for a scene model.</summary>
+    int Helicopter_Packs_Setup_Count()
+    {
+        HelicopterPackSlot slot = Active_Helicopter_Pack();
+        return slot != null ? slot.Pack.Manifest.setups.Count : -1;
+    }
+    // ##################################################################################
+
+
+
+    // ##################################################################################
+    // mechanics files: from the pack of the selected helicopter, else from Resources (null if there is none)
+    // ##################################################################################
+    string Helicopter_Packs_Mechanics_File(string role)
+    {
+        HelicopterPackSlot slot = Active_Helicopter_Pack();
+        return slot != null ? slot.Mechanics_File(role) : null;
+    }
+
+    string Helicopter_Mechanics_Xml(string role, string resource_name)
+    {
+        string file = Helicopter_Packs_Mechanics_File(role);
+        if (file != null)
+            return File.ReadAllText(file);
+        TextAsset text = (TextAsset)Resources.Load(resource_name, typeof(TextAsset));
+        return text != null ? text.text : null;
+    }
+    // ##################################################################################
+
+
+
+    void OnDestroy()
+    {
+        foreach (HelicopterPackSlot slot in helicopter_pack_slots.Values)
+            slot.Pack.Dispose();
+        helicopter_pack_slots.Clear();
+    }
+}
