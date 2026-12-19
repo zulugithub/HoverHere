@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Xml;
 using System.Xml.Serialization;
+using HoverHere.Native;
 
 namespace HoverHere.HelicopterPack
 {
@@ -72,6 +73,10 @@ namespace HoverHere.HelicopterPack
                 throw new InvalidDataException(path + ": <id> or <model> is missing");
             if (manifest.scale <= 0.0f)
                 throw new InvalidDataException(path + ": <scale> must be positive");
+            // parameter files of a newer schema (renamed or moved parameters) cannot be read; older ones would need a migration (chapter 7),
+            // but schema_version 1 is the first one
+            if (manifest.parameter_schema_version > ModelParamsMeta.SchemaVersion)
+                throw new InvalidDataException(path + ": parameter_schema_version " + manifest.parameter_schema_version + " is newer than the parameter schema of this HoverHere (" + ModelParamsMeta.SchemaVersion + "), please update HoverHere");
             return manifest;
         }
 

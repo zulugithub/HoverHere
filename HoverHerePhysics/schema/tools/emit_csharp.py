@@ -116,6 +116,8 @@ def emit_csharp_meta(model: Model, fp: str, namespace: str = "HoverHere.Native")
             "        public string Group { get { return Path.Substring(0, Path.IndexOf('/')); } }", "    }", "",
             "    public static class ModelParamsMeta", "    {",
             f"        public const string SchemaFingerprint = {cs_str(fp)};", "",
+            "        /// <summary>schema_version of parameters.yaml; helicopter packs declare the version their parameter files were written for.</summary>",
+            f"        public const int SchemaVersion = {int(model.raw['schema_version'])};", "",
             "        /// <summary>Every parameter in schema order.</summary>", "        public static readonly ParamMeta[] Leaves = new ParamMeta[]", "        {"]
     for f in model.flat:
         leaf = f.leaf

@@ -3,7 +3,7 @@
 Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
 switch (chapter 5.7), the Blender exporter (chapter 8) and the first parts of the Unity loader (chapter 9: loading,
 compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures, animations
-with mirrored channels).
+with mirrored channels, parameters from the pack).
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -452,17 +452,26 @@ Objects that are in no setup and no channel are always visible; setup objects ar
 
 ## 7 Parameters
 
-- Load order: schema defaults → `<Name>_parameter_file.xml` (hand-tuned, default set of the manifest) →
-  `<Name>_geometry_parameter.xml` (generated, wins for geometry keys) → the user's saved parameter set.
+- Load order: schema defaults → `<Name>_parameter_file.xml` (hand-tuned, default set of the manifest) → the set the
+  user selected (if any) → `<Name>_geometry_parameter.xml` (generated, wins for geometry keys).
+- Loader: with the switch on, the default sets of the parameter menu (`<Name>_default_parameter.xml` and, for every
+  further parameter file of the manifest, `<Name>_default_parameter_<variant>`, the same names - without extension -
+  as made from `Resources` so far) are merged from the pack's parameter files over the full `default_parameter.xml`,
+  at start-up and whenever the switch changes; switched off they come from `Resources` again. While the pack is shown,
+  the geometry file is laid over every helicopter parameter set that is loaded (start-up, `H` key, dropdown), and the
+  rest poses of the compatibility hierarchy (5.2) are computed from it: a saved set with an outdated `posLH` neither
+  moves the rotors nor shifts the pack's nodes against their containers.
 - Generated keys: `posLH`/`oriLH` of `mainrotor`, `tailrotor`, `propeller` (rounded to 0.1 µm / 0.0001°). This
   removes the copy step from `rotor_export_info.txt`. `booster.oriLH` uses another Euler order (B123) and follows when
   a helicopter with booster empty can be checked. Contact points of skids/gear stay hand-tuned for now. The scan
   compares the generated values with every `<Name>_parameter_file*.xml` in `005_Parameter` and reports differences.
 - Geometry keys (decision Q4) always come from the pack: they get a schema flag in `parameters.yaml` (like the
   existing `player_pref`), are shown read-only in the in-game parameter menu and are not taken from saved user sets.
-  So a saved set can never keep an outdated `posLH`.
-- The manifest declares `parameter_schema_version` (`schema_version` of `parameters.yaml`). Same → load; older →
-  migrate (known moves as in `fix_param_xml.py`); newer → message "please update HoverHere".
+  So a saved set can never keep an outdated `posLH`. Implemented so far: the overlay after every load (above); still
+  to do: the schema flag and the read-only display (until then an edit in the menu lasts until the next load).
+- The manifest declares `parameter_schema_version` (`schema_version` of `parameters.yaml`, in C#
+  `ModelParamsMeta.SchemaVersion`). Same → load; older → migrate (known moves as in `fix_param_xml.py`; version 1 is
+  the first, so there is nothing to migrate yet); newer → the pack is not used, message "please update HoverHere".
 - Adding a parameter with a default never breaks a pack (missing = default). Only renamed or moved parameters need a
   migration. The exporter runs `hoverhere_params_check` on the pack if it is available.
 - Rotor blur tuning is no physics: `visual_effects/mainrotor_blur`, `tailrotor_blur`, `propeller_blur` (13 values each:
@@ -570,6 +579,13 @@ parity.
   the game's `wheels_status`), see V4 and V9.
 - Not yet in pack mode: `hh_gear_fixed_lowered` (5.4, replaces `Wheel_Only_Allowed_Lowered`; neither exporter nor
   loader yet, no Logo600SE_V3 setup needs it).
+- Parameters (chapter 7): default sets from the pack's parameter files, geometry overlay after every load and for the
+  rest poses, `parameter_schema_version` check. Tested with a test pack (marker `mass_total` in its default file,
+  tail rotor moved by 5 mm in its geometry file) and a saved user set with another `mass_total` and tail rotor `posLH`:
+  switched off the files equal the ones from `Resources` byte for byte and the user set is used as before; switched on
+  (at runtime and at start-up) the default sets come from the pack, the user set keeps its `mass_total` but gets the
+  pack's `posLH`, and with the exported geometry the rotor empties sit on their container origins within 0.0002 mm
+  although the user set has an outdated `posLH`.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
   `HelicopterPackSlot`, `HelicopterPackChannel`, `HelicopterAnimator`, `Helicopter_Main_Packs` – the pack part of
   `Helicopter_Main`), development menu
@@ -657,7 +673,8 @@ exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`)
    of the Unity lights/audio positions into the `.blend` follow with the loader.
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
    **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio, strike
-   boxes, setups with canopy textures (V2) and animations with mirrored channels (V4, V9) done (chapter 9).
+   boxes, setups with canopy textures (V2), animations with mirrored channels (V4, V9) and the parameters of the pack
+   (chapter 7) done (chapter 9).
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
 5. Repositories, releases, catalog, first-start download.
 6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).

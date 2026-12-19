@@ -22,6 +22,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         return helicopter_ODE != null && helicopter_ODE.par.simulation.gameplay.helicopter_packs.val && native_parameters != null;
     }
 
+    // the switch as stored by the parameter menu (same key and default as get_stru_simulation_settings_from_player_prefs), for the start-up
+    // before the simulation settings are loaded
+    static bool Helicopter_Packs_Switch_In_Player_Prefs()
+    {
+        return PlayerPrefs.GetInt("__simulation_" + "helicopter_packs", 0) != 0;
+    }
+
     /// <summary>The pack shown by the selected helicopter, null for a scene model.</summary>
     HelicopterPackSlot Active_Helicopter_Pack()
     {
@@ -85,7 +92,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         }
         try
         {
-            helicopter_pack_slots[id] = HelicopterPackSlot.Apply(pack, slot, Helicopter_Packs_Rest_Poses());
+            helicopter_pack_slots[id] = HelicopterPackSlot.Apply(pack, slot, Helicopter_Packs_Rest_Poses(pack));
         }
         catch (System.Exception e)
         {
@@ -112,9 +119,14 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         Reset_Animation_Wheels(Wheels_Status_Variants.lowered);
     }
 
-    HelicopterPackRestPoses Helicopter_Packs_Rest_Poses()
+    // the rest poses come from the pack's geometry over the current parameters: the scripts place the containers there once the parameters are
+    // loaded again (the geometry overrides every set, Helicopter_Packs_Apply_Geometry_Parameter)
+    HelicopterPackRestPoses Helicopter_Packs_Rest_Poses(LoadedHelicopterPack pack)
     {
-        var helicopter = native_parameters.Values.helicopter;
+        var parameters = new HoverHere.Native.NativeParameterSet();
+        parameters.Values = native_parameters.Values;
+        Helicopter_Packs_Load_Geometry_Parameter(pack, parameters);
+        var helicopter = parameters.Values.helicopter;
         Pose Rotor(Vector3 posLH, Vector3 oriLH)
         {
             return new Pose(Helper.ConvertRightHandedToLeftHandedVector(posLH), Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(oriLH)));
@@ -143,6 +155,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         if (Helicopter_Packs_Enabled() != helicopter_packs_switch_applied)
         {
             helicopter_packs_failed.Clear();
+            Helicopter_Packs_Refresh_Default_Parameter_Files();
             Helicopter_Packs_Reload_Helicopter(); // Load_Helicopter applies or restores the packs
         }
         Helicopter_Packs_Apply_Audio_Settings();
@@ -244,6 +257,99 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     {
         HelicopterPackSlot slot = Active_Helicopter_Pack();
         return slot != null ? slot.Pack.Manifest.setups.Count : -1;
+    }
+    // ##################################################################################
+
+
+
+    // ##################################################################################
+    // parameters of a pack (HELICOPTER_PACK_SPEC.md chapter 7): schema defaults -> the pack's default parameter file -> the selected set of
+    // the user -> <Name>_geometry_parameter.xml. The default parameter files in folder_saved_parameter_for_transmitter_and_helicopter are made
+    // from the pack's files (same names as from Resources); the geometry of the pack overrides every loaded set while the pack is shown.
+    // ##################################################################################
+    /// <summary>
+    /// The default parameter files of a helicopter from its pack: the manifest's default file merged over the full default_parameter.xml gives
+    /// &lt;Name&gt;_default_parameter.xml, every other parameter file merged over that one &lt;file name with _parameter_file -&gt;
+    /// _default_parameter, without extension&gt; as the additional Resources files. False: no pack or no usable file (Resources are used).
+    /// </summary>
+    bool Helicopter_Packs_Prepare_Default_Parameter_Files(string helicopter, string fullpath_default_full_parameter_xml_file)
+    {
+        if (native_parameters == null)
+            return false; // without hoverhere.dll the merged files would lack the physics values
+        string folder = HelicopterPackLocator.Find_Pack_Folder(helicopter);
+        if (folder == null)
+            return false;
+        HelicopterPackManifest manifest;
+        try
+        {
+            manifest = HelicopterPackManifest.Load(HelicopterPackLocator.Manifest_Path(folder));
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the parameter files of the pack cannot be used, the scene model's are: " + e.Message);
+            return false;
+        }
+
+        string default_file = manifest.Default_Parameter_File();
+        string fullpath_full_parameter_xml_file = Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, helicopter + "_default_parameter.xml");
+        if (string.IsNullOrEmpty(default_file) ||
+            !Helper.XmlMerging.TryMergeXmlFiles(Path.Combine(folder, default_file), fullpath_default_full_parameter_xml_file, fullpath_full_parameter_xml_file))
+        {
+            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the default parameter file " + default_file + " of the pack cannot be read, the scene model's is used");
+            return false;
+        }
+        foreach (PackParameterFile file in manifest.parameter_files)
+        {
+            if (file.file == default_file || string.IsNullOrEmpty(file.file))
+                continue;
+            string target = Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, Path.GetFileNameWithoutExtension(file.file).Replace("_parameter_file", "_default_parameter"));
+            if (!Helper.XmlMerging.TryMergeXmlFiles(Path.Combine(folder, file.file), fullpath_full_parameter_xml_file, target))
+                UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the parameter file " + file.file + " of the pack cannot be read");
+        }
+        return true;
+    }
+
+    // the switch was changed: the default parameter files of the helicopters that have a pack come from the pack or from Resources again
+    void Helicopter_Packs_Refresh_Default_Parameter_Files()
+    {
+        string fullpath_default_full_parameter_xml_file = Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, "default_parameter.xml");
+        if (native_parameters == null || !File.Exists(fullpath_default_full_parameter_xml_file))
+            return;
+        Object[] text_assets = null;
+        foreach (Transform each_helicopter in helicopters_available.transform)
+        {
+            if (HelicopterPackLocator.Find_Pack_Folder(each_helicopter.name) == null)
+                continue;
+            if (text_assets == null)
+                text_assets = Resources.LoadAll("", typeof(TextAsset));
+            Prepare_Default_Parameter_Files(each_helicopter.name, fullpath_default_full_parameter_xml_file, text_assets, Helicopter_Packs_Enabled());
+        }
+    }
+
+    // called after a helicopter parameter set is loaded: the geometry of the shown pack wins over the set (also over a saved set of the user)
+    void Helicopter_Packs_Apply_Geometry_Parameter()
+    {
+        HelicopterPackSlot slot = Active_Helicopter_Pack();
+        if (slot != null && Helicopter_Packs_Enabled())
+            Helicopter_Packs_Load_Geometry_Parameter(slot.Pack, native_parameters);
+    }
+
+    void Helicopter_Packs_Load_Geometry_Parameter(LoadedHelicopterPack pack, HoverHere.Native.NativeParameterSet parameters)
+    {
+        if (parameters == null || string.IsNullOrEmpty(pack.Manifest.geometry_parameter))
+            return;
+        string path = Path.Combine(pack.Folder, pack.Manifest.geometry_parameter);
+        try
+        {
+            string warnings = parameters.LoadFile(path, HoverHere.Native.HoverHereXmlKind.Helicopter);
+            if (warnings.Length > 0)
+                UnityEngine.Debug.LogWarning("[HelicopterPack] " + path + ": " + warnings);
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogError("[HelicopterPack] geometry parameters " + path + " not applied: " + e.Message);
+            Native_Show_Message("The geometry parameters of the helicopter pack could not be read, the rotor positions come from the parameter set: " + e.Message, 10);
+        }
     }
     // ##################################################################################
 

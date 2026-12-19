@@ -763,6 +763,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // Get settings for "simulation"-structure from PlayerPrefs
         helicopter_ODE.par_temp.simulation.get_stru_simulation_settings_from_player_prefs();
         helicopter_ODE.par = helicopter_ODE.par_temp.Deep_Clone();
+        // a helicopter pack: its geometry (rotor positions) overrides the set (after par is current: the switch is read from it)
+        Helicopter_Packs_Apply_Geometry_Parameter();
         Native_Run_Locked(helicopter_ODE.Update_ODE_Debug_Variables);
 
         // debug lines showing contact forces and helicopter forces/torques

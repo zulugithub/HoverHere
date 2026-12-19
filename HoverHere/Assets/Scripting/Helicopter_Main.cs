@@ -823,6 +823,62 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
+    // The default parameter files of a helicopter in folder_saved_parameter_for_transmitter_and_helicopter: its reduced parameter file merged
+    // over the full default_parameter.xml gives <Name>_default_parameter.xml, every additional reduced file <Name>_parameter_file_<variant>
+    // merged over that gives <Name>_default_parameter_<variant>. from_pack: the parameter files of the helicopter's pack, if it has one.
+    // ##################################################################################
+    void Prepare_Default_Parameter_Files(string helicopter, string fullpath_default_full_parameter_xml_file, UnityEngine.Object[] text_assets, bool from_pack)
+    {
+        if (from_pack && Helicopter_Packs_Prepare_Default_Parameter_Files(helicopter, fullpath_default_full_parameter_xml_file))
+            return;
+
+        XmlDocument xmldoc = new XmlDocument();
+
+        // get the current helicoper- and transmitters's reduces parameterset name from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/
+        string reduced_parameter_xml_file = helicopter + "_parameter_file"; // from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/
+        // get the current helicoper- and transmitters's reduces parameterset fullpath from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/
+        string fullpath_reduced_parameter_xml_file_copy = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, helicopter + "_parameter_file_temporary_copy.xml"); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
+        // the reduced parameterset has to be merged with the full default_parameter.xml to get a full xml file
+        string fullpath_full_parameter_xml_file = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, helicopter + "_default_parameter.xml"); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
+
+        // get the current helicoper- and transmitters's reduces parameterset from Asset/Helicopters_Available/Logo600SE_V3/Resources/
+        // and save a copy to "folder_saved_parameter_for_transmitter_and_helicopter" c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
+        xmldoc.LoadXml(Resources.Load<TextAsset>(reduced_parameter_xml_file).text);
+        xmldoc.Save(fullpath_reduced_parameter_xml_file_copy);
+
+        // merge xml files, merge individual reduced-parameters of selected helicoper and transmitter over default-full-parameter set
+        // (without hoverhere.dll the default set has no physics values: an existing file is kept, it is written again on the next start with the dll)
+        if (native_parameters != null || !File.Exists(fullpath_full_parameter_xml_file))
+            Helper.XmlMerging.TryMergeXmlFiles(fullpath_reduced_parameter_xml_file_copy, fullpath_default_full_parameter_xml_file, fullpath_full_parameter_xml_file);
+
+        // clean up
+        File.Delete(fullpath_reduced_parameter_xml_file_copy);
+
+        // We want to load and prepare several additional pre-setup files for each helicopter. We need the names of additional files. These all are stored (if available) in "text_assets" and are filtered later.
+        foreach (var t in text_assets)
+        {
+            if (t.name.Contains(reduced_parameter_xml_file + "_"))
+            {
+                xmldoc.LoadXml(Resources.Load<TextAsset>(t.name).text);
+                xmldoc.Save(fullpath_reduced_parameter_xml_file_copy);
+
+                string fullpath_full_parameter_xml_file_additional = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, t.name.Replace("_parameter_file", "_default_parameter")); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
+
+                // merge xml files, merge individual reduced-parameters of selected helicoper and transmitter over default-full-parameter set
+                if (native_parameters != null || !File.Exists(fullpath_full_parameter_xml_file_additional))
+                    Helper.XmlMerging.TryMergeXmlFiles(fullpath_reduced_parameter_xml_file_copy, fullpath_full_parameter_xml_file, fullpath_full_parameter_xml_file_additional);
+
+                // clean up
+                File.Delete(fullpath_reduced_parameter_xml_file_copy);
+            }
+        }
+    }
+    // ##################################################################################
+
+
+
+
+    // ##################################################################################
     // Load the setup (textures and and special objects) of the helicopter model
     // ##################################################################################
     void Load_Helicopter_Different_Setups()
@@ -1858,48 +1914,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // We want to load and prepare several additional pre-setup files for each helicopter. We need the names of additional files. These all are stored (if available) in "text_assets" and are filtered later.
         UnityEngine.Object[] text_assets = Resources.LoadAll("", typeof(TextAsset));
 
+        // the switch simulation/gameplay/helicopter_packs is read from the PlayerPrefs here, the simulation settings are loaded with the helicopter
+        bool default_parameter_files_from_packs = Helicopter_Packs_Switch_In_Player_Prefs();
         foreach (Transform each_helicopter in helicopters_available.transform)
-        {
-            // get the current helicoper- and transmitters's reduces parameterset name from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/ 
-            string reduced_parameter_xml_file = each_helicopter.name + "_parameter_file"; // from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/
-            // get the current helicoper- and transmitters's reduces parameterset fullpath from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/ 
-            string fullpath_reduced_parameter_xml_file_copy = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, each_helicopter.name + "_parameter_file_temporary_copy.xml"); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-            // the reduced parameterset has to be merged with the full default_parameter.xml to get a full xml file
-            string fullpath_full_parameter_xml_file = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, each_helicopter.name + "_default_parameter.xml"); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-
-            // get the current helicoper- and transmitters's reduces parameterset from Asset/Helicopters_Available/Logo600SE_V3/Resources/ 
-            // and save a copy to "folder_saved_parameter_for_transmitter_and_helicopter" c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-            xmldoc.LoadXml(Resources.Load<TextAsset>(reduced_parameter_xml_file).text);
-            xmldoc.Save(fullpath_reduced_parameter_xml_file_copy);
-
-            // merge xml files, merge individual reduced-parameters of selected helicoper and transmitter over default-full-parameter set   
-            // (without hoverhere.dll the default set has no physics values: an existing file is kept, it is written again on the next start with the dll)
-            if (native_parameters != null || !File.Exists(fullpath_full_parameter_xml_file))
-                Helper.XmlMerging.TryMergeXmlFiles(fullpath_reduced_parameter_xml_file_copy, fullpath_default_full_parameter_xml_file, fullpath_full_parameter_xml_file);
-
-            // clean up
-            File.Delete(fullpath_reduced_parameter_xml_file_copy);
-
-            // We want to load and prepare several additional pre-setup files for each helicopter. We need the names of additional files. These all are stored (if available) in "text_assets" and are filtered later.
-            foreach (var t in text_assets)
-            {
-                if (t.name.Contains(reduced_parameter_xml_file + "_"))
-                {  
-                    xmldoc.LoadXml(Resources.Load<TextAsset>(t.name).text);
-                    xmldoc.Save(fullpath_reduced_parameter_xml_file_copy);
-
-                    string fullpath_full_parameter_xml_file_additional = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, t.name.Replace("_parameter_file", "_default_parameter")); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-
-                    // merge xml files, merge individual reduced-parameters of selected helicoper and transmitter over default-full-parameter set   
-                    if (native_parameters != null || !File.Exists(fullpath_full_parameter_xml_file_additional))
-                        Helper.XmlMerging.TryMergeXmlFiles(fullpath_reduced_parameter_xml_file_copy, fullpath_full_parameter_xml_file, fullpath_full_parameter_xml_file_additional);
-
-                    // clean up
-                    File.Delete(fullpath_reduced_parameter_xml_file_copy);
-                }
-            }
-
-        }
+            Prepare_Default_Parameter_Files(each_helicopter.name, fullpath_default_full_parameter_xml_file, text_assets, default_parameter_files_from_packs);
         // clean up
         //File.Delete(fullpath_default_full_parameter_xml_file);
         // ##################################################################################

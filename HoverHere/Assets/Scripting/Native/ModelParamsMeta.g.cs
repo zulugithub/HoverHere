@@ -83,6 +83,9 @@ namespace HoverHere.Native
     {
         public const string SchemaFingerprint = "2e4354d5eb411056";
 
+        /// <summary>schema_version of parameters.yaml; helicopter packs declare the version their parameter files were written for.</summary>
+        public const int SchemaVersion = 1;
+
         /// <summary>Every parameter in schema order.</summary>
         public static readonly ParamMeta[] Leaves = new ParamMeta[]
         {
