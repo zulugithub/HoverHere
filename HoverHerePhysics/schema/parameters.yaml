@@ -46,6 +46,7 @@ unity_only:
     - "helicopter/visual_effects/debug_force_arrow_scale"
     - "helicopter/visual_effects/debug_torque_arrow_scale"
     - "helicopter/visual_effects/vortex_ring_visualize"
+    - "helicopter/audio_sources"
   scenery:
     - "pinned_parameters"
     - "camera_height"
