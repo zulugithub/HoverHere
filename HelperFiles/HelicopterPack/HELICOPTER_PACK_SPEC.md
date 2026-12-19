@@ -204,6 +204,7 @@ that setup (this replaces e.g. the hard-coded "afterburner only in setup 0" in `
 | `hh_audio` | empty | `motor`, `mainrotor`, `mainrotor_stall`, `tailrotor`, `tailrotor_stall`, `propeller`, `propeller_stall`, `servo_0`…`servo_3`, `booster`, `booster_continuous` | `Audio Source …` objects |
 | `hh_audio_clip` | same | file name in `audio/` (default `<Name>_<role>`) | clip assigned in the inspector |
 | `hh_light` | Blender light (point/spot) | `position_blinking` (0.5 s on / 1.0 s off), `landing` | `Point Light …` + `Blinking.cs`, `Landing_Lights.cs` |
+| `hh_light_range`, `hh_light_intensity` | same | Unity range [m] and intensity of today's scene light (default per role: blinking 0.02 / 300, landing point 0.013 / 100, landing spot 10 / 7) | the inspector values of the scene light |
 | `hh_fx` | empty | `afterburner` (game prefab, +Y = exhaust direction) | `Booster/Afterburner_Left/Right` particle systems |
 | `hh_fx_trigger` | same | `booster` | code that switches the afterburner on |
 | `hh_material` | material | `rotor_disk_top`, `rotor_disk_bottom`, `rotor_blades`, `rotor_blur` | special shaders/materials (chapter 5.7) |
@@ -223,7 +224,11 @@ Defaults that make most anchors unnecessary:
 - Missile pylons keep their names `missile_pylon_000` … inside the setup collection.
 
 Lights: neither `Logo600SE_V3.blend` nor `OH-6.blend` contains Blender lights; the Unity point lights of
-`Main.unity` can be transferred into the `.blend` files by script.
+`Main.unity` can be transferred into the `.blend` files by script (step 2d). The scene lights are small glow lights
+(range 0.009–0.03 m, intensity 1–500; landing spots 10 m / 7 / 30°) that no physical light unit describes, so the
+Unity values travel as `hh_light_range` / `hh_light_intensity`. From the Blender light the loader takes type, colour
+and spot angle (glTFast creates the `Light`; for a spot on a child `<node>_Orientation`). glTFast converts the colour
+with `.gamma`, so the transfer writes the scene colour linearised.
 
 ### 5.4 Setups (`T` key)
 
@@ -501,8 +506,12 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm 
   (`LoadedHelicopterPack.Show_Setup`); no setup prefab of the scene model is instantiated.
 - Blur: each blur group gets its own `RotorBlurController` with the pack's blur meshes and low-rpm objects (5.2); the
   per-helicopter tuning comes from the parameters as before. Compared with the scene model at 0 and 1450 rpm.
-- Not yet in pack mode (next commits): audio, lights and rotor trigger boxes stay those of the scene model, canopy
-  textures **[V2]**, the animation adapter (5.2, 5.6) and the mirrored right skid **[V9]**.
+- Lights: every manifest light gets range / intensity (5.3) and `Blinking` or `Landing_Lights`. Scene effects without
+  geometry in a kept container (particle systems; lights while the pack has none, i.e. until step 2d) stay in place;
+  the pack wrapper stays the first child (`Helicopter_Model.GetChild(0)` is the helicopter object). Tested with a test
+  pack (3 lights added to the Logo in memory, exported to a temporary folder).
+- Not yet in pack mode (next commits): audio and rotor strike boxes stay those of the scene model, canopy textures
+  **[V2]**, the animation adapter (5.2, 5.6) and the mirrored right skid **[V9]**.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
   `HelicopterPackSlot`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,

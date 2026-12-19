@@ -443,6 +443,10 @@ class Scan:
                 self.lights.append((n, o.data.type, kind))
                 if kind not in ('position_blinking', 'landing'):
                     self.issues.warning('lights', 'light %r has no valid hh_light (position_blinking, landing)' % n)
+                missing = [k for k in ('hh_light_range', 'hh_light_intensity') if k not in o.keys()]
+                if missing:
+                    self.issues.info('lights', 'light %r has no %s (Unity values) - the game uses its defaults for %s'
+                                     % (n, ' / '.join(missing), kind))
 
     def _materials(self):
         mats = []

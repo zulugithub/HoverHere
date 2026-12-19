@@ -56,3 +56,4 @@ are in no exported collection.
 | `hh_name` | scene | helicopter id if the file name cannot be used |
 | `hh_clip_<kind>` | armature | action to use for a clip kind (`transition`, `deflection`, `rolling`, `steering`, `stick_forward`, …) |
 | `hh_audio`, `hh_light`, `hh_fx`, `hh_fx_trigger`, `hh_material` | object / material | anchors for the game (specification chapter 5.3) |
+| `hh_light_range`, `hh_light_intensity` | light | Unity range and intensity of the light (the scan reports lights without them) |

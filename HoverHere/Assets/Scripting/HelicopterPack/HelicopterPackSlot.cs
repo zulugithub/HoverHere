@@ -31,7 +31,9 @@ namespace HoverHere.HelicopterPack
     //   <Rotor>_Mechanics_Model/<id>_<Rotor>_<Part>  one node per mechanics part, plus <id>_<Rotor>_Mechanics_Fixed / _Mechanics_Rotating
     //   <Rotor>_Blur                                 RotorBlurController (game template) with the blur meshes and the low-rpm objects of the pack
     // Existing containers of the scene model are kept with their components (rotor trigger boxes, ...); their old geometry goes into an
-    // inactive holder and comes back with Restore(). The scene model's <Rotor>_Blur is replaced as a whole and also waits in the holder.
+    // inactive holder and comes back with Restore(). Scene effects without geometry (particle systems, lights while the pack has none)
+    // stay in their container. The scene model's <Rotor>_Blur is replaced as a whole and also waits in the holder. Pack lights get the
+    // game values and the Blinking / Landing_Lights scripts.
     // ##################################################################################
     public sealed class HelicopterPackSlot
     {
@@ -138,6 +140,8 @@ namespace HoverHere.HelicopterPack
             Bind_Blur("tailrotor_blur", "Tailrotor_Blur", rest.tailrotor);
             Bind_Blur("propeller_blur", "Propeller_Blur", rest.propeller);
 
+            Setup_Lights();
+
             source.gameObject.SetActive(false);
         }
 
@@ -165,6 +169,7 @@ namespace HoverHere.HelicopterPack
         {
             Transform container = Container(container_name, rest_position, rest_rotation, pivot, out Pose saved);
             Transform wrapper = New_Node(wrapper_name, container);
+            wrapper.SetAsFirstSibling(); // the scripts use GetChild(0); kept scene effects follow it
             foreach (Transform node in nodes)
                 node.SetParent(wrapper, true);
             container.SetLocalPositionAndRotation(saved.position, saved.rotation);
@@ -298,11 +303,15 @@ namespace HoverHere.HelicopterPack
             }
             else
             {
+                // effects of the scene model (lights, particle systems) stay while the pack brings none of its own
+                bool keep_lights = Pack.Manifest.lights.Count == 0;
                 var children = new List<Transform>();
                 for (int i = 0; i < container.childCount; i++)
                     children.Add(container.GetChild(i));
                 for (int i = 0; i < children.Count; i++)
                 {
+                    if (Is_Scene_Effect(children[i], keep_lights))
+                        continue;
                     moved.Add((children[i], container, i));
                     children[i].SetParent(holder, false);
                 }
@@ -319,6 +328,65 @@ namespace HoverHere.HelicopterPack
             node.transform.SetParent(parent, false);
             created.Add(node);
             return node.transform;
+        }
+
+        /// <summary>Lights and particle systems of the scene model without geometry (scene lights only while the pack has no lights).</summary>
+        private static bool Is_Scene_Effect(Transform node, bool keep_lights)
+        {
+            if (node.GetComponentInChildren<MeshRenderer>(true) != null || node.GetComponentInChildren<SkinnedMeshRenderer>(true) != null)
+                return false;
+            if (node.GetComponentInChildren<ParticleSystem>(true) != null)
+                return true;
+            return keep_lights && node.GetComponentInChildren<Light>(true) != null;
+        }
+        // ##################################################################################
+
+
+
+        // ##################################################################################
+        // Lights of the pack (Blender lights with hh_light, manifest <lights>). glTFast creates the Light (on the node, for spot lights on a
+        // child "<node>_Orientation"); the game values come from the custom properties hh_light_range / hh_light_intensity (Unity units, the
+        // scene lights are small glow lights that a physical light unit cannot describe) or from defaults per role.
+        // ##################################################################################
+        private static readonly Dictionary<string, (float range, float intensity)> light_defaults = new Dictionary<string, (float, float)>
+        {
+            { "position_blinking", (0.02f, 300f) },
+            { "landing", (0.013f, 100f) },
+            { "landing_spot", (10f, 7f) },
+        };
+
+        private void Setup_Lights()
+        {
+            foreach (PackLight pack_light in Pack.Manifest.lights)
+            {
+                Transform node = Pack.Node(pack_light.node);
+                Light light = node != null ? node.GetComponentInChildren<Light>(true) : null;
+                if (light == null)
+                {
+                    Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": light " + pack_light.node + " has no Light component");
+                    continue;
+                }
+
+                PackAnchor anchor = Pack.Manifest.anchors.Find(a => a.node == pack_light.node);
+                string key = pack_light.role == "landing" && light.type == LightType.Spot ? "landing_spot" : pack_light.role;
+                (float range, float intensity) defaults = light_defaults.TryGetValue(key ?? "", out var found) ? found : (light.range, light.intensity);
+                light.range = Anchor_Float(anchor, "hh_light_range", defaults.range);
+                light.intensity = Anchor_Float(anchor, "hh_light_intensity", defaults.intensity);
+                light.shadows = LightShadows.None;
+
+                if (pack_light.role == "position_blinking")
+                    light.gameObject.AddComponent<Blinking>();
+                else if (pack_light.role == "landing")
+                    light.gameObject.AddComponent<Landing_Lights>();
+                else
+                    Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": light " + pack_light.node + " has no valid hh_light (position_blinking, landing)");
+            }
+        }
+
+        private static float Anchor_Float(PackAnchor anchor, string key, float fallback)
+        {
+            string text = anchor != null ? anchor.Property(key) : null;
+            return text != null && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float value) ? value : fallback;
         }
         // ##################################################################################
 
