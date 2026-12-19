@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using HoverHere.RotorBlur;
 using UnityEngine;
+using UnityEngine.Networking;
 using Object = UnityEngine.Object;
 
 namespace HoverHere.HelicopterPack
@@ -108,6 +110,9 @@ namespace HoverHere.HelicopterPack
             holder = new GameObject(holder_name).transform;
             holder.SetParent(Slot, false);
             holder.gameObject.SetActive(false);
+
+            // before the blur controllers put their own material copies on the low-rpm objects
+            canopy_materials = Find_Canopy_Materials();
 
             // fuselage with the objects of all setups and channels (the setup decides what is visible)
             var fuselage = new List<Transform>();
@@ -279,6 +284,8 @@ namespace HoverHere.HelicopterPack
                     low_rpm.Add(node.gameObject);
             }
             blur.SetLowRpmObjects(low_rpm);
+            if (low_rpm.Exists(Uses_Canopy_Material))
+                blurs_with_canopy_material.Add((blur, low_rpm));
 
             blur.transform.SetParent(Slot, false);
             blur.transform.SetSiblingIndex(Mathf.Min(index, Slot.childCount - 1));
@@ -535,6 +542,192 @@ namespace HoverHere.HelicopterPack
 
 
 
+        // ##################################################################################
+        // Setup textures (HELICOPTER_PACK_SPEC.md chapter 5.4): the materials of <canopy_materials> (Canopy_A ... Canopy_F, a Blender suffix
+        // ".001" included, also on rotors) get the files of the selected setup (setups/nnn/<id>_Canopy_nnn_<slot>.png). A slot without a file
+        // shows the texture embedded in the GLB. The files are decoded off the main thread when the setup is selected; the textures of the
+        // previous setup stay until then and are released afterwards.
+        // ##################################################################################
+        private static readonly Dictionary<string, (string[] properties, bool linear)> canopy_maps = new Dictionary<string, (string[], bool)>
+        {
+            { "color", (new[] { "baseColorTexture", "_BaseMap", "_MainTex" }, false) },
+            { "ao", (new[] { "occlusionTexture", "_OcclusionMap" }, true) },
+        };
+
+        private Dictionary<string, List<Material>> canopy_materials = new Dictionary<string, List<Material>>(); // slot -> materials
+        private readonly Dictionary<(Material material, string property), Texture> embedded_textures = new Dictionary<(Material, string), Texture>();
+        private readonly List<Texture2D> setup_textures = new List<Texture2D>();
+        private readonly List<(RotorBlurController blur, List<GameObject> low_rpm)> blurs_with_canopy_material = new List<(RotorBlurController, List<GameObject>)>();
+        private readonly HashSet<string> reported_maps = new HashSet<string>();
+        private int setup_request;   // only the last requested setup is applied
+        private bool restored;
+
+        /// <summary>
+        /// Loads the textures of a setup (decoded off the main thread, so the T key does not stall) and puts them into the canopy materials
+        /// when all are loaded; until then the previous textures stay.
+        /// </summary>
+        public async void Apply_Setup_Textures(PackSetup setup)
+        {
+            int request = ++setup_request;
+            var loaded = new List<(PackTexture pack_texture, Texture2D texture, string[] properties)>();
+            try
+            {
+                if (setup != null)
+                {
+                    foreach (PackTexture pack_texture in setup.textures)
+                    {
+                        if (!canopy_materials.ContainsKey(pack_texture.slot ?? ""))
+                            continue; // no material of this slot in the pack (e.g. the setup's own canopy carries its texture in the GLB)
+                        if (!canopy_maps.TryGetValue(pack_texture.map ?? "", out (string[] properties, bool linear) map))
+                        {
+                            if (reported_maps.Add(pack_texture.map ?? ""))
+                                Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": setup texture map '" + pack_texture.map + "' is not supported yet (" + pack_texture.path + ")");
+                            continue;
+                        }
+                        Texture2D texture = await Load_Texture_Async(Path.Combine(Pack.Folder, pack_texture.path), map.linear);
+                        if (texture != null)
+                            loaded.Add((pack_texture, texture, map.properties));
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+
+            if (request != setup_request || restored)
+            {
+                foreach ((PackTexture _, Texture2D texture, string[] _) in loaded)
+                    Object.Destroy(texture);
+                return;
+            }
+
+            foreach (KeyValuePair<(Material material, string property), Texture> entry in embedded_textures)
+            {
+                if (entry.Key.material != null)
+                    entry.Key.material.SetTexture(entry.Key.property, entry.Value);
+            }
+            Release_Setup_Textures();
+
+            foreach ((PackTexture pack_texture, Texture2D texture, string[] properties) in loaded)
+            {
+                setup_textures.Add(texture);
+                foreach (Material material in canopy_materials[pack_texture.slot])
+                {
+                    string property = Array.Find(properties, material.HasProperty);
+                    if (property == null)
+                        continue;
+                    if (!embedded_textures.TryGetValue((material, property), out Texture embedded))
+                        embedded_textures[(material, property)] = embedded = material.GetTexture(property);
+                    if (embedded != null)
+                    {
+                        texture.wrapMode = embedded.wrapMode;
+                        texture.filterMode = embedded.filterMode;
+                        texture.anisoLevel = embedded.anisoLevel;
+                    }
+                    material.SetTexture(property, texture);
+                }
+            }
+
+            // the low-rpm dither materials are copies made by the blur controller: made again from the changed materials
+            foreach ((RotorBlurController blur, List<GameObject> low_rpm) in blurs_with_canopy_material)
+            {
+                if (blur != null)
+                    blur.SetLowRpmObjects(low_rpm);
+            }
+        }
+
+        public void Release_Setup_Textures()
+        {
+            foreach (Texture2D texture in setup_textures)
+            {
+                if (texture != null)
+                    Object.Destroy(texture);
+            }
+            setup_textures.Clear();
+        }
+
+        /// <summary>Releases the setup textures; textures still being loaded are dropped when they arrive.</summary>
+        public void Close()
+        {
+            restored = true;
+            Release_Setup_Textures();
+        }
+
+        private static async Task<Texture2D> Load_Texture_Async(string path, bool linear)
+        {
+            if (!File.Exists(path))
+            {
+                Debug.LogWarning("[HelicopterPack] setup texture " + path + " is missing");
+                return null;
+            }
+            DownloadedTextureParams parameters = DownloadedTextureParams.Default;
+            parameters.mipmapChain = true;
+            parameters.linearColorSpace = linear;
+            parameters.readable = false;
+            using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(new Uri(Path.GetFullPath(path)).AbsoluteUri, parameters))
+            {
+                UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+                while (!operation.isDone)
+                    await Task.Yield();
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    Debug.LogWarning("[HelicopterPack] setup texture " + path + " could not be read: " + request.error);
+                    return null;
+                }
+                Texture2D texture = DownloadHandlerTexture.GetContent(request);
+                texture.name = Path.GetFileNameWithoutExtension(path);
+                return texture;
+            }
+        }
+
+        private Dictionary<string, List<Material>> Find_Canopy_Materials()
+        {
+            var slot_of_material = new Dictionary<string, string>();
+            foreach (PackCanopyMaterial canopy in Pack.Manifest.canopy_materials)
+            {
+                if (!string.IsNullOrEmpty(canopy.name))
+                    slot_of_material[canopy.name] = canopy.slot;
+            }
+
+            var result = new Dictionary<string, List<Material>>();
+            foreach (Transform node in Pack.All_Nodes)
+            {
+                Renderer renderer = node.GetComponent<Renderer>();
+                if (renderer == null)
+                    continue;
+                foreach (Material material in renderer.sharedMaterials)
+                {
+                    if (material == null || !slot_of_material.TryGetValue(material.name, out string slot))
+                        continue;
+                    if (!result.TryGetValue(slot, out List<Material> materials))
+                        result[slot] = materials = new List<Material>();
+                    if (!materials.Contains(material))
+                        materials.Add(material);
+                }
+            }
+            return result;
+        }
+
+        private bool Uses_Canopy_Material(GameObject root)
+        {
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                foreach (Material material in renderer.sharedMaterials)
+                {
+                    foreach (List<Material> materials in canopy_materials.Values)
+                    {
+                        if (materials.Contains(material))
+                            return true;
+                    }
+                }
+            }
+            return false;
+        }
+        // ##################################################################################
+
+
+
         /// <summary>Full path of the mechanics file of a mechanics group ("mainrotor_mechanics"), null if the pack has none.</summary>
         public string Mechanics_File(string role)
         {
@@ -589,6 +782,7 @@ namespace HoverHere.HelicopterPack
                 Object.Destroy(holder.gameObject);
                 holder = null;
             }
+            Close();
             Pack.Dispose();
         }
         // ##################################################################################

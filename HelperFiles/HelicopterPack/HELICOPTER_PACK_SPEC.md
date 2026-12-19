@@ -2,7 +2,8 @@
 
 Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
 switch (chapter 5.7), the Blender exporter (chapter 8) and the first parts of the Unity loader (chapter 9: loading,
-compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes); textures and animations of the pack follow.
+compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures); the animations
+of the pack follow.
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -247,6 +248,17 @@ with `.gamma`, so the transfer writes the scene colour linearised.
   `_Canopy_AO_nnn_X` (today's names). A missing file keeps the texture embedded in the GLB. This also replaces the
   EC135 / AH56 special case in `Load_Helicopter_Different_Setups`. **[V2]**
 - Setup-specific objects with their own material (e.g. `Canopy_NEW` in setup 003) carry their textures in the GLB.
+- Loader: the manifest lists the canopy materials with their slot (`<canopy_materials>`). When a setup is selected
+  its files are read asynchronously (`UnityWebRequestTexture`, decoded off the main thread, with mipmaps; `color` in
+  sRGB, `ao` linear) and, once all are loaded, put into `baseColorTexture` / `occlusionTexture` of the glTFast
+  materials; until then the previous setup's textures stay, and a quicker `T` press drops the older request. A slot
+  without a file in the selected setup shows the embedded texture again; a slot without a material in the pack is
+  skipped (setup 003 `B`: its canopy `Canopy_NEW` has its own material). Roughness and metallic maps are not applied
+  yet (glTF keeps both in one texture, G = roughness, B = metallic; a warning is logged once); no Logo600SE_V3 setup
+  has them. The low-rpm dither copies of the blur (5.2) are made again after a change.
+- Logo600SE_V3: setups 000–003 have `A` files; setup 004 has none and shows the embedded texture (the GLB embeds
+  `002_A`, which the setup 004 prefab also uses for the fins). The Unity project's `00n_B` files (except `003_B`) and
+  `004_A` are not used by the Logo600SE_V3 setup prefabs and are not needed in the pack.
 
 ### 5.5 Rotors, propeller, tandem
 
@@ -528,8 +540,13 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm 
   scene container above it is switched off while the pack is applied. Without boxes in the pack the scene boxes stay.
   Tested with a test pack whose box empties were computed from the scene boxes: corners equal within 0.000 mm while
   the rotors turn, an obstacle in the rotor disk ends the flight, the scene boxes are on again after switching off.
-- Not yet in pack mode (next commits): canopy textures **[V2]**, the animation adapter (5.2, 5.6) and the mirrored
-  right skid **[V9]**.
+- Canopy textures: after the setup objects the slot applies the setup's textures (5.4). In the editor the largest
+  frame of a `T` press is 70–108 ms (38 ms without switching; the PNG files are decoded off the main thread, the
+  upload of the 5462² textures stays on it), the new texture is on the material 5–8 frames later. A canopy texture
+  with mipmaps takes about 160 MB uncompressed, the same as the embedded one; compressed textures (e.g. KTX2) are a
+  topic of **[V8]**.
+- Not yet in pack mode (next commits): the animation adapter (5.2, 5.6) and the mirrored right skid **[V9]**; until
+  then the pack shows only the left skid, in its rest pose.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
   `HelicopterPackSlot`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
@@ -577,7 +594,7 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm 
 | Id | Check | Status |
 |---|---|---|
 | V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation | done 2026-12-19: rotor, blur and motor empties 0.000 mm, shafts 0.000°; `MR_Empty_O` 0.387 mm (5.8), `TR_Empty_O` 0.011 mm, `Empty_Maingear` 0.887 mm along the shaft |
-| V2 | Canopy texture swap with the `T` key for setups 000–004 | Unity |
+| V2 | Canopy texture swap with the `T` key for setups 000–004 | done 2026-12-19: scene model and pack captured from the same view for setups 000–004, canopy, fins and setup objects match (remaining differences: skids, 5.6/V9; shading, V5); a quick double press applies only the last setup, no texture is leaked; switching the packs off restores the scene model without errors |
 | V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | done 2026-12-19 (V3 report: mesh bounds in the frame of each part node): all parts within 0.008 mm; `…_Mechanics_Fixed` / `…_Rotating` 0.387 mm (`MR_Empty_O`, 5.8), `Mainrotor_Servoarm_B2A2` 0.279 mm (Q8); in Play Mode swashplate, servo arms and rods follow the sticks and stay connected; blur meshes see 5.2. The report also lists the objects the scene model hides by hand (Logo600SE_V3: the simple tail rotor, now deleted from the `.blend`; one material part of `Blattlagerwelle-1`, kept visible) |
 | V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Unity |
 | V5 | Transparency and sorting of canopy, blades and blur | Unity |
@@ -613,8 +630,8 @@ exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`)
 2. Exporter for Logo600SE_V3 → pack in `004_Pack` – **done (add-on 0.1.0)**; lights, audio anchors and the transfer
    of the Unity lights/audio positions into the `.blend` follow with the loader.
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
-   **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio and strike
-   boxes done (chapter 9).
+   **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio, strike
+   boxes and setups with canopy textures (V2) done (chapter 9).
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
 5. Repositories, releases, catalog, first-start download.
 6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).

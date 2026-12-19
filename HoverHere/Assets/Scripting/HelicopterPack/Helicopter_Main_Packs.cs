@@ -198,6 +198,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         {
             helicopter_canopy_material_ID = Mathf.Clamp(helicopter_canopy_material_ID, 0, setups.Count - 1);
             slot.Pack.Show_Setup(setups[helicopter_canopy_material_ID].id);
+            slot.Apply_Setup_Textures(setups[helicopter_canopy_material_ID]);
         }
         return true;
     }
@@ -236,7 +237,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     void OnDestroy()
     {
         foreach (HelicopterPackSlot slot in helicopter_pack_slots.Values)
+        {
+            slot.Close();
             slot.Pack.Dispose();
+        }
         helicopter_pack_slots.Clear();
     }
 }

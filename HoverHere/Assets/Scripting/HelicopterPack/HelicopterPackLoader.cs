@@ -44,6 +44,9 @@ namespace HoverHere.HelicopterPack
 
         public int Node_Count => nodes.Count;
 
+        /// <summary>All nodes of the glTF scene (wherever the compatibility hierarchy has put them).</summary>
+        public IEnumerable<Transform> All_Nodes => nodes.Values;
+
         /// <summary>Number of sounds of the pack (audio/*.wav, *.ogg).</summary>
         public int Audio_Clip_Count => audio_clips.Count;
 
