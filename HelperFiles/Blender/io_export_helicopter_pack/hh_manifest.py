@@ -26,6 +26,10 @@ def _sub(parent, tag, text=None, **attrs):
     return e
 
 
+def _number(value):
+    return None if value is None else '%g' % value
+
+
 def manifest_xml(scan, files, info, generator):
     """files: dict with model, geometry, mechanics {role: file}, parameters [files], preview, setup_textures {nnn: [(slot, map, path)]}."""
     root = ET.Element('stru_helicopter_pack', {'format_version': FORMAT_VERSION})
@@ -84,7 +88,8 @@ def manifest_xml(scan, files, info, generator):
             _sub(ce, 'root', r)
         for c in ch.clips:
             _sub(ce, 'clip', animation=c['action'], kind=c['kind'], input=c['input'], mode=c['mode'],
-                 layer=c['layer'], blend=c['blend'])
+                 layer=c['layer'], blend=c['blend'],
+                 speed=_number(c.get('speed')), speed_reverse=_number(c.get('speed_reverse')))
 
     anchors = _sub(root, 'anchors')
     for name, props in scan.anchors:

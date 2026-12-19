@@ -62,6 +62,16 @@ namespace HoverHere.HelicopterPack
             return node_name != null && nodes.TryGetValue(node_name, out Transform node) ? node : null;
         }
 
+        /// <summary>
+        /// Legacy animation clip of the GLB by its name (the Blender action), null if there is none. glTFast puts all clips on the Animation
+        /// of the model; their curve paths start at the top glTF nodes.
+        /// </summary>
+        public AnimationClip Animation_Clip(string clip_name)
+        {
+            Animation animation = Model != null ? Model.GetComponent<Animation>() : null;
+            return animation != null && clip_name != null ? animation.GetClip(clip_name) : null;
+        }
+
         /// <summary>Node names the manifest refers to that are missing in the glTF scene (empty for a consistent pack).</summary>
         public List<string> Missing_Nodes()
         {
@@ -99,15 +109,9 @@ namespace HoverHere.HelicopterPack
             PackSetup active = Manifest.setups.Find(s => s.id == setup_id);
             var visible = new HashSet<string>();
             if (active != null)
-            {
                 visible.UnionWith(active.roots);
-                foreach (string channel_id in active.channels)
-                {
-                    PackChannel channel = Manifest.Channel(channel_id);
-                    if (channel != null)
-                        visible.UnionWith(channel.roots);
-                }
-            }
+            foreach (PackChannel channel in Manifest.Active_Channels(active))
+                visible.UnionWith(channel.roots);
 
             foreach (PackSetup setup in Manifest.setups)
             {

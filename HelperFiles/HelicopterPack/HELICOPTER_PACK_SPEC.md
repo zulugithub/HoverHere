@@ -2,8 +2,8 @@
 
 Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
 switch (chapter 5.7), the Blender exporter (chapter 8) and the first parts of the Unity loader (chapter 9: loading,
-compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures); the animations
-of the pack follow.
+compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures, animations
+with mirrored channels).
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -188,8 +188,8 @@ In the first step the loader (`HelicopterPackSlot`) puts the pack into the slot 
   `.blend`), the deformed blade bound (cone 4°, pitch 10°, flapping 3°/−2°) has its highest and lowest point at the
   same place as the old one. **[V3]**
 
-`Animator` calls in `Helicopter_Main.cs` are replaced by a small adapter with the same parameter names
-(`Wheel_Status`, `Wheel_Deflection`, `Wheel_Rolling`, `Wheel_Steering`, `DoorsStatus`, `DoorsRearStatus`,
+`Animator` calls in `Helicopter_Main.cs` go through a small adapter (`HelicopterAnimator`) with the same parameter
+names (`Wheel_Status`, `Wheel_Deflection`, `Wheel_Rolling`, `Wheel_Steering`, `DoorsStatus`, `DoorsRearStatus`,
 `Speed_Brake_Status`, `stick_forward`, …), because glTFast creates legacy `Animation` clips instead of Animator
 controllers (chapter 5.6). Later the `GameObject.Find` lookups are replaced by one component per helicopter instance
 (needed for several helicopters at once).
@@ -211,6 +211,7 @@ that setup (this replaces e.g. the hard-coded "afterburner only in setup 0" in `
 | `hh_fx_trigger` | same | `booster` | code that switches the afterburner on |
 | `hh_material` | material | `rotor_disk_top`, `rotor_disk_bottom`, `rotor_blades`, `rotor_blur` | special shaders/materials (chapter 5.7) |
 | `hh_clip_<kind>` | armature | action name | explicit clip choice (kinds: `transition`, `deflection`, `rolling`, `steering`, `transition_rear`, `stick_forward`, …, `collective`) |
+| `hh_speed`, `hh_speed_reverse` | action (transition) | playback speed first → last frame and last → first frame, default 1 | the state speeds of the Animator controllers (e.g. Logo600SE_V3 retractable skid ±3, Bell222 gear 1.6 / 1.8) |
 | `hh_scale` | scene | factor, default 1 | the old export scale (chapter 4) |
 | `hh_name` | scene | helicopter id | only if the file name cannot be the id (chapter 3) |
 
@@ -295,12 +296,27 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
   channels. A pilot clip that exists in the file but not on the pilot armature (OH-6: `Stick_Right`, active action of
   the mesh `Skids.003`) is reported as well.
 - Identical channels of several setups (same objects, same clips) are merged into one channel with a setup list.
-- Mirroring: the loader builds the right side from the left channel at load time - it instantiates the channel a
-  second time below a node mirrored at the Blender XZ plane, like today's `…_Right Variant.prefab` (scale z −1,
-  rotation 180°). In Blender only the left side and one animation are maintained. **[V9]**
-- Unity side: glTFast creates legacy `Animation` clips at runtime. Layers via `AnimationState.layer`, additive via
-  `AnimationState.blendMode`, driven clips with `speed = 0` and `normalizedTime` set every frame. Toggle clip speed
-  follows `landing_gear_main_transition_time_gear` + `…_bay` as the collision detection does. **[V4]**
+- Mirroring: the loader builds the right side from the left channel at load time - a copy of the left channel node
+  with its local z scale negated (the glTF model frame has Blender y as its −z axis), i.e. mirrored at the Blender
+  XZ plane like today's `…_Right Variant.prefab` (scale z −1, rotation 180°). In Blender only the left side and one
+  animation are maintained. **[V9]**
+- Unity side: glTFast creates legacy `Animation` clips at runtime (Mecanim clips cannot be built at runtime). Each
+  channel gets a node in the frame of the glTF model below `<Name>_Fuselage`, which holds the channel's roots (and a
+  copy of their glTF parent chain, if any), so that the curve paths of the clips resolve from it, and a
+  `HelicopterPackChannel` with its own `Animation`: layers via `AnimationState.layer`, additive via
+  `AnimationState.blendMode` (relative to the first frame, as the additive layers of the controllers), driven clips
+  with `speed = 0` and `normalizedTime` = input clamped to 0…1 (the Motion Time of the controllers), toggles moved
+  towards their end with `speed` / `speed_reverse` of the manifest (Blender action properties `hh_speed` /
+  `hh_speed_reverse`, default 1; `landing_gear_main_transition_time_*` stays for the collision detection only).
+  Convention of all helicopter controllers of the game: `Wheel_Status` true (lowered) is the first frame of its
+  transition, `DoorsStatus`, `DoorsRearStatus`, `Speed_Brake_Status` and `Status` true (open) the last frame. The
+  end-pose actions (`…_Opened`, `…_Closed`) are not used. **[V4]**
+- `Helicopter_Main` keeps its calls: the fields `animator_wheels_*`, `animator_pilot`, `animator_doors`,
+  `animator_speed_brake`, `animator_special_animation` are `HelicopterAnimator` adapters with the Animator members
+  used today (`parameters`, `SetTrigger`, `ResetTrigger`, `SetFloat`, `Play`); a scene model's `Animator` converts
+  implicitly, a pack channel gives its own. `Play` finishes the transitions of the layer at once (the scripts always
+  set the trigger before they jump to the matching end state). The standing pilot with transmitter is no helicopter
+  animation and stays an `Animator`.
 
 ### 5.7 Materials
 
@@ -421,7 +437,7 @@ XML, like the existing `*_information_file.xml`. Excerpt of the generated `Logo6
     <channel id="gear_left_2" role="gear_left" setups="003" collections="SKIDS_LEFT_SETUP_003_EXPORT">
       <root>Setup_003_Armature_Skid_Left_Retractable</root>
       <root>Logo600SE_V3_Setup_000_Armature_Skid_Left.001</root>
-      <clip animation="Setup_003_Armature_Skid_Left_Transition" kind="transition" input="Wheel_Status" mode="toggle" layer="0" blend="override" />
+      <clip animation="Setup_003_Armature_Skid_Left_Transition" kind="transition" input="Wheel_Status" mode="toggle" layer="0" blend="override" speed="3" speed_reverse="3" />
       <clip animation="Setup_003_Armature_Skid_Left_Deflection" kind="deflection" input="Wheel_Deflection" mode="driven" layer="1" blend="additive" />
     </channel>
     <channel id="gear_right_2" role="gear_right" setups="003" mirror_of="gear_left_2" mirror_plane="blender_xz" />
@@ -463,8 +479,9 @@ Objects that are in no setup and no channel are always visible; setup objects ar
 
 ## 8 Exporter (Blender)
 
-Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm tag collections; usage in its
-`README.md`); the old exporters stay until the new path has reached parity.
+Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.3.0: low-rpm tag collections, transition speeds
+`hh_speed` / `hh_speed_reverse`; usage in its `README.md`); the old exporters stay until the new path has reached
+parity.
 
 | File | Content |
 |---|---|
@@ -545,10 +562,17 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm 
   upload of the 5462² textures stays on it), the new texture is on the material 5–8 frames later. A canopy texture
   with mipmaps takes about 160 MB uncompressed, the same as the embedded one; compressed textures (e.g. KTX2) are a
   topic of **[V8]**.
-- Not yet in pack mode (next commits): the animation adapter (5.2, 5.6) and the mirrored right skid **[V9]**; until
-  then the pack shows only the left skid, in its rest pose.
+- Animations: every channel of the manifest gets its node with a `HelicopterPackChannel` (5.6), mirrored channels
+  a mirrored copy. The setup shows its channels (a setup-specific channel replaces the general one of the same role)
+  and hands their `HelicopterAnimator`s to `Helicopter_Main` by role (`gear_left` → `animator_wheels_left`, …,
+  `pilot`, `doors`, `speed_brake`, `special`); gear, doors and speed brake get their current state at once. Tested
+  with Logo600SE_V3 against the setup prefabs of the scene model (deflection driven directly, the gear raised through
+  the game's `wheels_status`), see V4 and V9.
+- Not yet in pack mode: `hh_gear_fixed_lowered` (5.4, replaces `Wheel_Only_Allowed_Lowered`; neither exporter nor
+  loader yet, no Logo600SE_V3 setup needs it).
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
-  `HelicopterPackSlot`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
+  `HelicopterPackSlot`, `HelicopterPackChannel`, `HelicopterAnimator`, `Helicopter_Main_Packs` – the pack part of
+  `Helicopter_Main`), development menu
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
   load it next to the scene model in Play Mode, V1 report, V3 report incl. blur meshes and the objects the scene
   model hides).
@@ -579,8 +603,10 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm 
 - All paths in a `.blend` are relative; textures lie next to the `.blend` (`//<file>`). `Logo600SE_V3.blend` and
   `NexusXR.blend` were converted on 2026-12-19 (absolute `D:\…`, `F:\…`, `C:\Temp\…` paths and paths leaving the
   repository replaced by `//<file>`; backups `LOGO600SE_V3_backup_20261219.blend`, `NexusXR_backup_20261219.blend`).
-  Still missing next to `Logo600SE_V3.blend`: the unused `Logo600SE_V3_Fuselage_AO.png` and the setup 004 canopy
-  texture `Logo600SE_V3_Canopy_004_A.png` (exists in the Unity project). Several Logo600SE_V3 textures are stand-ins
+  Still missing next to `Logo600SE_V3.blend`: the unused `Logo600SE_V3_Fuselage_AO.png`, the setup 004 canopy
+  texture `Logo600SE_V3_Canopy_004_A.png` (exists in the Unity project) and `Logo600SE_V3_Fuselage_003.png` (Unity
+  `Resources/Logo600SE_V3_Setup_003/Textures`: the scene's retractable skid of setup 003 uses it - yellow struts -,
+  in the `.blend` the skid has the common material `Fuselage.001`, so the pack shows white struts). Several Logo600SE_V3 textures are stand-ins
   copied from the Unity project until the originals arrive. `OH-6.blend`: none of its textures lie next to the file
   yet, and the rotor disk images still point into the old Unity project (`//..\..\Git\…`).
 - `NexusXR.blend` still references the images `HP0157.0114-GRY*` (from a former folder `Meshy_AI`, probably
@@ -594,14 +620,14 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm 
 | Id | Check | Status |
 |---|---|---|
 | V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation | done 2026-12-19: rotor, blur and motor empties 0.000 mm, shafts 0.000°; `MR_Empty_O` 0.387 mm (5.8), `TR_Empty_O` 0.011 mm, `Empty_Maingear` 0.887 mm along the shaft |
-| V2 | Canopy texture swap with the `T` key for setups 000–004 | done 2026-12-19: scene model and pack captured from the same view for setups 000–004, canopy, fins and setup objects match (remaining differences: skids, 5.6/V9; shading, V5); a quick double press applies only the last setup, no texture is leaked; switching the packs off restores the scene model without errors |
+| V2 | Canopy texture swap with the `T` key for setups 000–004 | done 2026-12-19: scene model and pack captured from the same view for setups 000–004, canopy, fins and setup objects match (remaining differences then: skids, since V4/V9 equal; shading, V5); a quick double press applies only the last setup, no texture is leaked; switching the packs off restores the scene model without errors |
 | V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | done 2026-12-19 (V3 report: mesh bounds in the frame of each part node): all parts within 0.008 mm; `…_Mechanics_Fixed` / `…_Rotating` 0.387 mm (`MR_Empty_O`, 5.8), `Mainrotor_Servoarm_B2A2` 0.279 mm (Q8); in Play Mode swashplate, servo arms and rods follow the sticks and stay connected; blur meshes see 5.2. The report also lists the objects the scene model hides by hand (Logo600SE_V3: the simple tail rotor, now deleted from the `.blend`; one material part of `Blattlagerwelle-1`, kept visible) |
-| V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Unity |
+| V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Logo600SE_V3 done 2026-12-19 (skid mesh in the helicopter frame, scene setup prefabs vs pack, extreme points in 14 directions): fixed skid (setup 000) at deflection 0 / 0.5 / 1 within 0.001 mm; retractable skid (setup 003) lowered 0.87 mm and raised 1.28 mm apart - the GLB's end poses equal the transition ends, the bones sit at the same places and the moving bone has the same angle, so the rest is in the old FBX export; the same movements (deflection 12.6 / 6.3 mm, raising 56.2 mm), raised after 1.39 s (speed 3) as the controller; mid-transition ≤ 2.7 mm (the controllers start the transition after their end-pose clip). Wheeled helicopter: open |
+| V9 | Mirrored skid equals the current `…_Right Variant` | done 2026-12-19: right side equals the scene model's right prefab as the left side does (0.001 mm fixed skid, same values as left for the retractable one) and equals the left side mirrored left-right (Blender XZ plane) within 0.001 mm |
 | V5 | Transparency and sorting of canopy, blades and blur | Unity |
 | V6 | Pilot skinning with 4 influences (OH-6) | exported, look in Unity |
 | V7 | Bezier wires and antennas arrive as meshes | done (Blender re-import) |
 | V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | Unity |
-| V9 | Mirrored skid equals the current `…_Right Variant` | Unity |
 | V10 | glTFast shaders survive shader stripping in a player build | Unity |
 | V11 | The 16-bit PNG `Scorpion_001.png` loads (convert to 8 bit when baking) | Unity |
 
@@ -631,7 +657,7 @@ exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`)
    of the Unity lights/audio positions into the `.blend` follow with the loader.
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
    **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio, strike
-   boxes and setups with canopy textures (V2) done (chapter 9).
+   boxes, setups with canopy textures (V2) and animations with mirrored channels (V4, V9) done (chapter 9).
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
 5. Repositories, releases, catalog, first-start download.
 6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).

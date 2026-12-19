@@ -85,6 +85,27 @@ namespace HoverHere.HelicopterPack
             return channels.Find(c => c.id == channel_id);
         }
 
+        /// <summary>
+        /// Channels shown in a setup (null: a pack without setups shows its general channels). A setup-specific channel replaces the general
+        /// channel of the same role (chapter 5.4); mirrored channels follow the same rule.
+        /// </summary>
+        public List<PackChannel> Active_Channels(PackSetup setup)
+        {
+            var listed = new List<PackChannel>();
+            if (setup == null)
+                listed.AddRange(channels.FindAll(c => c.Is_General));
+            else
+            {
+                foreach (string channel_id in setup.channels)
+                {
+                    PackChannel channel = Channel(channel_id);
+                    if (channel != null && !listed.Contains(channel))
+                        listed.Add(channel);
+                }
+            }
+            return listed.FindAll(c => !(c.Is_General && listed.Exists(other => other.role == c.role && !other.Is_General)));
+        }
+
         public string Default_Parameter_File()
         {
             PackParameterFile file = parameter_files.Find(f => f.is_default);
@@ -150,8 +171,15 @@ namespace HoverHere.HelicopterPack
         [XmlAttribute] public string mirror_plane;
         [XmlElement("root")] public List<string> roots = new List<string>();
         [XmlElement("clip")] public List<PackClip> clips = new List<PackClip>();
+
+        /// <summary>Part of every setup ("all"), unless a setup-specific channel of the same role replaces it.</summary>
+        public bool Is_General => string.IsNullOrEmpty(setups) || setups == "all";
     }
 
+    /// <summary>
+    /// Clip of a channel (chapter 5.6): driven clips follow their input like Motion Time, toggles play their transition with speed (first
+    /// to last frame) and speed_reverse (last to first frame), Blender action properties hh_speed / hh_speed_reverse.
+    /// </summary>
     public class PackClip
     {
         [XmlAttribute] public string animation;
@@ -160,6 +188,8 @@ namespace HoverHere.HelicopterPack
         [XmlAttribute] public string mode;
         [XmlAttribute] public int layer;
         [XmlAttribute] public string blend;
+        [XmlAttribute] public float speed = 1f;
+        [XmlAttribute] public float speed_reverse = 1f;
     }
 
     /// <summary>Object with hh_* custom properties (hh_audio, hh_fx, ...): the properties are kept as attributes.</summary>

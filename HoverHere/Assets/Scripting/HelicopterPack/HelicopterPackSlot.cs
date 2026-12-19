@@ -27,7 +27,7 @@ namespace HoverHere.HelicopterPack
     // ##################################################################################
     // Puts the nodes of a loaded pack into the compatibility hierarchy (HELICOPTER_PACK_SPEC.md, chapter 5.2) of a helicopter slot
     // (Helicopters_Available/<id>), so that Helicopter_Main, Helicopter_Rotor and the mechanics scripts find their objects:
-    //   Helicopter_Model/<id>_Fuselage               fuselage, setups and animation channels
+    //   Helicopter_Model/<id>_Fuselage               fuselage, setups and the animation channels (one node per channel, HelicopterPackChannel)
     //   <Rotor>_Model/<id>_<Rotor>                   rotor (exactly one child, Helicopter_Rotor uses GetChild(0) and GetChild(1))
     //   Motor_Model/<id>_Motor, Maingear_Model/<id>_Maingear
     //   <Rotor>_Mechanics_Model/<id>_<Rotor>_<Part>  one node per mechanics part, plus <id>_<Rotor>_Mechanics_Fixed / _Mechanics_Rotating
@@ -114,7 +114,10 @@ namespace HoverHere.HelicopterPack
             // before the blur controllers put their own material copies on the low-rpm objects
             canopy_materials = Find_Canopy_Materials();
 
-            // fuselage with the objects of all setups and channels (the setup decides what is visible)
+            // animation channels: their roots move into channel nodes while the glTF hierarchy is untouched (the clip paths start there)
+            var channel_nodes = Prepare_Channels();
+
+            // fuselage with the objects of all setups (the setup decides what is visible) and the animation channels
             var fuselage = new List<Transform>();
             var seen = new HashSet<string>();
             void Add(string node_name)
@@ -128,10 +131,11 @@ namespace HoverHere.HelicopterPack
                 fuselage_group.roots.ForEach(Add);
             foreach (PackSetup setup in Pack.Manifest.setups)
                 setup.roots.ForEach(Add);
-            foreach (PackChannel channel in Pack.Manifest.channels)
-                channel.roots.ForEach(Add);
-            if (fuselage.Count > 0)
-                Bind("Helicopter_Model", id + "_Fuselage", null, null, null, fuselage);
+            if (fuselage.Count > 0 || channel_nodes.Count > 0)
+            {
+                Transform fuselage_wrapper = Bind("Helicopter_Model", id + "_Fuselage", null, null, null, fuselage);
+                Bind_Channels(channel_nodes, fuselage_wrapper);
+            }
 
             Bind_Group("mainrotor", "Mainrotor_Model", id + "_Mainrotor", rest.mainrotor.position, rest.mainrotor.rotation);
             Bind_Group("tailrotor", "Tailrotor_Model", id + "_Tailrotor", rest.tailrotor.position, rest.tailrotor.rotation);
@@ -177,7 +181,7 @@ namespace HoverHere.HelicopterPack
         /// Container (scene model's or new) with one wrapper child that takes the nodes. The nodes keep their place: they are re-parented while
         /// the container is in its rest pose (the scripts move the container from that pose).
         /// </summary>
-        private void Bind(string container_name, string wrapper_name, Vector3? rest_position, Quaternion? rest_rotation, Transform pivot, List<Transform> nodes)
+        private Transform Bind(string container_name, string wrapper_name, Vector3? rest_position, Quaternion? rest_rotation, Transform pivot, List<Transform> nodes)
         {
             Transform container = Container(container_name, rest_position, rest_rotation, pivot, out Pose saved);
             Transform wrapper = New_Node(wrapper_name, container);
@@ -185,6 +189,7 @@ namespace HoverHere.HelicopterPack
             foreach (Transform node in nodes)
                 node.SetParent(wrapper, true);
             container.SetLocalPositionAndRotation(saved.position, saved.rotation);
+            return wrapper;
         }
 
         private void Bind_Mechanics(string role, string container_name, string part_prefix, string prefix, Pose rest)
@@ -543,6 +548,120 @@ namespace HoverHere.HelicopterPack
 
 
         // ##################################################################################
+        // Animation channels (HELICOPTER_PACK_SPEC.md chapter 5.6): one node per channel below the fuselage, in the frame of the glTF model,
+        // with the channel's roots below it, so that the curve paths of the clips (top glTF node/...) resolve from the node, which carries a
+        // HelicopterPackChannel with the legacy Animation. A mirrored channel (gear_right) is a copy of its source node mirrored at the
+        // Blender XZ plane: the glTF model has Blender y as its -z axis, so the copy has the local scale z negated (like the scene's
+        // ..._Right Variant prefabs with scale z -1).
+        // ##################################################################################
+        private readonly Dictionary<string, HelicopterPackChannel> channels = new Dictionary<string, HelicopterPackChannel>();
+        private List<PackChannel> shown_channels = new List<PackChannel>();
+
+        /// <summary>Channel nodes (frame of the glTF model) with the roots of the channels; called before any node of the pack is moved.</summary>
+        private Dictionary<string, Transform> Prepare_Channels()
+        {
+            var nodes = new Dictionary<string, Transform>();
+            foreach (PackChannel channel in Pack.Manifest.channels)
+            {
+                if (!string.IsNullOrEmpty(channel.mirror_of))
+                    continue;
+                Transform node = New_Node(channel.id, Pack.Model);
+                foreach (string root_name in channel.roots)
+                {
+                    Transform root = Pack.Node(root_name);
+                    if (root != null)
+                        root.SetParent(Path_Node(node, root.parent), true);
+                }
+                nodes[channel.id] = node;
+            }
+            return nodes;
+        }
+
+        /// <summary>The node below a channel node that stands for the glTF parent of a channel root (a copy of the parent chain).</summary>
+        private Transform Path_Node(Transform channel_node, Transform gltf_parent)
+        {
+            var chain = new List<Transform>();
+            for (Transform t = gltf_parent; t != null && t != Pack.Model; t = t.parent)
+                chain.Add(t);
+            Transform current = channel_node;
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                Transform next = current.Find(chain[i].name);
+                if (next == null)
+                {
+                    next = new GameObject(chain[i].name).transform; // destroyed with its channel node
+                    next.SetParent(current, false);
+                    next.SetLocalPositionAndRotation(chain[i].localPosition, chain[i].localRotation);
+                    next.localScale = chain[i].localScale;
+                }
+                current = next;
+            }
+            return current;
+        }
+
+        /// <summary>Puts the channel nodes below the fuselage, adds the mirrored copies (before any component is added) and the animations.</summary>
+        private void Bind_Channels(Dictionary<string, Transform> nodes, Transform fuselage_wrapper)
+        {
+            foreach (Transform node in nodes.Values)
+                node.SetParent(fuselage_wrapper, true);
+
+            foreach (PackChannel mirror in Pack.Manifest.channels)
+            {
+                if (string.IsNullOrEmpty(mirror.mirror_of))
+                    continue;
+                if (!nodes.TryGetValue(mirror.mirror_of, out Transform source) || mirror.mirror_plane != "blender_xz")
+                {
+                    Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": mirrored channel " + mirror.id + " (mirror_of " + mirror.mirror_of + ", plane " + mirror.mirror_plane + ") is not supported - skipped");
+                    continue;
+                }
+                Transform copy = Object.Instantiate(source.gameObject, fuselage_wrapper, false).transform;
+                copy.name = mirror.id;
+                created.Add(copy.gameObject);
+                copy.SetLocalPositionAndRotation(source.localPosition, source.localRotation);
+                Vector3 scale = source.localScale;
+                copy.localScale = new Vector3(scale.x, scale.y, -scale.z);
+                nodes[mirror.id] = copy;
+            }
+
+            foreach (PackChannel channel in Pack.Manifest.channels)
+            {
+                if (!nodes.TryGetValue(channel.id, out Transform node))
+                    continue;
+                PackChannel clip_source = string.IsNullOrEmpty(channel.mirror_of) ? channel : Pack.Manifest.Channel(channel.mirror_of);
+                HelicopterPackChannel component = node.gameObject.AddComponent<HelicopterPackChannel>();
+                component.Setup(channel, clip_source.clips, Pack.Animation_Clip);
+                channels[channel.id] = component;
+            }
+        }
+
+        /// <summary>Shows the objects and the animation channels of a setup (null: a pack without setups).</summary>
+        public void Show_Setup(PackSetup setup)
+        {
+            if (setup != null)
+                Pack.Show_Setup(setup.id);
+            shown_channels = Pack.Manifest.Active_Channels(setup);
+            foreach (HelicopterPackChannel component in channels.Values)
+            {
+                if (component != null)
+                    component.gameObject.SetActive(shown_channels.Contains(component.Channel));
+            }
+        }
+
+        /// <summary>The animator of the shown channel with this role (gear_left, gear_right, doors, pilot, ...), null if there is none.</summary>
+        public HelicopterAnimator Animator(string role)
+        {
+            foreach (PackChannel channel in shown_channels)
+            {
+                if (channel.role == role && channels.TryGetValue(channel.id, out HelicopterPackChannel component) && component != null)
+                    return component.Animator;
+            }
+            return null;
+        }
+        // ##################################################################################
+
+
+
+        // ##################################################################################
         // Setup textures (HELICOPTER_PACK_SPEC.md chapter 5.4): the materials of <canopy_materials> (Canopy_A ... Canopy_F, a Blender suffix
         // ".001" included, also on rotors) get the files of the selected setup (setups/nnn/<id>_Canopy_nnn_<slot>.png). A slot without a file
         // shows the texture embedded in the GLB. The files are decoded off the main thread when the setup is selected; the textures of the
@@ -757,6 +876,8 @@ namespace HoverHere.HelicopterPack
                 }
             }
             created.Clear();
+            channels.Clear();
+            shown_channels = new List<PackChannel>();
             Audio_Sources.Clear();
             foreach (Collider collider in disabled_colliders)
             {

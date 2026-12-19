@@ -160,12 +160,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // animation: pilot is rising his arms with transmitter
     Animator animator_pilot_with_transmitter;
 
-    // animation: rising and lowering wheels
-    Animator animator_wheels_left;
-    Animator animator_wheels_right;
-    Animator animator_wheels_steering_center;
-    Animator animator_wheels_steering_left;
-    Animator animator_wheels_steering_right;
+    // animation: rising and lowering wheels (HelicopterAnimator: the scene model's Animator or the channel of a helicopter pack)
+    HoverHere.HelicopterPack.HelicopterAnimator animator_wheels_left;
+    HoverHere.HelicopterPack.HelicopterAnimator animator_wheels_right;
+    HoverHere.HelicopterPack.HelicopterAnimator animator_wheels_steering_center;
+    HoverHere.HelicopterPack.HelicopterAnimator animator_wheels_steering_left;
+    HoverHere.HelicopterPack.HelicopterAnimator animator_wheels_steering_right;
     enum Wheels_Status_Variants
     {
         lowered,
@@ -185,10 +185,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     private float collision_positions_landing_gear_steering_right_rising_offset_velocity = 0.0f;  // [0...1/s]
 
     // animation: pilot sitting in scale helicopter
-    Animator animator_pilot;
+    HoverHere.HelicopterPack.HelicopterAnimator animator_pilot;
 
     // animation: opening and closing doors
-    Animator animator_doors;
+    HoverHere.HelicopterPack.HelicopterAnimator animator_doors;
     enum Doors_Status_Variants
     {
         closed,
@@ -208,7 +208,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // animation: air brake / speed brake (e.g. Sikorsky S-67)
-    Animator animator_speed_brake;
+    HoverHere.HelicopterPack.HelicopterAnimator animator_speed_brake;
     enum Animator_Speed_Brake_Status_Variants
     {
         closed,
@@ -217,7 +217,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     Animator_Speed_Brake_Status_Variants speed_brake_status = Animator_Speed_Brake_Status_Variants.closed;
 
     // special animation
-    Animator animator_special_animation;
+    HoverHere.HelicopterPack.HelicopterAnimator animator_special_animation;
 
     Vector3 position = Vector3.zero;
     Quaternion rotation = Quaternion.identity;

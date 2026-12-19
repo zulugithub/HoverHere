@@ -194,13 +194,49 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         list_helicopter_setup_missile_pylon_localposition.Clear();
 
         List<PackSetup> setups = slot.Pack.Manifest.setups;
+        PackSetup setup = null;
         if (setups.Count > 0)
         {
             helicopter_canopy_material_ID = Mathf.Clamp(helicopter_canopy_material_ID, 0, setups.Count - 1);
-            slot.Pack.Show_Setup(setups[helicopter_canopy_material_ID].id);
-            slot.Apply_Setup_Textures(setups[helicopter_canopy_material_ID]);
+            setup = setups[helicopter_canopy_material_ID];
+            slot.Apply_Setup_Textures(setup);
         }
+        slot.Show_Setup(setup);
+        Helicopter_Packs_Bind_Animators(slot);
         return true;
+    }
+
+    // the channels of the shown setup take the place of the scene model's Animators and get the current state of gear, doors and speed brake
+    void Helicopter_Packs_Bind_Animators(HelicopterPackSlot slot)
+    {
+        animator_wheels_left = slot.Animator("gear_left");
+        animator_wheels_right = slot.Animator("gear_right");
+        animator_wheels_steering_center = slot.Animator("gear_steering_center");
+        animator_wheels_steering_left = slot.Animator("gear_steering_left");
+        animator_wheels_steering_right = slot.Animator("gear_steering_right");
+        animator_pilot = slot.Animator("pilot");
+        animator_doors = slot.Animator("doors");
+        animator_speed_brake = slot.Animator("speed_brake");
+        animator_special_animation = slot.Animator("special");
+
+        if (animator_wheels_left != null && animator_wheels_right != null)
+            Reset_Animation_Wheels(collision_positions_landing_gear_right_rising_offset_target == 0 ? Wheels_Status_Variants.lowered : Wheels_Status_Variants.raised);
+        if (animator_doors != null)
+        {
+            if (doors_status == Doors_Status_Variants.opened) animator_doors.SetTrigger("DoorsStatus"); else animator_doors.ResetTrigger("DoorsStatus");
+            if (doors_status_002 == Doors_Status_Variants.opened) animator_doors.SetTrigger("DoorsRearStatus"); else animator_doors.ResetTrigger("DoorsRearStatus");
+            animator_doors.Play(null, -1, 0f);
+        }
+        if (animator_special_animation != null) // also follows doors_status_002
+        {
+            if (doors_status_002 == Doors_Status_Variants.opened) animator_special_animation.SetTrigger("Status"); else animator_special_animation.ResetTrigger("Status");
+            animator_special_animation.Play(null, -1, 0f);
+        }
+        if (animator_speed_brake != null)
+        {
+            if (speed_brake_status == Animator_Speed_Brake_Status_Variants.opened) animator_speed_brake.SetTrigger("Speed_Brake_Status"); else animator_speed_brake.ResetTrigger("Speed_Brake_Status");
+            animator_speed_brake.Play(null, -1, 0f);
+        }
     }
 
     /// <summary>Number of setups of the selected pack, -1 for a scene model.</summary>

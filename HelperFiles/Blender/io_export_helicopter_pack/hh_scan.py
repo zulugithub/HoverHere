@@ -388,8 +388,10 @@ class Scan:
                     self.issues.error(ch.collections[0], 'several actions for clip %r: %s - set the armature property hh_clip_%s'
                                       % (kind, ', '.join(actions), kind))
                 inp, mode = CLIP_INPUTS.get((family, kind), (kind, 'driven'))
+                speed, speed_reverse = self._clip_speeds(ch, actions[0], mode)
                 ch.clips.append({'kind': kind, 'action': actions[0], 'input': inp, 'mode': mode, 'layer': layer,
-                                 'blend': 'override' if layer == 0 else 'additive'})
+                                 'blend': 'override' if layer == 0 else 'additive',
+                                 'speed': speed, 'speed_reverse': speed_reverse})
                 layer += 1
             if not ch.clips:
                 self.issues.warning(ch.collections[0], 'no clip found (active action or NLA strip of %s)' % (', '.join(ch.objects[:3])))
@@ -404,6 +406,29 @@ class Scan:
             else:
                 merged.append(ch)
         self.channels = merged
+
+    def _clip_speeds(self, ch, action_name, mode):
+        """Action properties hh_speed / hh_speed_reverse of a toggle clip: playback speed first -> last frame and back (None = 1)."""
+        action = bpy.data.actions.get(action_name)
+        speeds = []
+        for key in ('hh_speed', 'hh_speed_reverse'):
+            raw = action.get(key) if action is not None else None
+            if raw is None:
+                speeds.append(None)
+                continue
+            if mode != 'toggle':
+                self.issues.info(ch.collections[0], '%s.%s ignored: only transitions (toggle clips) have a speed' % (action_name, key))
+                speeds.append(None)
+                continue
+            try:
+                value = float(raw)
+            except (TypeError, ValueError):
+                value = 0.0
+            if value <= 0:
+                self.issues.error(ch.collections[0], '%s.%s must be a positive number (is %r)' % (action_name, key, raw))
+                value = None
+            speeds.append(value)
+        return speeds
 
     def _mirrors(self):
         scopes = {}
@@ -614,7 +639,10 @@ class Scan:
                 continue
             add('  %-24s %s  root=%s  [%s]' % (ch.id, '+'.join(ch.collections), ', '.join(ch.roots), scope))
             for c in ch.clips:
-                add('      layer %d %-8s %-6s %-18s <- %s' % (c['layer'], c['blend'], c['mode'], c['input'], c['action']))
+                speed = ''
+                if c['mode'] == 'toggle':
+                    speed = '  speed %g / reverse %g' % (c['speed'] or 1, c['speed_reverse'] or 1)
+                add('      layer %d %-8s %-6s %-18s <- %s%s' % (c['layer'], c['blend'], c['mode'], c['input'], c['action'], speed))
         add('CANOPY MATERIALS (texture swap): %s' % (', '.join('%s=%s' % (k, '/'.join(v)) for k, v in sorted(self.canopy_materials.items())) or '-'))
         add('ANCHORS (hh_ properties): %s' % (', '.join('%s %s' % (n, p) for n, p in self.anchors) or '-'))
         add('LIGHTS: %s' % (', '.join('%s (%s, %s)' % x for x in self.lights) or '-'))

@@ -55,6 +55,7 @@ are in no exported collection.
 | `hh_scale` | scene | export scale (default 1; OH-6: 0.2) |
 | `hh_name` | scene | helicopter id if the file name cannot be used |
 | `hh_clip_<kind>` | armature | action to use for a clip kind (`transition`, `deflection`, `rolling`, `steering`, `stick_forward`, …) |
+| `hh_speed`, `hh_speed_reverse` | action | playback speed of a transition (gear, doors, speed brake, special) from the first to the last frame and back, default 1 (Logo600SE_V3 retractable skid: 3 / 3); the manifest `<clip>` gets `speed` / `speed_reverse` |
 | `hh_audio`, `hh_light`, `hh_fx`, `hh_fx_trigger`, `hh_material` | object / material | anchors for the game (specification chapter 5.3) |
 | `hh_light_range`, `hh_light_intensity` | light | Unity range and intensity of the light (the scan reports lights without them) |
 | `hh_collider` | empty (display type Cube) | `rotor_strike` (in the rotor collection, below the rotor empty), `fuselage_strike`: trigger box that ends the flight on contact; the manifest gets the edge length as `hh_collider_size` |
