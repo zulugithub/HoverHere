@@ -106,6 +106,13 @@ namespace HoverHere.RotorBlur
         [Tooltip("RPM threshold below which Low-RPM Geometry is shown and blur bounds are hidden.")]
         [Min(0f)] [SerializeField] private float lowRpmGeometryThreshold = 50f;
 
+        /// <summary>RPM below which the Low-RPM Geometry is shown (set per rotor from the helicopter parameters).</summary>
+        public float LowRpmGeometryThreshold
+        {
+            get => lowRpmGeometryThreshold;
+            set => lowRpmGeometryThreshold = Mathf.Max(0f, value);
+        }
+
         [Header("Low-RPM Dither Material")]
         [SerializeField] private Material lowRpmDitherMaterial;
 
@@ -120,8 +127,8 @@ namespace HoverHere.RotorBlur
 
         [Header("Layers & RenderTexture Sizes")]
         [SerializeField] private string captureLayerName = "RotorCapture";
-        [Min(16)] [SerializeField] private int bladeTextureSize = 512;
-        [Min(16)] [SerializeField] private int hubTextureSize = 256;
+        [Min(16)] [SerializeField] private int bladeTextureSize = 4096;
+        [Min(16)] [SerializeField] private int hubTextureSize = 2048;
         [SerializeField] private RenderTextureFormat colorRTFormat = RenderTextureFormat.ARGBHalf;
         [SerializeField] private bool renderDepth = true;
         [SerializeField] private bool controlClipping = true;
@@ -133,7 +140,7 @@ namespace HoverHere.RotorBlur
         [Tooltip("Index in the URP asset's Renderer list of a renderer whose Opaque, Transparent and Prepass Layer Masks contain only the capture layer.")]
         [Min(0)] [SerializeField] private int captureRendererIndex = 1;
         [Tooltip("Layers culled by the capture camera as shadow casters. Must include the layer of the main directional light.")]
-        [SerializeField] private LayerMask shadowCasterLayers = ~0;
+        [SerializeField] private LayerMask shadowCasterLayers = 1; // Default
 
         [Header("Bound Deformation (BlurBoundaryGeometryDeform)")]
         [SerializeField] private float innerBoreRadius = 0.5f;
@@ -165,20 +172,20 @@ namespace HoverHere.RotorBlur
 
         [Header("Blade Capture & Blur Parameters (Fine-Tuned Target Values)")]
         [Range(2, 12)] public int bladeCount = 2;
-        [Range(1, 128)] public int bladeSpreadSamples = 12;
-        [Range(0f, 360f)] public float bladeSpreadDeg = 35f;
-        [Range(0f, 360f)] public float bladeSpreading = 40f;
-        [Range(0.01f, 2f)] public float bladeSigma = 0.35f;
+        [Range(1, 128)] public int bladeSpreadSamples = 81;
+        [Range(0f, 360f)] public float bladeSpreadDeg = 178f;
+        [Range(0f, 360f)] public float bladeSpreading = 23f;
+        [Range(0.01f, 2f)] public float bladeSigma = 0.245f;
 
         [Header("Blade Material Overrides (URPRotorBlur)")]
         public bool overrideBladeBaseColor = true;
-        public Color bladeBaseColorOverride = new Color(100f, 100f, 100f, 1f);
+        public Color bladeBaseColorOverride = new Color(0.8679245f, 0.8679245f, 0.8679245f, 1f);
         public bool overrideBladeSpecColor = true;
-        public Color bladeSpecColorOverride = new Color(35f, 35f, 35f, 1f);
+        public Color bladeSpecColorOverride = new Color(0.1254902f, 0.1254902f, 0.1254902f, 1f);
         public bool overrideBladeSpecIntensity = true;
         [Range(0f, 5000f)] public float bladeSpecIntensityOverride = 2500f;
         public bool overrideBladeSpecSharpness = true;
-        [Range(1f, 100000f)] public float bladeSpecSharpnessOverride = 50000f;
+        [Range(1f, 100000f)] public float bladeSpecSharpnessOverride = 25000f;
         public bool overrideBladeSpecThreshold = true;
         [Range(0f, 100f)] public float bladeSpecThresholdOverride = 50f;
         public bool overrideBladeSmoothness = true;
@@ -190,26 +197,26 @@ namespace HoverHere.RotorBlur
         public bool overrideBladeEnvReflectionIntensity = true;
         [Range(0f, 0.1f)] public float bladeEnvReflectionIntensityOverride = 0.0f;
         /// <summary>0 = opaque, 1 = transparent (applied to source/instanced materials).</summary>
-        [Range(0f, 1f)] public float bladeTransparency = 0.97f;
+        [Range(0f, 1f)] public float bladeTransparency = 0.973f;
 
         [Header("Hub Capture & Blur Parameters (Fine-Tuned Target Values)")]
         [Range(1, 12)] public int hubCount = 1;
-        [Range(1, 128)] public int hubSpreadSamples = 1;
-        [Range(0f, 360f)] public float hubSpreadDeg = 0f;
-        [Range(0f, 360f)] public float hubSpreading = 40f;
-        [Range(0.01f, 2f)] public float hubSigma = 0.35f;
+        [Range(1, 128)] public int hubSpreadSamples = 27;
+        [Range(0f, 360f)] public float hubSpreadDeg = 174f;
+        [Range(0f, 360f)] public float hubSpreading = 31f;
+        [Range(0.01f, 2f)] public float hubSigma = 0.385f;
 
         [Header("Hub Material Overrides (URP/Lit)")]
         public bool overrideHubBaseColor = true;
-        public Color hubBaseColorOverride = new Color(100f, 100f, 100f, 1f);
+        public Color hubBaseColorOverride = new Color(0.38993704f, 0.38993704f, 0.38993704f, 1f);
         public bool overrideHubMetallic = true;
-        [Range(0f, 1f)] public float hubMetallicOverride = 0.98f;
+        [Range(0f, 1f)] public float hubMetallicOverride = 1.0f;
         public bool overrideHubSmoothness = true;
-        [Range(0f, 1f)] public float hubSmoothnessOverride = 0.75f;
+        [Range(0f, 1f)] public float hubSmoothnessOverride = 0.5f;
         public bool hubSpecularHighlights = true;
         public bool hubEnvironmentReflections = true;
         /// <summary>0 = opaque, 1 = transparent (applied to source/instanced materials).</summary>
-        [Range(0f, 1f)] public float hubTransparency = 0f;
+        [Range(0f, 1f)] public float hubTransparency = 0.96f;
 
         [Header("Test / Diagnostics")]
         [SerializeField] private bool bypassDepthTexture = false;

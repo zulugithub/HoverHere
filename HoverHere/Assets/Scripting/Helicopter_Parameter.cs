@@ -1088,6 +1088,49 @@ namespace Parameter
 
 
     // ##################################################################################
+    // rotor blur parameter (RotorBlurController on "<Rotor>_Blur"), one set per rotor
+    // the blurred look is reached at rpm_fade_end; below rpm_fade_start the blur keeps its initial values (game defaults)
+    // ##################################################################################
+    [Serializable]
+    public class stru_rotor_blur
+    {
+        public stru_float blade_transparency { get; set; } // [0...1]
+        public stru_float blade_spread_deg { get; set; } // [deg]
+        public stru_float blade_spreading { get; set; } // [deg]
+        public stru_float blade_sigma { get; set; } // [-]
+        public stru_Vector3 blade_color { get; set; } // [0...1] RGB
+        public stru_float hub_transparency { get; set; } // [0...1]
+        public stru_float hub_spread_deg { get; set; } // [deg]
+        public stru_float hub_spreading { get; set; } // [deg]
+        public stru_float hub_sigma { get; set; } // [-]
+        public stru_Vector3 hub_color { get; set; } // [0...1] RGB
+        public stru_float rpm_fade_start { get; set; } // [rpm]
+        public stru_float rpm_fade_end { get; set; } // [rpm]
+        public stru_float low_rpm_geometry_threshold { get; set; } // [rpm]
+
+        // defaults: Logo600SE_V3 main rotor
+        public stru_rotor_blur()
+        {
+            blade_transparency = new stru_float { val = 0.973f, min = 0.0f, max = 1.0f, hint = "Rotor blur: transparency of the blurred blades", comment = "", unit = "-" };
+            blade_spread_deg = new stru_float { val = 178f, min = 0.0f, max = 360f, hint = "Rotor blur: angle the blade copies are spread over", comment = "", unit = "deg" };
+            blade_spreading = new stru_float { val = 23f, min = 0.0f, max = 360f, hint = "Rotor blur: angular blur of the blades", comment = "", unit = "deg" };
+            blade_sigma = new stru_float { val = 0.245f, min = 0.01f, max = 2.0f, hint = "Rotor blur: shape (sigma) of the blade blur", comment = "", unit = "-" };
+            blade_color = new stru_Vector3 { vect3 = new Vector3(0.8679245f, 0.8679245f, 0.8679245f), hint = "Rotor blur: color of the blurred blades (RGB 0...1)", comment = "", unit = "-" };
+            hub_transparency = new stru_float { val = 0.96f, min = 0.0f, max = 1.0f, hint = "Rotor blur: transparency of the blurred hub", comment = "", unit = "-" };
+            hub_spread_deg = new stru_float { val = 174f, min = 0.0f, max = 360f, hint = "Rotor blur: angle the hub copies are spread over", comment = "", unit = "deg" };
+            hub_spreading = new stru_float { val = 31f, min = 0.0f, max = 360f, hint = "Rotor blur: angular blur of the hub", comment = "", unit = "deg" };
+            hub_sigma = new stru_float { val = 0.385f, min = 0.01f, max = 2.0f, hint = "Rotor blur: shape (sigma) of the hub blur", comment = "", unit = "-" };
+            hub_color = new stru_Vector3 { vect3 = new Vector3(0.38993704f, 0.38993704f, 0.38993704f), hint = "Rotor blur: color of the blurred hub (RGB 0...1)", comment = "", unit = "-" };
+            rpm_fade_start = new stru_float { val = 150f, min = 0.0f, max = 20000f, hint = "Rotor blur: rotor speed where the blur starts to fade in", comment = "", unit = "rpm" };
+            rpm_fade_end = new stru_float { val = 500f, min = 0.0f, max = 20000f, hint = "Rotor blur: rotor speed where the blur is complete", comment = "", unit = "rpm" };
+            low_rpm_geometry_threshold = new stru_float { val = 50f, min = 0.0f, max = 20000f, hint = "Rotor blur: below this rotor speed the blades are shown without blur", comment = "", unit = "rpm" };
+        }
+    }
+    // ##################################################################################
+
+
+
+    // ##################################################################################
     // initial conditions parameter
     // ##################################################################################
     [Serializable]
@@ -1095,15 +1138,9 @@ namespace Parameter
     {
         public stru_float mainrotor_idle_deformation { get; set; } // [rad] 
         public stru_float mainrotor_running_deformation { get; set; } // [rad] 
-        public stru_float mainrotor_blur_transparency { get; set; } // [0...1] 
-        public stru_int mainrotor_blur_n_blades { get; set; } // [90...360] 
-        public stru_float mainrotor_blur_rpm_factor { get; set; } // [0...1] 
-        public stru_float tailrotor_blur_transparency { get; set; } // [0...1] 
-        public stru_int tailrotor_blur_n_blades { get; set; } // [90...360] 
-        public stru_float tailrotor_blur_rpm_factor { get; set; } // [0...1] 
-        public stru_float propeller_blur_transparency { get; set; } // [0...1] 
-        public stru_int propeller_blur_n_blades { get; set; } // [90...360] 
-        public stru_float propeller_blur_rpm_factor { get; set; } // [0...1] 
+        public stru_rotor_blur mainrotor_blur { get; set; }
+        public stru_rotor_blur tailrotor_blur { get; set; }
+        public stru_rotor_blur propeller_blur { get; set; }
         public stru_float landing_gear_or_skids_deflection_stiffness { get; set; } // [-] 
         public stru_float debug_force_arrow_scale { get; set; } // [m/N] 
         public stru_float debug_torque_arrow_scale { get; set; } // [m/N] 
@@ -1113,15 +1150,9 @@ namespace Parameter
         {
             mainrotor_idle_deformation = new stru_float();
             mainrotor_running_deformation = new stru_float();
-            mainrotor_blur_transparency = new stru_float();
-            mainrotor_blur_n_blades = new stru_int();
-            mainrotor_blur_rpm_factor = new stru_float();
-            tailrotor_blur_transparency = new stru_float();
-            tailrotor_blur_n_blades = new stru_int();
-            tailrotor_blur_rpm_factor = new stru_float();
-            propeller_blur_transparency = new stru_float();
-            propeller_blur_n_blades = new stru_int();
-            propeller_blur_rpm_factor = new stru_float();
+            mainrotor_blur = new stru_rotor_blur();
+            tailrotor_blur = new stru_rotor_blur();
+            propeller_blur = new stru_rotor_blur();
             landing_gear_or_skids_deflection_stiffness = new stru_float();
             debug_force_arrow_scale = new stru_float();
             debug_torque_arrow_scale = new stru_float();
@@ -1141,70 +1172,9 @@ namespace Parameter
             mainrotor_running_deformation.comment = "";
             mainrotor_running_deformation.unit = "deg/N";
 
-            mainrotor_blur_transparency.val = 1.0f;
-            mainrotor_blur_transparency.max = 0.0f;
-            mainrotor_blur_transparency.min = 1.0f;
-            mainrotor_blur_transparency.hint = "Mainrotor motion blured transparency";
-            mainrotor_blur_transparency.comment = "";
-            mainrotor_blur_transparency.unit = "-";
-
-            mainrotor_blur_n_blades.val = 360;
-            mainrotor_blur_n_blades.max = 360;
-            mainrotor_blur_n_blades.min = 90;
-            mainrotor_blur_n_blades.hint = "Mainrotor blured: Number of blades";
-            mainrotor_blur_n_blades.comment = "";
-            mainrotor_blur_n_blades.unit = "-";
-
-            mainrotor_blur_rpm_factor.val = 1.0f;
-            mainrotor_blur_rpm_factor.max = 0.0f;
-            mainrotor_blur_rpm_factor.min = 1.0f;
-            mainrotor_blur_rpm_factor.hint = "Mainrotor motion blured rotation speed factor";
-            mainrotor_blur_rpm_factor.comment = "";
-            mainrotor_blur_rpm_factor.unit = "-";
-
-
-            tailrotor_blur_transparency.val = 1.0f;
-            tailrotor_blur_transparency.max = 0.0f;
-            tailrotor_blur_transparency.min = 1.0f;
-            tailrotor_blur_transparency.hint = "Tailrotor motion blured transparency";
-            tailrotor_blur_transparency.comment = "";
-            tailrotor_blur_transparency.unit = "-";
-
-            tailrotor_blur_n_blades.val = 120;
-            tailrotor_blur_n_blades.max = 360;
-            tailrotor_blur_n_blades.min = 90;
-            tailrotor_blur_n_blades.hint = "Tailrotor blured: Number of blades";
-            tailrotor_blur_n_blades.comment = "";
-            tailrotor_blur_n_blades.unit = "-";
-
-            tailrotor_blur_rpm_factor.val = 1.0f;
-            tailrotor_blur_rpm_factor.max = 0.0f;
-            tailrotor_blur_rpm_factor.min = 1.0f;
-            tailrotor_blur_rpm_factor.hint = "Tailrotor motion blured rotation speed factor";
-            tailrotor_blur_rpm_factor.comment = "";
-            tailrotor_blur_rpm_factor.unit = "-";
-
-
-            propeller_blur_transparency.val = 1.0f;
-            propeller_blur_transparency.max = 0.0f;
-            propeller_blur_transparency.min = 1.0f;
-            propeller_blur_transparency.hint = "Propeller motion blured transparency";
-            propeller_blur_transparency.comment = "";
-            propeller_blur_transparency.unit = "-";
-
-            propeller_blur_n_blades.val = 120;
-            propeller_blur_n_blades.max = 360;
-            propeller_blur_n_blades.min = 90;
-            propeller_blur_n_blades.hint = "Tailrotor blured: Number of blades";
-            propeller_blur_n_blades.comment = "";
-            propeller_blur_n_blades.unit = "-";
-
-            propeller_blur_rpm_factor.val = 1.0f;
-            propeller_blur_rpm_factor.max = 0.0f;
-            propeller_blur_rpm_factor.min = 1.0f;
-            propeller_blur_rpm_factor.hint = "Propeller motion blured rotation speed factor";
-            propeller_blur_rpm_factor.comment = "";
-            propeller_blur_rpm_factor.unit = "-";
+            // Logo600SE_V3 tail rotor
+            tailrotor_blur.blade_transparency.val = 0.992f;
+            tailrotor_blur.hub_color.vect3 = new Vector3(0.39215687f, 0.39215687f, 0.39215687f);
 
 
             landing_gear_or_skids_deflection_stiffness.val = 100f;

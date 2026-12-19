@@ -622,6 +622,26 @@ namespace Rotor
             rotor_blur_controller.flap_B_deg = flapping_b_s_LH * Mathf.Rad2Deg;
             rotor_blur_controller.cone_angle_deg = cone_angle * Mathf.Rad2Deg;
             rotor_blur_controller.blade_angle_deg = blade_angle * Mathf.Rad2Deg;
+
+            // tuning of this rotor from the helicopter parameters, every frame so that changes in the parameter menu show at once
+            stru_visual_effects visual_effects = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects;
+            stru_rotor_blur blur = rotor_type == 0 ? visual_effects.mainrotor_blur :
+                                   rotor_type == 1 ? visual_effects.tailrotor_blur :
+                                                     visual_effects.propeller_blur;
+            rotor_blur_controller.bladeCount = Mathf.Clamp(par_rotor.b, 1, 12);
+            rotor_blur_controller.bladeTransparency = blur.blade_transparency.val;
+            rotor_blur_controller.bladeSpreadDeg = blur.blade_spread_deg.val;
+            rotor_blur_controller.bladeSpreading = blur.blade_spreading.val;
+            rotor_blur_controller.bladeSigma = blur.blade_sigma.val;
+            rotor_blur_controller.bladeBaseColorOverride = new Color(blur.blade_color.vect3.x, blur.blade_color.vect3.y, blur.blade_color.vect3.z, 1f);
+            rotor_blur_controller.hubTransparency = blur.hub_transparency.val;
+            rotor_blur_controller.hubSpreadDeg = blur.hub_spread_deg.val;
+            rotor_blur_controller.hubSpreading = blur.hub_spreading.val;
+            rotor_blur_controller.hubSigma = blur.hub_sigma.val;
+            rotor_blur_controller.hubBaseColorOverride = new Color(blur.hub_color.vect3.x, blur.hub_color.vect3.y, blur.hub_color.vect3.z, 1f);
+            rotor_blur_controller.rpmFadeStart = blur.rpm_fade_start.val;
+            rotor_blur_controller.rpmFadeEnd = blur.rpm_fade_end.val;
+            rotor_blur_controller.LowRpmGeometryThreshold = blur.low_rpm_geometry_threshold.val;
         }
         // ##################################################################################
 
@@ -733,27 +753,8 @@ namespace Rotor
                         rotordisk_complex.transform.parent.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(par_rotor.oriLH.ToVector3()));
                         rotordisk_complex.transform.parent.localPosition = Helper.ConvertRightHandedToLeftHandedVector(par_rotor.posLH.ToVector3());
 
-                        // tune values with parameter
-                        float blur_rpm_factor = 1, blur_transparency = 1, blur_n_blades = 180;
-                        if (rotor_type == 0) // mainrotor
-                        {
-                            blur_rpm_factor = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.mainrotor_blur_rpm_factor.val;
-                            blur_n_blades = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.mainrotor_blur_n_blades.val;
-                            blur_transparency = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.mainrotor_blur_transparency.val;
-
-                        }
-                        if (rotor_type == 1) // tailrotor
-                        {
-                            blur_rpm_factor = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.tailrotor_blur_rpm_factor.val;
-                            blur_n_blades = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.tailrotor_blur_n_blades.val;
-                            blur_transparency = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.tailrotor_blur_transparency.val;
-                        }
-                        if (rotor_type == 2) // propeller
-                        {
-                            blur_rpm_factor = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.propeller_blur_rpm_factor.val;
-                            blur_n_blades = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.propeller_blur_n_blades.val;
-                            blur_transparency = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.propeller_blur_transparency.val;
-                        }
+//                         // tune values with parameter (the old visual_effects.<rotor>_blur_rpm_factor/_n_blades/_transparency, replaced by visual_effects.<rotor>_blur)
+//                         float blur_rpm_factor = 1, blur_transparency = 1, blur_n_blades = 180;
 
 //                         // 
 //                         if (XRSettings.enabled)

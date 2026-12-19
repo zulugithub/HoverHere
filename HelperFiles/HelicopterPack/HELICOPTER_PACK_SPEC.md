@@ -388,6 +388,11 @@ Objects that are in no setup and no channel are always visible; setup objects ar
   migrate (known moves as in `fix_param_xml.py`); newer → message "please update HoverHere".
 - Adding a parameter with a default never breaks a pack (missing = default). Only renamed or moved parameters need a
   migration. The exporter runs `hoverhere_params_check` on the pack if it is available.
+- Rotor blur tuning is no physics: `visual_effects/mainrotor_blur`, `tailrotor_blur`, `propeller_blur` (13 values each:
+  blade/hub transparency, spread, spreading, sigma and colour, rpm fade start/end, low-rpm threshold) in
+  `Helicopter_Parameter.cs`, tuned in the in-game menu and stored in the hand-tuned `<Name>_parameter_file.xml`. The
+  loader applies them to the `RotorBlurController`; the blade count comes from the physics (`b`). Blender only
+  provides the blur geometry (`Rotor_Blade`, `Rotor_Blade_Bound`, `Rotor_Hub`, `Rotor_Hub_Bound` below `Empty_*_Blur`).
 
 ## 8 Exporter (Blender)
 
