@@ -81,8 +81,9 @@ information file of the game).
 - Physics position: `posLH = (bx, bz, -by)`. Unity position: `(bx, bz, by)` = `Helper.ConvertRightHandedToLeftHandedVector(posLH)`.
 - Rotor orientation: `oriLH` = Euler XYZ (space fixed S123, degrees) of `q_ref.rotation_difference(q_empty_world)`
   with `q_ref = (w 0.7071068, x 0.7071068, 0, 0)` – the formula of the current exporter.
-- glTFast converts right- to left-handed by mirroring one axis. The loader compensates with one fixed rotation of the
-  pack root (expected: 180° about Unity Y). **[V1]**
+- glTFast converts right- to left-handed by mirroring the x axis. The loader compensates with one fixed rotation of the
+  pack root: 180° about Unity Y (verified **[V1]**). The shaft of a rotor empty (its Blender local Y) is the local −Z
+  axis of the node in Unity.
 - Note: the line "location, unity, left handed" in today's `rotor_export_info.txt` actually contains the physics
   (right-handed) value; that is the value that was copied into `posLH`.
 - Scale: some `.blend` files are modelled larger than the game uses them (OH-6: 5×, the old "scale 0.2"). The scene
@@ -442,6 +443,14 @@ stay until the new path has reached parity.
   applies the setup and loads the parameters (chapter 7).
 - glTFast shaders must be included in builds (shader stripping). **[V10]**
 - The physics thread only receives numbers (parameters, positions); no Unity object is passed to it.
+- Editor import of `.glb` assets: UnityGLTF (editor importer of the scene helicopters) makes itself an override-only
+  importer as soon as glTFast is installed, and glTFast would take over every `.glb` (new importer, new sub-asset ids,
+  broken scene references). The Standalone scripting defines `GLTFAST_FORCE_DEFAULT_IMPORTER_OFF` and
+  `UNITYGLTF_FORCE_DEFAULT_IMPORTER_ON` keep UnityGLTF the default importer; the runtime loader is not affected. Packs
+  in `StreamingAssets` are not imported (`DefaultImporter`).
+- Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`),
+  development menu *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored
+  `StreamingAssets/Helicopters/`, load it next to the scene model in Play Mode, V1 report).
 
 ## 10 Distribution and repositories
 
@@ -483,7 +492,7 @@ stay until the new path has reached parity.
 
 | Id | Check | Status |
 |---|---|---|
-| V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation | Unity |
+| V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation | done 2026-12-19: rotor, blur and motor empties 0.000 mm, shafts 0.000°; `MR_Empty_O` 0.387 mm (5.8), `TR_Empty_O` 0.011 mm, `Empty_Maingear` 0.887 mm along the shaft |
 | V2 | Canopy texture swap with the `T` key for setups 000–004 | Unity |
 | V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | XML verified (chapter 5.8), motion in Unity |
 | V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Unity |

@@ -149,6 +149,11 @@ Assets/Helicopters_Available/RAH66_Comanche/**/*.jpg
 # Asset meta data should only be ignored when the corresponding asset is also ignored
 !/[Aa]ssets/**/*.meta
 
+# Built-in helicopter packs: copied from HoverHere-data/HoverHere-Heli-<id>/004_Pack with the menu
+# HoverHere > Helicopter Packs until the packs are final (HELICOPTER_PACK_SPEC.md, chapter 3)
+/Assets/StreamingAssets/Helicopters/
+/Assets/StreamingAssets/Helicopters.meta
+
 # Uncomment this line if you wish to ignore the asset store tools plugin
 # /[Aa]ssets/AssetStoreTools*
 
