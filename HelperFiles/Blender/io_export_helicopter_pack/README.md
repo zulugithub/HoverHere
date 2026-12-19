@@ -57,3 +57,4 @@ are in no exported collection.
 | `hh_clip_<kind>` | armature | action to use for a clip kind (`transition`, `deflection`, `rolling`, `steering`, `stick_forward`, …) |
 | `hh_audio`, `hh_light`, `hh_fx`, `hh_fx_trigger`, `hh_material` | object / material | anchors for the game (specification chapter 5.3) |
 | `hh_light_range`, `hh_light_intensity` | light | Unity range and intensity of the light (the scan reports lights without them) |
+| `hh_collider` | empty (display type Cube) | `rotor_strike` (in the rotor collection, below the rotor empty), `fuselage_strike`: trigger box that ends the flight on contact; the manifest gets the edge length as `hh_collider_size` |

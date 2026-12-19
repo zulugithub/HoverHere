@@ -436,6 +436,14 @@ class Scan:
         for n in sorted(exported):
             o = bpy.data.objects[n]
             props = {k: o[k] for k in o.keys() if k.startswith('hh_')}
+            if 'hh_collider' in props:
+                # glTF has no empty size: the edge length of the cube goes into the manifest, the node scale does the rest
+                if props['hh_collider'] not in ('rotor_strike', 'fuselage_strike'):
+                    self.issues.warning('colliders', '%r has no valid hh_collider (rotor_strike, fuselage_strike)' % n)
+                if o.type != 'EMPTY' or o.empty_display_type != 'CUBE':
+                    self.issues.warning('colliders', '%r: hh_collider needs an empty with display type Cube' % n)
+                else:
+                    props['hh_collider_size'] = round(2.0 * o.empty_display_size, 6)
             if props:
                 self.anchors.append((n, props))
             if o.type == 'LIGHT':

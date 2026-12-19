@@ -33,7 +33,8 @@ namespace HoverHere.HelicopterPack
     // Existing containers of the scene model are kept with their components (rotor trigger boxes, ...); their old geometry goes into an
     // inactive holder and comes back with Restore(). Scene effects without geometry (particle systems, lights while the pack has none)
     // stay in their container. The scene model's <Rotor>_Blur is replaced as a whole and also waits in the holder. Pack lights get the
-    // game values and the Blinking / Landing_Lights scripts.
+    // game values and the Blinking / Landing_Lights scripts; pack sounds replace the scene's audio sources; pack strike boxes replace
+    // the boxes of the scene containers.
     // ##################################################################################
     public sealed class HelicopterPackSlot
     {
@@ -146,6 +147,7 @@ namespace HoverHere.HelicopterPack
 
             Setup_Lights();
             Setup_Audio(rest);
+            Setup_Strike_Boxes();
 
             source.gameObject.SetActive(false);
         }
@@ -488,6 +490,51 @@ namespace HoverHere.HelicopterPack
 
 
 
+        // ##################################################################################
+        // Strike boxes of the pack (cube empties with hh_collider = rotor_strike / fuselage_strike): trigger box with its own kinematic rigidbody
+        // and Helicopter_CollisionDetection, like the boxes of the scene containers (Mainrotor_Model, ...); a rotor box below the rotor empty
+        // turns with the rotor. The own box of the scene container above it is switched off (on again with Restore); without boxes in the
+        // pack the scene boxes stay.
+        // ##################################################################################
+        private readonly List<Collider> disabled_colliders = new List<Collider>();
+
+        private void Setup_Strike_Boxes()
+        {
+            foreach (PackAnchor anchor in Pack.Manifest.anchors)
+            {
+                string kind = anchor.Property("hh_collider");
+                if (kind != "rotor_strike" && kind != "fuselage_strike")
+                    continue;
+                Transform node = Pack.Node(anchor.node);
+                if (node == null)
+                    continue;
+
+                BoxCollider box = node.gameObject.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.center = Vector3.zero;
+                box.size = Vector3.one * Anchor_Float(anchor, "hh_collider_size", 2f);
+                Rigidbody body = node.gameObject.AddComponent<Rigidbody>();
+                body.isKinematic = true;
+                body.useGravity = false;
+                node.gameObject.AddComponent<Helicopter_CollisionDetection>();
+
+                Transform container = node;
+                while (container.parent != null && container.parent != Slot)
+                    container = container.parent;
+                foreach (Collider collider in container.GetComponents<Collider>())
+                {
+                    if (collider.enabled)
+                    {
+                        collider.enabled = false;
+                        disabled_colliders.Add(collider);
+                    }
+                }
+            }
+        }
+        // ##################################################################################
+
+
+
         /// <summary>Full path of the mechanics file of a mechanics group ("mainrotor_mechanics"), null if the pack has none.</summary>
         public string Mechanics_File(string role)
         {
@@ -518,6 +565,12 @@ namespace HoverHere.HelicopterPack
             }
             created.Clear();
             Audio_Sources.Clear();
+            foreach (Collider collider in disabled_colliders)
+            {
+                if (collider != null)
+                    collider.enabled = true;
+            }
+            disabled_colliders.Clear();
 
             moved.Sort((a, b) => a.index.CompareTo(b.index));
             foreach ((Transform node, Transform parent, int index) in moved)

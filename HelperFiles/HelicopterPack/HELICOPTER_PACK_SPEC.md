@@ -2,7 +2,7 @@
 
 Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
 switch (chapter 5.7), the Blender exporter (chapter 8) and the first parts of the Unity loader (chapter 9: loading,
-compatibility hierarchy, switch, rotor blur); audio, lights, strike boxes, textures and animations of the pack follow.
+compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes); textures and animations of the pack follow.
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -205,6 +205,7 @@ that setup (this replaces e.g. the hard-coded "afterburner only in setup 0" in `
 | `hh_audio_clip` | same | file name in `audio/` (default `<Name>_<role>`, servos fall back to `<Name>_servo`) | clip assigned in the inspector |
 | `hh_light` | Blender light (point/spot) | `position_blinking` (0.5 s on / 1.0 s off), `landing` | `Point Light …` + `Blinking.cs`, `Landing_Lights.cs` |
 | `hh_light_range`, `hh_light_intensity` | same | Unity range [m] and intensity of today's scene light (default per role: blinking 0.02 / 300, landing point 0.013 / 100, landing spot 10 / 7) | the inspector values of the scene light |
+| `hh_collider` | empty, display type Cube | `rotor_strike` (in the rotor collection, below the rotor empty, turns with the rotor), `fuselage_strike`: trigger box that ends the flight on contact; size = cube × object scale (the manifest gets the edge length as `hh_collider_size`) | `BoxCollider` + kinematic `Rigidbody` + `Helicopter_CollisionDetection` on `Mainrotor_Model`, `Tailrotor_Model`, `Helicopter_Model` |
 | `hh_fx` | empty | `afterburner` (game prefab, +Y = exhaust direction) | `Booster/Afterburner_Left/Right` particle systems |
 | `hh_fx_trigger` | same | `booster` | code that switches the afterburner on |
 | `hh_material` | material | `rotor_disk_top`, `rotor_disk_bottom`, `rotor_blades`, `rotor_blur` | special shaders/materials (chapter 5.7) |
@@ -221,7 +222,9 @@ Defaults that make most anchors unnecessary:
   servo arms, servo 3 at the tail rotor servo arm. The sounds come from `003_Audio` (`<Name>_motor`, `_mainrotor`,
   `_tailrotor`, `_servo`; Logo600SE_V3 since 2026-12-19). Their 3D settings are helicopter parameters (chapter 7).
 - Rotor strike trigger boxes (today `BoxCollider` + `Helicopter_CollisionDetection` on `Mainrotor_Model` and
-  `Tailrotor_Model`, e.g. 1.3 × 0.02 × 0.129 m) are generated from the bounding box of the rotor geometry.
+  `Tailrotor_Model`, e.g. 1.3 × 0.02 × 0.129 m; 13 helicopters also have a fuselage box on `Helicopter_Model`) are
+  hand-tuned (Logo600SE_V3: 1.30 m, the blades span 1.55 m), so they are not generated: they become cube empties with
+  `hh_collider` (decision 2026-12-19), transferred from the scene in step 2d. Until then the scene boxes stay.
 - Missile pylons keep their names `missile_pylon_000` … inside the setup collection.
 
 Lights: neither `Logo600SE_V3.blend` nor `OH-6.blend` contains Blender lights; the Unity point lights of
@@ -520,8 +523,13 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.2.0: low-rpm 
   scene model's `Audio Source …` objects wait in the holder and the pack's sources are created (5.3; motor and, with
   mechanics, servos 0–3 always, because the scripts look them up without a null check); without sounds the scene
   sources stay. Compared with the scene model: same clips, same pitch/volume from the scripts, same 3D values.
-- Not yet in pack mode (next commits): rotor strike boxes stay those of the scene model, canopy textures **[V2]**, the
-  animation adapter (5.2, 5.6) and the mirrored right skid **[V9]**.
+- Strike boxes: every `hh_collider` empty gets a trigger `BoxCollider` (edge length `hh_collider_size` × node scale),
+  its own kinematic `Rigidbody` (so the crash is reported once) and `Helicopter_CollisionDetection`; the own box of the
+  scene container above it is switched off while the pack is applied. Without boxes in the pack the scene boxes stay.
+  Tested with a test pack whose box empties were computed from the scene boxes: corners equal within 0.000 mm while
+  the rotors turn, an obstacle in the rotor disk ends the flight, the scene boxes are on again after switching off.
+- Not yet in pack mode (next commits): canopy textures **[V2]**, the animation adapter (5.2, 5.6) and the mirrored
+  right skid **[V9]**.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
   `HelicopterPackSlot`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
@@ -605,7 +613,8 @@ exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`)
 2. Exporter for Logo600SE_V3 → pack in `004_Pack` – **done (add-on 0.1.0)**; lights, audio anchors and the transfer
    of the Unity lights/audio positions into the `.blend` follow with the loader.
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
-   **in progress**: loading (V1), compatibility hierarchy, switch and mechanics (V3) done (chapter 9).
+   **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio and strike
+   boxes done (chapter 9).
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
 5. Repositories, releases, catalog, first-start download.
 6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).
