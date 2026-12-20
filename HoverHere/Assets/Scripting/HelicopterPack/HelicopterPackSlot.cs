@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using HoverHere.RotorBlur;
+using KtxUnity;
 using UnityEngine;
 using UnityEngine.Networking;
 using Object = UnityEngine.Object;
@@ -663,9 +664,10 @@ namespace HoverHere.HelicopterPack
 
         // ##################################################################################
         // Setup textures (HELICOPTER_PACK_SPEC.md chapter 5.4): the materials of <canopy_materials> (Canopy_A ... Canopy_F, a Blender suffix
-        // ".001" included, also on rotors) get the files of the selected setup (setups/nnn/<id>_Canopy_nnn_<slot>.png). A slot without a file
-        // shows the texture embedded in the GLB. The files are decoded off the main thread when the setup is selected; the textures of the
-        // previous setup stay until then and are released afterwards.
+        // ".001" included, also on rotors) get the files of the selected setup (setups/nnn/<id>_Canopy_nnn_<slot>.ktx2 or .png). A slot
+        // without a file shows the texture embedded in the GLB. The files are decoded off the main thread when the setup is selected; the
+        // textures of the previous setup stay until then and are released afterwards. KTX2 files keep the glTF orientation (top row first),
+        // which glTFast shows through a flipped texture transform of the material: setup files and GLB images have to be of the same kind.
         // ##################################################################################
         private static readonly Dictionary<string, (string[] properties, bool linear)> canopy_maps = new Dictionary<string, (string[], bool)>
         {
@@ -678,6 +680,7 @@ namespace HoverHere.HelicopterPack
         private readonly List<Texture2D> setup_textures = new List<Texture2D>();
         private readonly List<(RotorBlurController blur, List<GameObject> low_rpm)> blurs_with_canopy_material = new List<(RotorBlurController, List<GameObject>)>();
         private readonly HashSet<string> reported_maps = new HashSet<string>();
+        private bool reported_orientation;
         private int setup_request;   // only the last requested setup is applied
         private bool restored;
 
@@ -688,7 +691,7 @@ namespace HoverHere.HelicopterPack
         public async void Apply_Setup_Textures(PackSetup setup)
         {
             int request = ++setup_request;
-            var loaded = new List<(PackTexture pack_texture, Texture2D texture, string[] properties)>();
+            var loaded = new List<(PackTexture pack_texture, Texture2D texture, bool flipped, string[] properties)>();
             try
             {
                 if (setup != null)
@@ -703,9 +706,9 @@ namespace HoverHere.HelicopterPack
                                 Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": setup texture map '" + pack_texture.map + "' is not supported yet (" + pack_texture.path + ")");
                             continue;
                         }
-                        Texture2D texture = await Load_Texture_Async(Path.Combine(Pack.Folder, pack_texture.path), map.linear);
+                        (Texture2D texture, bool flipped) = await Load_Texture_Async(Path.Combine(Pack.Folder, pack_texture.path), map.linear);
                         if (texture != null)
-                            loaded.Add((pack_texture, texture, map.properties));
+                            loaded.Add((pack_texture, texture, flipped, map.properties));
                     }
                 }
             }
@@ -716,7 +719,7 @@ namespace HoverHere.HelicopterPack
 
             if (request != setup_request || restored)
             {
-                foreach ((PackTexture _, Texture2D texture, string[] _) in loaded)
+                foreach ((PackTexture _, Texture2D texture, bool _, string[] _) in loaded)
                     Object.Destroy(texture);
                 return;
             }
@@ -728,7 +731,7 @@ namespace HoverHere.HelicopterPack
             }
             Release_Setup_Textures();
 
-            foreach ((PackTexture pack_texture, Texture2D texture, string[] properties) in loaded)
+            foreach ((PackTexture pack_texture, Texture2D texture, bool flipped, string[] properties) in loaded)
             {
                 setup_textures.Add(texture);
                 foreach (Material material in canopy_materials[pack_texture.slot])
@@ -743,6 +746,12 @@ namespace HoverHere.HelicopterPack
                         texture.wrapMode = embedded.wrapMode;
                         texture.filterMode = embedded.filterMode;
                         texture.anisoLevel = embedded.anisoLevel;
+                    }
+                    if (flipped != material.GetTextureScale(property).y < 0f && !reported_orientation)
+                    {
+                        reported_orientation = true;
+                        Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": " + pack_texture.path + " and the texture of material " + material.name +
+                                         " in the GLB are not of the same kind (KTX2 / PNG): the setup texture is shown upside down - export the pack again");
                     }
                     material.SetTexture(property, texture);
                 }
@@ -773,18 +782,43 @@ namespace HoverHere.HelicopterPack
             Release_Setup_Textures();
         }
 
-        private static async Task<Texture2D> Load_Texture_Async(string path, bool linear)
+        /// <summary>The texture of a setup file and whether it is stored top row first (KTX2), null if it cannot be read.</summary>
+        private static async Task<(Texture2D texture, bool flipped)> Load_Texture_Async(string path, bool linear)
         {
             if (!File.Exists(path))
             {
                 Debug.LogWarning("[HelicopterPack] setup texture " + path + " is missing");
-                return null;
+                return (null, false);
+            }
+            string uri = new Uri(Path.GetFullPath(path)).AbsoluteUri;
+            if (string.Equals(Path.GetExtension(path), ".ktx2", StringComparison.OrdinalIgnoreCase))
+            {
+                // KTX for Unity transcodes in a job (BC7 on desktop) and takes the mip chain of the file
+                using (UnityWebRequest request = UnityWebRequest.Get(uri))
+                {
+                    UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+                    while (!operation.isDone)
+                        await Task.Yield();
+                    if (request.result != UnityWebRequest.Result.Success)
+                    {
+                        Debug.LogWarning("[HelicopterPack] setup texture " + path + " could not be read: " + request.error);
+                        return (null, false);
+                    }
+                    TextureResult result = await new KtxTexture().LoadFromBytes(request.downloadHandler.nativeData, linear);
+                    if (result == null || result.errorCode != ErrorCode.Success || result.texture == null)
+                    {
+                        Debug.LogWarning("[HelicopterPack] setup texture " + path + " could not be decoded: " + (result != null ? result.errorCode.ToString() : "-"));
+                        return (null, false);
+                    }
+                    result.texture.name = Path.GetFileNameWithoutExtension(path);
+                    return (result.texture, result.orientation.IsYFlipped());
+                }
             }
             DownloadedTextureParams parameters = DownloadedTextureParams.Default;
             parameters.mipmapChain = true;
             parameters.linearColorSpace = linear;
             parameters.readable = false;
-            using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(new Uri(Path.GetFullPath(path)).AbsoluteUri, parameters))
+            using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(uri, parameters))
             {
                 UnityWebRequestAsyncOperation operation = request.SendWebRequest();
                 while (!operation.isDone)
@@ -792,11 +826,11 @@ namespace HoverHere.HelicopterPack
                 if (request.result != UnityWebRequest.Result.Success)
                 {
                     Debug.LogWarning("[HelicopterPack] setup texture " + path + " could not be read: " + request.error);
-                    return null;
+                    return (null, false);
                 }
                 Texture2D texture = DownloadHandlerTexture.GetContent(request);
                 texture.name = Path.GetFileNameWithoutExtension(path);
-                return texture;
+                return (texture, false);
             }
         }
 

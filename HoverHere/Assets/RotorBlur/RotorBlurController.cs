@@ -57,6 +57,8 @@ namespace HoverHere.RotorBlur
         private static readonly int AlphaClip = Shader.PropertyToID("_AlphaClip");
         private static readonly int RotorFadeId = Shader.PropertyToID("_RotorFade");
         private static readonly int DitherAlphaID = Shader.PropertyToID("_DitherAlpha");
+        private const string TextureTransformKeyword = "_TEXTURE_TRANSFORM_ON";
+        private static readonly int TextureTransformToggle = Shader.PropertyToID("_TEXTURE_TRANSFORM");
 
         private struct MaterialOverrideConfigBlade
         {
@@ -557,11 +559,18 @@ namespace HoverHere.RotorBlur
             CopyFloatProperty(source, target, "occlusionStrength");
             CopyFloatProperty(source, target, "alphaCutoff");
 
-            CopyTextureWithTransform(source, target, BaseTextureNames);
-            CopyTextureWithTransform(source, target, MetallicRoughnessTextureNames);
-            CopyTextureWithTransform(source, target, NormalTextureNames);
-            CopyTextureWithTransform(source, target, OcclusionTextureNames);
-            CopyTextureWithTransform(source, target, EmissionTextureNames);
+            // glTFast shows KTX2 textures (top row first) through a flipped texture transform; the dither graph applies the transforms
+            // only with its keyword (UnityGLTF "Enable Texture Transforms")
+            bool transformed = CopyTextureWithTransform(source, target, BaseTextureNames);
+            transformed |= CopyTextureWithTransform(source, target, MetallicRoughnessTextureNames);
+            transformed |= CopyTextureWithTransform(source, target, NormalTextureNames);
+            transformed |= CopyTextureWithTransform(source, target, OcclusionTextureNames);
+            transformed |= CopyTextureWithTransform(source, target, EmissionTextureNames);
+            if (transformed)
+            {
+                target.EnableKeyword(TextureTransformKeyword);
+                target.SetFloat(TextureTransformToggle, 1f); // the toggle property behind the keyword, so a validated copy keeps it
+            }
         }
 
         private static void CopyColorProperty(Material source, Material target, string[] candidates)
@@ -585,10 +594,11 @@ namespace HoverHere.RotorBlur
             }
         }
 
-        private static void CopyTextureWithTransform(Material source, Material target, string[] candidates)
+        /// <summary>Copies the first texture property found and its scale/offset; true if a texture with a transform other than identity was copied.</summary>
+        private static bool CopyTextureWithTransform(Material source, Material target, string[] candidates)
         {
             if (!TryFindFirstProperty(source, candidates, out string srcProp))
-                return;
+                return false;
 
             Texture tex = source.GetTexture(srcProp);
             Vector2 scale = source.GetTextureScale(srcProp);
@@ -599,7 +609,9 @@ namespace HoverHere.RotorBlur
                 target.SetTexture(dstProp, tex);
                 target.SetTextureScale(dstProp, scale);
                 target.SetTextureOffset(dstProp, offset);
+                return tex != null && (scale != Vector2.one || offset != Vector2.zero);
             }
+            return false;
         }
 
         private static bool TryFindFirstProperty(Material mat, string[] candidates, out string foundName)
@@ -1717,17 +1729,20 @@ namespace HoverHere.RotorBlur
             if (original == null || target == null || !target.HasProperty(BaseMapId))
                 return;
 
-            Texture tex = null;
+            string property = null;
             if (original.HasProperty("_BaseMap") && original.GetTexture("_BaseMap") != null)
-                tex = original.GetTexture("_BaseMap");
+                property = "_BaseMap";
             else if (original.HasProperty("_MainTex") && original.GetTexture("_MainTex") != null)
-                tex = original.GetTexture("_MainTex");
+                property = "_MainTex";
             else if (original.HasProperty("baseColorTexture") && original.GetTexture("baseColorTexture") != null)
-                tex = original.GetTexture("baseColorTexture");
+                property = "baseColorTexture";
 
-            if (tex != null)
+            if (property != null)
             {
-                target.SetTexture(BaseMapId, tex);
+                // with its transform: glTFast shows KTX2 textures (top row first) through a flipped one; both blur shaders apply _BaseMap_ST
+                target.SetTexture(BaseMapId, original.GetTexture(property));
+                target.SetTextureScale(BaseMapId, original.GetTextureScale(property));
+                target.SetTextureOffset(BaseMapId, original.GetTextureOffset(property));
             }
         }
 

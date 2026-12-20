@@ -7,6 +7,7 @@
     "com.unity.ai.navigation": "2.0.14",
     "com.unity.analytics": "3.8.2",
     "com.unity.cloud.gltfast": "6.22.0",
+    "com.unity.cloud.ktx": "3.8.0",
     "com.unity.collab-proxy": "2.13.3",
     "com.unity.ext.nunit": "2.1.0",
     "com.unity.ide.rider": "3.0.38",

@@ -326,6 +326,8 @@ public static class HelicopterPackDevMenu
     // V10: glTFast finds its shaders with Shader.Find while it loads a pack; a player only contains the shaders and keyword variants that
     // assets of the build use. One placeholder material per glTFast shader, keyword set and render queue of the packs shown in Play Mode is
     // kept in Resources/HelicopterPack/glTFast_Variants, so the build includes them. Existing placeholders stay (other packs may need them).
+    // The low-rpm dither copies that the rotor blur makes of pack materials count too (KTX2 textures add the texture transform keyword);
+    // the variant of their template is in the build through the blur prefab.
     // ##################################################################################
     public const string variant_folder = "Assets/Resources/HelicopterPack/glTFast_Variants";
 
@@ -361,6 +363,11 @@ public static class HelicopterPackDevMenu
             if (material != null && material.shader != null)
                 existing.Add(Key(material));
         }
+        var blur = Resources.Load<GameObject>(HelicopterPackSlot.blur_template);
+        var controller = blur != null ? blur.GetComponentInChildren<HoverHere.RotorBlur.RotorBlurController>(true) : null;
+        var dither = controller != null ? new SerializedObject(controller).FindProperty("lowRpmDitherMaterial")?.objectReferenceValue as Material : null;
+        if (dither != null && dither.shader != null)
+            existing.Add(Key(dither));
 
         var added = new List<string>();
         int used = 0;
@@ -368,22 +375,33 @@ public static class HelicopterPackDevMenu
         {
             foreach (Material material in renderer.sharedMaterials)
             {
-                if (material == null || material.shader == null || !AssetDatabase.GetAssetPath(material.shader).StartsWith("Packages/com.unity.cloud.gltfast/", StringComparison.Ordinal))
+                if (material == null || material.shader == null)
+                    continue;
+                if (!AssetDatabase.GetAssetPath(material.shader).StartsWith("Packages/com.unity.cloud.gltfast/", StringComparison.Ordinal) &&
+                    (dither == null || material.shader != dither.shader))
                     continue;
                 used++;
                 string key = Key(material);
                 if (!existing.Add(key))
                     continue;
-                var placeholder = new Material(material.shader) { renderQueue = material.renderQueue };
-                foreach (var keyword in material.enabledKeywords)
-                    placeholder.EnableKeyword(keyword.name);
-                string name = material.shader.name.Substring(material.shader.name.LastIndexOf('/') + 1) + "_" + material.renderQueue + "_" + existing.Count;
-                AssetDatabase.CreateAsset(placeholder, AssetDatabase.GenerateUniqueAssetPath(variant_folder + "/" + name + ".mat"));
+                // a copy keeps the properties behind toggle keywords (a saved material gets its keywords from them); runtime textures are not saved
+                var placeholder = new Material(material) { renderQueue = material.renderQueue };
+                foreach (string texture in placeholder.GetTexturePropertyNames())
+                    placeholder.SetTexture(texture, null);
+                int number = AssetDatabase.FindAssets("t:Material", new[] { variant_folder }).Length + 1;
+                string name = material.shader.name.Substring(material.shader.name.LastIndexOf('/') + 1) + "_" + material.renderQueue + "_" + number;
+                string path = AssetDatabase.GenerateUniqueAssetPath(variant_folder + "/" + name + ".mat");
+                AssetDatabase.CreateAsset(placeholder, path);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                var saved = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (saved == null || Key(saved) != key)
+                    Debug.LogError("[HelicopterPack] the saved variant material " + path + " has the keywords " + (saved != null ? Key(saved) : "-") + " instead of " + key);
                 added.Add(key);
             }
         }
         // no AssetDatabase.SaveAssets(): in Play Mode it would also write the project settings the game changes at runtime (quality, time)
-        return "[HelicopterPack] glTFast variant materials: " + used + " materials with glTFast shaders shown, " + existing.Count + " variants kept in " + variant_folder +
+        int kept = AssetDatabase.FindAssets("t:Material", new[] { variant_folder }).Length;
+        return "[HelicopterPack] glTFast variant materials: " + used + " pack materials shown (glTFast shaders, low-rpm dither copies), " + kept + " variants kept in " + variant_folder +
                (added.Count > 0 ? ", added: " + string.Join("; ", added) : ", nothing new") + (used == 0 ? " (no pack shown - switch simulation/gameplay/helicopter_packs on)" : "");
     }
     // ##################################################################################
