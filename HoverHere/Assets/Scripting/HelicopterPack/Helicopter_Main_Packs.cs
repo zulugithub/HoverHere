@@ -8,7 +8,7 @@ using UnityEngine;
 // Helicopter packs (HELICOPTER_PACK_SPEC.md, chapter 9). With simulation/gameplay/helicopter_packs on, a helicopter of the scene that has a
 // pack shows the pack instead of its scene geometry (HelicopterPackSlot). The pack is loaded asynchronously the first time the helicopter
 // is selected - meanwhile the scene model is shown - and the helicopter is then loaded again, the same way as the helicopter selection does.
-// Loaded packs stay in their slot until the switch is turned off.
+// Only the selected helicopter keeps its pack: selecting another helicopter or turning the switch off releases it.
 // ##################################################################################
 public partial class Helicopter_Main : Helicopter_TimestepModel
 {
@@ -48,19 +48,35 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         {
             if (helicopter_pack_slots.Count > 0)
             {
-                foreach (HelicopterPackSlot applied in helicopter_pack_slots.Values)
-                    applied.Restore();
-                helicopter_pack_slots.Clear();
+                Helicopter_Packs_Release(null);
                 native_physics_setup_helicopter = null; // physics with the mechanics files of the scene model again
             }
             return;
         }
 
+        // the packs of the other helicopters (GLB meshes, textures, sounds) are released, their scene models get their geometry back
+        Helicopter_Packs_Release(slot.name);
         if (helicopter_pack_slots.ContainsKey(slot.name) || helicopter_pack_loading_id != null || helicopter_packs_failed.Contains(slot.name))
             return;
         string folder = HelicopterPackLocator.Find_Pack_Folder(slot.name);
         if (folder != null)
             Helicopter_Packs_Load(slot.name, folder);
+    }
+
+    // restores and releases every applied pack except the one of helicopter keep (null: all)
+    void Helicopter_Packs_Release(string keep)
+    {
+        var released = new List<string>();
+        foreach (KeyValuePair<string, HelicopterPackSlot> applied in helicopter_pack_slots)
+        {
+            if (applied.Key != keep)
+            {
+                applied.Value.Restore();
+                released.Add(applied.Key);
+            }
+        }
+        foreach (string id in released)
+            helicopter_pack_slots.Remove(id);
     }
 
     async void Helicopter_Packs_Load(string id, string folder)
