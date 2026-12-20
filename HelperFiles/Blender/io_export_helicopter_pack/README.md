@@ -66,7 +66,7 @@ HoverHere-Heli-Common/         shared parts linked with relative paths (clone si
 
 ## Tag collections
 
-`MAINROTOR_LOW_RPM_EXPORT`, `TAILROTOR_LOW_RPM_EXPORT`, `PROPELLER_LOW_RPM_EXPORT`: the objects that are visible at low
+`MAINROTOR_BLUR_LOW_RPM_OBJECTS_LIST`, `TAILROTOR_BLUR_LOW_RPM_OBJECTS_LIST`, `PROPELLER_BLUR_LOW_RPM_OBJECTS_LIST`: the objects that are visible at low
 rotor rpm and replaced by the rotor blur at speed (blades, pitch links, rotating swashplate, …). Link the objects into
 the tag collection (*Object > Collection > Link to Collection*), do not move them: they are exported by their own
 collection and only listed as `<low_rpm>` of the blur group in the manifest. The scan warns about tagged objects that

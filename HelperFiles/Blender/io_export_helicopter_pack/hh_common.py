@@ -77,8 +77,8 @@ def base_name(name):
 
 
 def low_rpm_collection(rotor_collection):
-    """Tag collection of the objects the rotor blur replaces at speed: MAINROTOR_EXPORT -> MAINROTOR_LOW_RPM_EXPORT."""
-    return rotor_collection.replace('_EXPORT', '_LOW_RPM_EXPORT')
+    """Tag collection of the objects the rotor blur replaces at speed: MAINROTOR_EXPORT -> MAINROTOR_BLUR_LOW_RPM_OBJECTS_LIST."""
+    return rotor_collection.replace('_EXPORT', '_BLUR_LOW_RPM_OBJECTS_LIST')
 
 
 def pos_lh(v):

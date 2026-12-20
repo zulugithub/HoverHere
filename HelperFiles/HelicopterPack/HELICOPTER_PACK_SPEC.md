@@ -116,7 +116,7 @@ Objects are taken from `collection.all_objects`, i.e. child collections (`WORK`,
 | `TAILROTOR_EXPORT` + `Empty_Tailrotor` | tail rotor, or rear rotor of a tandem; with mechanics collections only the empty | `Tailrotor_Model` |
 | `PROPELLER_EXPORT` + `Empty_Propeller` | pusher propeller (AH56 Cheyenne) | `Propeller_Model` |
 | `*_BLUR_EXPORT` + `Empty_*_Blur` | rotor blur geometry | `<Rotor>_Blur` (+ `RotorBlurController`) |
-| `MAINROTOR_LOW_RPM_EXPORT`, `TAILROTOR_LOW_RPM_EXPORT`, `PROPELLER_LOW_RPM_EXPORT` | tag collection: objects shown at low rpm and replaced by the blur at speed, linked additionally (they stay in their own collection) | `lowRpmObjects` of the `RotorBlurController` |
+| `MAINROTOR_BLUR_LOW_RPM_OBJECTS_LIST`, `TAILROTOR_BLUR_LOW_RPM_OBJECTS_LIST`, `PROPELLER_BLUR_LOW_RPM_OBJECTS_LIST` | tag collection: objects shown at low rpm and replaced by the blur at speed, linked additionally (they stay in their own collection) | `lowRpmObjects` of the `RotorBlurController` |
 | `MOTOR_EXPORT` + `Empty_Motor` | motor | `Motor_Model` |
 | `MAINGEAR_EXPORT` + `Empty_Maingear` | main gear | `Maingear_Model` |
 | `MAINROTOR_MECHANICS_EXPORT`, `…_OBJECTS`, `…_FIXED_EXPORT`, `…_ROTATING_EXPORT` + `MR_Empty_O` | swashplate mechanics | `Mainrotor_Mechanics_Model` |
@@ -487,7 +487,7 @@ Objects that are in no setup and no channel are always visible; setup objects ar
   `Helicopter_Parameter.cs`, tuned in the in-game menu and stored in the hand-tuned `<Name>_parameter_file.xml`. The
   loader applies them to the `RotorBlurController`; the blade count comes from the physics (`b`). Blender only
   provides the blur geometry (`Rotor_Blade`, `Rotor_Blade_Bound`, `Rotor_Hub`, `Rotor_Hub_Bound` below `Empty_*_Blur`)
-  and the low-rpm objects (tag collection `<ROTOR>_LOW_RPM_EXPORT`, chapter 5.1).
+  and the low-rpm objects (tag collection `<ROTOR>_BLUR_LOW_RPM_OBJECTS_LIST`, chapter 5.1).
 - 3D sound settings are no physics either: `audio_sources/motor`, `mainrotor`, `tailrotor`, `propeller`, `servo`
   (min/max distance, spatial blend, spread) in `Helicopter_Parameter.cs`, defaults = the Logo600SE_V3 scene values,
   stored in `<Name>_parameter_file.xml` and tunable in the in-game menu. They are applied to the audio sources of a pack

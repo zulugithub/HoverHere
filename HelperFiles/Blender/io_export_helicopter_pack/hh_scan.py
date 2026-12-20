@@ -238,7 +238,7 @@ class Scan:
                 else:
                     owner[n] = g
 
-        # tag collections <ROTOR>_LOW_RPM_EXPORT: objects shown at low rpm that the blur replaces at speed; they are linked
+        # tag collections <ROTOR>_BLUR_LOW_RPM_OBJECTS_LIST: objects shown at low rpm that the blur replaces at speed; they are linked
         # additionally and exported by their own collection (rotor, mechanics, fuselage)
         exported = {n for g in self.groups + list(self.setups.values()) for n in g.objects} | \
                    {n for ch in self.channels for n in ch.objects}
