@@ -245,9 +245,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         {
             helicopter_canopy_material_ID = Mathf.Clamp(helicopter_canopy_material_ID, 0, setups.Count - 1);
             setup = setups[helicopter_canopy_material_ID];
-            slot.Apply_Setup_Textures(setup);
         }
-        slot.Show_Setup(setup);
+        // a new setup appears together with its textures and then binds its channels; meanwhile the shown setup keeps its channels
+        slot.Apply_Setup(setup, () => Helicopter_Packs_Bind_Animators(slot));
         Helicopter_Packs_Bind_Animators(slot);
         return true;
     }

@@ -254,8 +254,11 @@ with `.gamma`, so the transfer writes the scene colour linearised.
 - Loader: the manifest lists the canopy materials with their slot (`<canopy_materials>`). When a setup is selected
   its files are read asynchronously (`.ktx2`: KTX for Unity, transcoded in a job with the file's mip chain; `.png`:
   `UnityWebRequestTexture`, decoded off the main thread, with mipmaps; `color` in sRGB, `ao` linear) and, once all
-  are loaded, put into `baseColorTexture` / `occlusionTexture` of the glTFast materials; until then the previous
-  setup's textures stay, and a quicker `T` press drops the older request. KTX2 files keep the glTF orientation (top
+  are loaded, put into `baseColorTexture` / `occlusionTexture` of the glTFast materials. The setup appears together
+  with its textures: until they are loaded the previous setup stays visible as it is (objects, channels, textures),
+  then textures, objects and channels change in one frame and the animators are bound to the new channels; a quicker
+  `T` press drops the older request. The first setup after a load is shown at once (before it, all setups of the GLB
+  are visible), its textures follow a few frames later. KTX2 files keep the glTF orientation (top
   row first), which glTFast shows through a flipped texture transform of the material: setup files and GLB images must
   be of the same kind (a mix is reported once, the texture would be upside down). A slot
   without a file in the selected setup shows the embedded texture again; a slot without a material in the pack is
@@ -618,7 +621,10 @@ has reached parity.
   `mechanics` of the group) instead of `Resources/<Name>_*_mechanics`. The native physics is set up again after a
   pack is applied or restored; this resets the motor state like a helicopter change.
 - Setups: the `T` key cycles through the setups of the manifest and shows their objects
-  (`LoadedHelicopterPack.Show_Setup`); no setup prefab of the scene model is instantiated.
+  (`LoadedHelicopterPack.Show_Setup`, through `HelicopterPackSlot.Apply_Setup` together with the textures, 5.4); no
+  setup prefab of the scene model is instantiated. Tested with Logo600SE_V3, recorded per frame: 002 → 003 (other
+  objects and texture) keeps 002 for 4–6 frames, then 003 appears with `003_A` in one frame; 003 → 004 (no file)
+  switches at once with the embedded texture; 000 → 001 → 002 in quick succession shows only 002.
 - Blur: each blur group gets its own `RotorBlurController` with the pack's blur meshes and low-rpm objects (5.2); the
   per-helicopter tuning comes from the parameters as before. Compared with the scene model at 0 and 1450 rpm.
 - Lights: every manifest light gets range / intensity (5.3) and `Blinking` or `Landing_Lights`. Scene effects without

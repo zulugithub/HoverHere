@@ -636,7 +636,7 @@ namespace HoverHere.HelicopterPack
         }
 
         /// <summary>Shows the objects and the animation channels of a setup (null: a pack without setups).</summary>
-        public void Show_Setup(PackSetup setup)
+        private void Show_Setup(PackSetup setup)
         {
             if (setup != null)
                 Pack.Show_Setup(setup.id);
@@ -663,11 +663,12 @@ namespace HoverHere.HelicopterPack
 
 
         // ##################################################################################
-        // Setup textures (HELICOPTER_PACK_SPEC.md chapter 5.4): the materials of <canopy_materials> (Canopy_A ... Canopy_F, a Blender suffix
-        // ".001" included, also on rotors) get the files of the selected setup (setups/nnn/<id>_Canopy_nnn_<slot>.ktx2 or .png). A slot
-        // without a file shows the texture embedded in the GLB. The files are decoded off the main thread when the setup is selected; the
-        // textures of the previous setup stay until then and are released afterwards. KTX2 files keep the glTF orientation (top row first),
-        // which glTFast shows through a flipped texture transform of the material: setup files and GLB images have to be of the same kind.
+        // Setups (HELICOPTER_PACK_SPEC.md chapter 5.4): a setup appears together with its textures - the materials of <canopy_materials>
+        // (Canopy_A ... Canopy_F, a Blender suffix ".001" included, also on rotors) get the files of the selected setup
+        // (setups/nnn/<id>_Canopy_nnn_<slot>.ktx2 or .png). A slot without a file shows the texture embedded in the GLB. The files are
+        // decoded off the main thread when the setup is selected; the previous setup stays visible with its textures until then, and its
+        // textures are released afterwards. KTX2 files keep the glTF orientation (top row first), which glTFast shows through a flipped
+        // texture transform of the material: setup files and GLB images have to be of the same kind.
         // ##################################################################################
         private static readonly Dictionary<string, (string[] properties, bool linear)> canopy_maps = new Dictionary<string, (string[], bool)>
         {
@@ -682,15 +683,23 @@ namespace HoverHere.HelicopterPack
         private readonly HashSet<string> reported_maps = new HashSet<string>();
         private bool reported_orientation;
         private int setup_request;   // only the last requested setup is applied
+        private bool setup_shown;    // a setup has been shown (before, all setups of the GLB are visible at once)
         private bool restored;
 
         /// <summary>
-        /// Loads the textures of a setup (decoded off the main thread, so the T key does not stall) and puts them into the canopy materials
-        /// when all are loaded; until then the previous textures stay.
+        /// Shows a setup (null: a pack without setups): its textures are loaded first (decoded off the main thread, so the T key does not
+        /// stall), then the textures, the setup's objects and channels change in one frame and shown is called (the animators of the new
+        /// channels); until then the previous setup stays as it is. The first setup of the slot is shown at once, its textures follow.
         /// </summary>
-        public async void Apply_Setup_Textures(PackSetup setup)
+        public async void Apply_Setup(PackSetup setup, Action shown)
         {
             int request = ++setup_request;
+            bool show_later = setup_shown;
+            if (!show_later)
+            {
+                Show_Setup(setup);
+                setup_shown = true;
+            }
             var loaded = new List<(PackTexture pack_texture, Texture2D texture, bool flipped, string[] properties)>();
             try
             {
@@ -755,6 +764,11 @@ namespace HoverHere.HelicopterPack
                     }
                     material.SetTexture(property, texture);
                 }
+            }
+            if (show_later)
+            {
+                Show_Setup(setup);
+                shown?.Invoke();
             }
 
             // the low-rpm dither materials are copies made by the blur controller: made again from the changed materials
