@@ -818,13 +818,15 @@ namespace HoverHere.HelicopterPack
                         Debug.LogWarning("[HelicopterPack] setup texture " + path + " could not be read: " + request.error);
                         return (null, false);
                     }
-                    TextureResult result = await new KtxTexture().LoadFromBytes(request.downloadHandler.nativeData, linear);
+                    // the only linear map of a setup is the ambient occlusion map, which uses the red channel only
+                    TextureResult result = await HelicopterPackTextures.Load_Ktx_Async(request.downloadHandler.nativeData, linear, false, linear);
                     if (result == null || result.errorCode != ErrorCode.Success || result.texture == null)
                     {
                         Debug.LogWarning("[HelicopterPack] setup texture " + path + " could not be decoded: " + (result != null ? result.errorCode.ToString() : "-"));
                         return (null, false);
                     }
                     result.texture.name = Path.GetFileNameWithoutExtension(path);
+                    HelicopterPackTextures.Apply_Sampling(result.texture);
                     return (result.texture, result.orientation.IsYFlipped());
                 }
             }
@@ -844,6 +846,7 @@ namespace HoverHere.HelicopterPack
                 }
                 Texture2D texture = DownloadHandlerTexture.GetContent(request);
                 texture.name = Path.GetFileNameWithoutExtension(path);
+                HelicopterPackTextures.Apply_Sampling(texture);
                 return (texture, false);
             }
         }

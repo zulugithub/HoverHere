@@ -210,10 +210,23 @@ namespace HoverHere.HelicopterPack
             try
             {
                 // mipmaps: the samplers of the exporter ask for trilinear filtering; without them the large textures shimmer at distance (V8)
-                var import_settings = new ImportSettings { AnimationMethod = AnimationMethod.Legacy, GenerateMipMaps = true };
+                var import_settings = new ImportSettings
+                {
+                    AnimationMethod = AnimationMethod.Legacy,
+                    GenerateMipMaps = true,
+                    AnisotropicFilterLevel = HelicopterPackTextures.anisotropic_level,
+                };
+                gltf.AddImportAddonInstance(new HelicopterPackKtxLoader()); // KTX2 images as BC7 instead of DXT1
                 if (!await gltf.LoadFile(model_path, new Uri(model_path), import_settings, cancellation_token))
                     throw new InvalidDataException(model_path + ": glTFast could not load the file (details in the Console)");
                 times.gltf_seconds = stopwatch.Elapsed.TotalSeconds;
+                // a negative mip bias: with mipmaps the pack textures are softer at distance than the scene model's (without mipmaps)
+                for (int i = 0; i < gltf.TextureCount; i++)
+                {
+                    Texture2D texture = gltf.GetTexture(i);
+                    if (texture != null)
+                        HelicopterPackTextures.Apply_Sampling(texture);
+                }
 
                 root = new GameObject(manifest.id);
                 root.transform.SetParent(parent, false);
