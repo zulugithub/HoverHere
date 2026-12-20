@@ -16,6 +16,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     readonly HashSet<string> helicopter_packs_failed = new HashSet<string>();
     string helicopter_pack_loading_id = null;
     bool helicopter_packs_switch_applied = false;
+    bool helicopter_pack_render_stats_checked = false;
 
     bool Helicopter_Packs_Enabled()
     {
@@ -66,6 +67,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     {
         helicopter_pack_loading_id = id;
         Native_Show_Message("Loading helicopter " + id + " ...", 30);
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        long allocated_before = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
         LoadedHelicopterPack pack = null;
         try
         {
@@ -90,6 +93,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             pack.Dispose();
             return;
         }
+        double loaded_seconds = stopwatch.Elapsed.TotalSeconds;
         try
         {
             helicopter_pack_slots[id] = HelicopterPackSlot.Apply(pack, slot, Helicopter_Packs_Rest_Poses(pack));
@@ -102,7 +106,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             Native_Show_Message("The helicopter pack " + id + " could not be used, the scene model is used: " + e.Message, 10);
             return;
         }
-        Native_Clear_Message();
+        UnityEngine.Debug.Log(HelicopterPackDiagnostics.Load_Report(pack, stopwatch.Elapsed.TotalSeconds - loaded_seconds, stopwatch.Elapsed.TotalSeconds, allocated_before));
+        if (HelicopterPackDiagnostics.Check_Materials(pack) > 0)
+            Native_Show_Message("Parts of the helicopter pack " + id + " have no usable shader and are shown magenta (see the log).", 10);
+        else
+            Native_Clear_Message();
         native_physics_setup_helicopter = null; // physics with the mechanics files of the pack
         Helicopter_Packs_Reload_Helicopter();
     }
@@ -150,6 +158,15 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     void Helicopter_Packs_Update()
     {
+        if (!helicopter_pack_render_stats_checked)
+        {
+            helicopter_pack_render_stats_checked = true;
+            if (HelicopterPackRenderStats.Requested())
+            {
+                HelicopterPackRenderStats stats = gameObject.AddComponent<HelicopterPackRenderStats>();
+                stats.Describe = () => helicopter_name + (Active_Helicopter_Pack() != null ? " pack" : " scene model") + (UnityEngine.XR.XRSettings.enabled ? ", VR" : "");
+            }
+        }
         if (helicopter_ODE == null || helicopter_pack_loading_id != null)
             return;
         if (Helicopter_Packs_Enabled() != helicopter_packs_switch_applied)

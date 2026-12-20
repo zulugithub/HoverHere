@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using GLTFast;
+using GLTFast.Logging;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -43,6 +44,26 @@ namespace HoverHere.HelicopterPack
         }
 
         public int Node_Count => nodes.Count;
+
+        /// <summary>Durations of the loading steps (HelicopterPackLoader.Load_Async).</summary>
+        public PackLoadTimes Load_Times { get; internal set; }
+
+        /// <summary>The textures of the GLB (each once) and the number of its materials.</summary>
+        public IEnumerable<Texture2D> Textures
+        {
+            get
+            {
+                var seen = new HashSet<Texture2D>();
+                for (int i = 0; gltf != null && i < gltf.TextureCount; i++)
+                {
+                    Texture2D texture = gltf.GetTexture(i);
+                    if (texture != null && seen.Add(texture))
+                        yield return texture;
+                }
+            }
+        }
+
+        public int Material_Count => gltf != null ? gltf.MaterialCount : 0;
 
         /// <summary>All nodes of the glTF scene (wherever the compatibility hierarchy has put them).</summary>
         public IEnumerable<Transform> All_Nodes => nodes.Values;
@@ -181,13 +202,18 @@ namespace HoverHere.HelicopterPack
             if (!File.Exists(model_path))
                 throw new FileNotFoundException("The model of the helicopter pack is missing", model_path);
 
-            var gltf = new GltfImport();
+            // glTFast reports its problems (e.g. a shader missing in a player build, an image it cannot decode) only through a logger
+            var gltf = new GltfImport(logger: new ConsoleLogger());
             GameObject root = null;
+            var times = new PackLoadTimes();
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                var import_settings = new ImportSettings { AnimationMethod = AnimationMethod.Legacy };
+                // mipmaps: the samplers of the exporter ask for trilinear filtering; without them the large textures shimmer at distance (V8)
+                var import_settings = new ImportSettings { AnimationMethod = AnimationMethod.Legacy, GenerateMipMaps = true };
                 if (!await gltf.LoadFile(model_path, new Uri(model_path), import_settings, cancellation_token))
                     throw new InvalidDataException(model_path + ": glTFast could not load the file (details in the Console)");
+                times.gltf_seconds = stopwatch.Elapsed.TotalSeconds;
 
                 root = new GameObject(manifest.id);
                 root.transform.SetParent(parent, false);
@@ -200,9 +226,11 @@ namespace HoverHere.HelicopterPack
                 var instantiator = new GameObjectInstantiator(gltf, model, null, instantiation_settings);
                 if (!await gltf.InstantiateMainSceneAsync(instantiator, cancellation_token))
                     throw new InvalidDataException(model_path + ": glTFast could not instantiate the scene (details in the Console)");
+                times.scene_seconds = stopwatch.Elapsed.TotalSeconds - times.gltf_seconds;
 
                 Dictionary<string, AudioClip> audio_clips = await Load_Audio_Async(pack_folder, cancellation_token);
-                return new LoadedHelicopterPack(manifest, pack_folder, root, model, gltf, audio_clips);
+                times.audio_seconds = stopwatch.Elapsed.TotalSeconds - times.gltf_seconds - times.scene_seconds;
+                return new LoadedHelicopterPack(manifest, pack_folder, root, model, gltf, audio_clips) { Load_Times = times };
             }
             catch
             {

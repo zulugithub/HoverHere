@@ -13,6 +13,7 @@ using Debug = UnityEngine.Debug;
 // Development menu for helicopter packs (until the loader is part of the helicopter selection):
 // - copy a pack from the data repository into StreamingAssets/Helicopters/<id> (git-ignored until the pack is final)
 // - Play Mode: load the pack next to the scene model of the same helicopter and compare both (check V1 of HELICOPTER_PACK_SPEC.md)
+// - Play Mode: placeholder materials that keep the glTFast shader variants of the shown packs in player builds (V10)
 // ##################################################################################
 public static class HelicopterPackDevMenu
 {
@@ -316,6 +317,74 @@ public static class HelicopterPackDevMenu
             }
         }
         return bounds;
+    }
+    // ##################################################################################
+
+
+
+    // ##################################################################################
+    // V10: glTFast finds its shaders with Shader.Find while it loads a pack; a player only contains the shaders and keyword variants that
+    // assets of the build use. One placeholder material per glTFast shader, keyword set and render queue of the packs shown in Play Mode is
+    // kept in Resources/HelicopterPack/glTFast_Variants, so the build includes them. Existing placeholders stay (other packs may need them).
+    // ##################################################################################
+    public const string variant_folder = "Assets/Resources/HelicopterPack/glTFast_Variants";
+
+    [MenuItem(menu + "Update glTFast Variant Materials From Shown Packs")]
+    private static void Update_Variant_Materials_Menu()
+    {
+        Debug.Log(Update_Variant_Materials());
+    }
+
+    [MenuItem(menu + "Update glTFast Variant Materials From Shown Packs", true)]
+    private static bool Update_Variant_Materials_Validate()
+    {
+        return EditorApplication.isPlaying;
+    }
+
+    public static string Update_Variant_Materials()
+    {
+        static string Key(Material material)
+        {
+            var keywords = new List<string>();
+            foreach (var keyword in material.enabledKeywords)
+                keywords.Add(keyword.name);
+            keywords.Sort(StringComparer.Ordinal);
+            return material.shader.name + "|" + material.renderQueue + "|" + string.Join(" ", keywords);
+        }
+
+        if (!AssetDatabase.IsValidFolder(variant_folder))
+            AssetDatabase.CreateFolder(Path.GetDirectoryName(variant_folder).Replace('\\', '/'), Path.GetFileName(variant_folder));
+        var existing = new HashSet<string>();
+        foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { variant_folder }))
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+            if (material != null && material.shader != null)
+                existing.Add(Key(material));
+        }
+
+        var added = new List<string>();
+        int used = 0;
+        foreach (Renderer renderer in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+        {
+            foreach (Material material in renderer.sharedMaterials)
+            {
+                if (material == null || material.shader == null || !AssetDatabase.GetAssetPath(material.shader).StartsWith("Packages/com.unity.cloud.gltfast/", StringComparison.Ordinal))
+                    continue;
+                used++;
+                string key = Key(material);
+                if (!existing.Add(key))
+                    continue;
+                var placeholder = new Material(material.shader) { renderQueue = material.renderQueue };
+                foreach (var keyword in material.enabledKeywords)
+                    placeholder.EnableKeyword(keyword.name);
+                string name = material.shader.name.Substring(material.shader.name.LastIndexOf('/') + 1) + "_" + material.renderQueue + "_" + existing.Count;
+                AssetDatabase.CreateAsset(placeholder, AssetDatabase.GenerateUniqueAssetPath(variant_folder + "/" + name + ".mat"));
+                added.Add(key);
+            }
+        }
+        // no AssetDatabase.SaveAssets(): in Play Mode it would also write the project settings the game changes at runtime (quality, time)
+        return "[HelicopterPack] glTFast variant materials: " + used + " materials with glTFast shaders shown, " + existing.Count + " variants kept in " + variant_folder +
+               (added.Count > 0 ? ", added: " + string.Join("; ", added) : ", nothing new") + (used == 0 ? " (no pack shown - switch simulation/gameplay/helicopter_packs on)" : "");
     }
     // ##################################################################################
 

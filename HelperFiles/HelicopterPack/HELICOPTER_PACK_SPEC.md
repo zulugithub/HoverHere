@@ -3,7 +3,7 @@
 Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
 switch (chapter 5.7), the Blender exporter (chapter 8) and the first parts of the Unity loader (chapter 9: loading,
 compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures, animations
-with mirrored channels, parameters from the pack).
+with mirrored channels, parameters from the pack, player build checks).
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -506,7 +506,8 @@ parity.
 - glTF settings: GLB, +Y up, apply modifiers, custom properties (extras), punctual lights, materials, images in their
   original format, animations as actions merged by action name (per armature, `export_anim_single_armature` off,
   slid to frame 0), skins with 4 influences, no cameras, no tangents (they produced validator errors on degenerate
-  UVs; glTFast computes them), no compression for now (later meshopt / KTX2).
+  UVs; glTFast computes them), no compression yet (decided: KTX2 / Basis Universal textures as the next step, V8;
+  later meshopt).
 - No permanent change of the scene, the file is not saved. Temporary during the export: a collection that holds all
   exported objects (so hidden collections need no unhiding), local copies of collection instances, detached actions
   of objects outside channels, the baked material look.
@@ -533,7 +534,21 @@ parity.
   (5.2), adds the components (audio sources with presets per role, lights with `Blinking`/`Landing_Lights`, rotor
   trigger boxes with `Helicopter_CollisionDetection`, `RotorBlurController`, effect prefabs, animation adapter),
   applies the setup and loads the parameters (chapter 7).
-- glTFast shaders must be included in builds (shader stripping). **[V10]**
+- glTFast finds its shaders with `Shader.Find` while it loads a pack, and a player only contains the shaders and
+  keyword variants that assets of the build use. Placeholder materials in `Resources/HelicopterPack/glTFast_Variants`
+  (one per glTFast shader, keyword set and render queue of the packs shown; Logo600SE_V3 needs one:
+  `glTF-pbrMetallicRoughness`, opaque, no keywords) keep them in the build. Development menu *Update glTFast Variant
+  Materials From Shown Packs* (Play Mode, pack shown, all setups are inactive children and count) adds the
+  placeholders of a pack with new material types (e.g. glass, alpha) and keeps the existing ones. **[V10]**
+- Textures get mipmaps (`ImportSettings.GenerateMipMaps`; the exporter's samplers ask for trilinear filtering);
+  they stay uncompressed at their Blender size until the packs carry KTX2 textures (decided, see V8).
+- Diagnostics: glTFast reports through a `ConsoleLogger` (missing shaders, unsupported images; Logo600SE_V3 shows
+  three informational notes about the optional Blender extensions `KHR_materials_specular`, `_anisotropy`, `_ior`).
+  Every load logs one line (time per step, nodes, meshes, vertices, triangles, materials, textures with their GPU
+  memory and formats, 16-bit textures by name, memory allocated) and an error if objects have no usable shader
+  (magenta). Command line flag `-helicopter-pack-stats`: every 20 s the render counters, frame time and memory with
+  the shown helicopter (scene model or pack, VR or not) - for the measurements on the VR PC; batches and draw calls
+  are only counted by development players.
 - The physics thread only receives numbers (parameters, positions); no Unity object is passed to it.
 - Editor import of `.glb` assets: UnityGLTF (editor importer of the scene helicopters) makes itself an override-only
   importer as soon as glTFast is installed, and glTFast would take over every `.glb` (new importer, new sub-asset ids,
@@ -587,11 +602,11 @@ parity.
   pack's `posLH`, and with the exported geometry the rotor empties sit on their container origins within 0.0002 mm
   although the user set has an outdated `posLH`.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
-  `HelicopterPackSlot`, `HelicopterPackChannel`, `HelicopterAnimator`, `Helicopter_Main_Packs` – the pack part of
-  `Helicopter_Main`), development menu
+  `HelicopterPackSlot`, `HelicopterPackChannel`, `HelicopterAnimator`, `HelicopterPackDiagnostics`,
+  `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
   load it next to the scene model in Play Mode, V1 report, V3 report incl. blur meshes and the objects the scene
-  model hides).
+  model hides, glTFast variant materials).
 
 ## 10 Distribution and repositories
 
@@ -643,9 +658,9 @@ parity.
 | V5 | Transparency and sorting of canopy, blades and blur | Unity |
 | V6 | Pilot skinning with 4 influences (OH-6) | exported, look in Unity |
 | V7 | Bezier wires and antennas arrive as meshes | done (Blender re-import) |
-| V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | Unity |
-| V10 | glTFast shaders survive shader stripping in a player build | Unity |
-| V11 | The 16-bit PNG `Scorpion_001.png` loads (convert to 8 bit when baking) | Unity |
+| V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | load time and memory done 2026-12-20 (IL2CPP release player, RTX 2000 Ada over Remote Desktop, which caps the frame rate at ~32 fps): pack loaded in 2.43 s (glTF 2.28 s incl. mipmaps, sounds 0.12 s, compatibility hierarchy 0.03 s, editor 1.62 s), one frame of 235 ms during the load. 20 textures, uncompressed ARGB32 at their Blender size (canopy 5462²) with mipmaps: 646 MB on the GPU (scene model: 12 DXT1/DXT5 textures ≤ 2048, 20 MB); texture memory of the player 515 MB with the scene model, 1312 MB with the pack (the scene model's textures stay loaded, plus the setup canopy). Same player, scene model → pack: SetPass calls 87 → 92, triangles 1.17 M → 1.18 M, vertices 0.95 M → 1.09 M. Decided: KTX2 / Basis Universal textures in the pack (next step). VR draw calls: on the VR PC with `-helicopter-pack-stats` (a development player also counts batches and draw calls) |
+| V10 | glTFast shaders survive shader stripping in a player build | done 2026-12-20: without measures the player contains no glTFast shader - `Shader.Find` fails, 127 objects of the pack get no material and render magenta; with the placeholder material (chapter 9) the pack renders as in the editor. Build with *Strict Shader Variant Matching* (only for the test): no missing glTF variant. Side finding, independent of the packs: `Custom/ground` (`_MAIN_LIGHT_SHADOWS_CASCADE`) and `UnityGLTF/PBRGraphDither` (pass 1) miss variants that the player silently replaces |
+| V11 | The 16-bit PNG `Scorpion_001.png` loads (convert to 8 bit when baking) | done 2026-12-20: glTFast decodes it (1707×1602, normal map of the motor material `Messing_Motor`) to ARGB32 in the editor and in the player, without a message; no conversion needed |
 
 ## 13 Decisions and open questions
 
@@ -673,8 +688,8 @@ exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`)
    of the Unity lights/audio positions into the `.blend` follow with the loader.
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
    **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio, strike
-   boxes, setups with canopy textures (V2), animations with mirrored channels (V4, V9) and the parameters of the pack
-   (chapter 7) done (chapter 9).
+   boxes, setups with canopy textures (V2), animations with mirrored channels (V4, V9), the parameters of the pack
+   (chapter 7) and the player build checks (V8, V10, V11) done (chapter 9); next: KTX2 textures.
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
 5. Repositories, releases, catalog, first-start download.
 6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).
