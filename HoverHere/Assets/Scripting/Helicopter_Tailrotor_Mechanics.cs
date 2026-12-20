@@ -71,6 +71,7 @@ namespace Helicopter_Tailrotor_Mechanics
         private Matrix4x4 Ay_LR_Omega;
 
         int ab = 0; // to avoid flickering while reading the values from this thread by the main routine two memory blocks are reserved for the result. While one is filled, the other can be read.
+        readonly bool[] bank_written = new bool[2]; // a block the kinematics has not written yet holds no pose (zero position and rotation)
 
         public readonly float[] servo_sigma = new float[1]; // [rad] // for servo sound
         #endregion
@@ -210,7 +211,7 @@ namespace Helicopter_Tailrotor_Mechanics
                     //  UnityEngine.Debug.Log("blade alpha: " + tailrotor_mechanics.limb_rotating[i].calculated.beta * Mathf.Rad2Deg);
                     //#endif
                 }
-
+                bank_written[ab] = true;
             }
         }
 
@@ -259,6 +260,10 @@ namespace Helicopter_Tailrotor_Mechanics
                 // ##################################################################################
                 // stationary objects (nonrotating)
                 int ab_inverted = ab == 0 ? 1 : 0; // a => memory block 0,  b => memory block 1 
+                if (!bank_written[ab_inverted])
+                    ab_inverted = ab; // the first poses (e.g. of the reset, on the main thread) are only in the block written last
+                if (!bank_written[ab_inverted])
+                    return; // no kinematics yet: the parts keep their pose
 
                 servoarm_BA.copy(ab_inverted);
                 rod_CB.copy(ab_inverted);

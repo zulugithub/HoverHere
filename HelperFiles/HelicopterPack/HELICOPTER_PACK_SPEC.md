@@ -619,7 +619,12 @@ has reached parity.
   works at runtime.
 - Mechanics: with a pack, the mechanics scripts and the native physics read the kinematics XML of the pack (manifest
   `mechanics` of the group) instead of `Resources/<Name>_*_mechanics`. The native physics is set up again after a
-  pack is applied or restored; this resets the motor state like a helicopter change.
+  pack is applied or restored; this resets the motor state like a helicopter change. Until the first kinematics the
+  parts keep their pose (pack: the Blender rest pose) instead of the empty pose buffers (all parts at the rotor
+  origin); mechanics objects created by a load get the current kinematics when they are attached, not only with the
+  next physics step. Recorded per frame (switch off/on, reloads of scene model and pack): no frame with a part at
+  the origin; the scene model's parts, stored at the origin in `Main.unity`, can still show it in the first frames
+  after the game starts, before the physics exists.
 - Setups: the `T` key cycles through the setups of the manifest and shows their objects
   (`LoadedHelicopterPack.Show_Setup`, through `HelicopterPackSlot.Apply_Setup` together with the textures, 5.4); no
   setup prefab of the scene model is instantiated. Tested with Logo600SE_V3, recorded per frame: 002 → 003 (other

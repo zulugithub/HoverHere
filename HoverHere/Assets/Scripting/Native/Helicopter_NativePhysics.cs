@@ -117,12 +117,19 @@ namespace Helisimulator
 
         /// <summary>
         /// The 3D rotor mechanics objects of Helicopter_Main. While they are attached the servos, linkages, swashplate, drivers and blades are
-        /// moved with the kinematics of the native library (the C# Calculate() of these objects is not called in native mode).
+        /// moved with the kinematics of the native library (the C# Calculate() of these objects is not called in native mode). Newly attached
+        /// objects (the helicopter was loaded again) get the current kinematics at once, not only with the next step.
         /// </summary>
         public void AttachMechanics(MainrotorMechanics main, TailrotorMechanics tail)
         {
-            mainMechanics = main;
-            tailMechanics = tail;
+            lock (sync)
+            {
+                bool changed = main != mainMechanics || tail != tailMechanics;
+                mainMechanics = main;
+                tailMechanics = tail;
+                if (changed && ready)
+                    ApplyMechanics();
+            }
         }
 
         /// <summary>

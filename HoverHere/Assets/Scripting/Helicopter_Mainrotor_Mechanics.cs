@@ -75,6 +75,7 @@ namespace Helicopter_Mainrotor_Mechanics
         private Matrix4x4 Ay_LR_Omega;
 
         int ab = 0; // to avoid flickering while reading the values from this thread by the main routine two memory blocks are reserved for the result. While one is filled, the other can be read.
+        readonly bool[] bank_written = new bool[2]; // a block the kinematics has not written yet holds no pose (zero position and rotation)
 
         //public readonly float[] sound_volume_servo = new float[4];
         //public readonly float[] sound_pitch_servo = new float[4];
@@ -244,6 +245,7 @@ namespace Helicopter_Mainrotor_Mechanics
                                             Helper.ConvertRightHandedToLeftHandedVector(mainrotor_mechanics.driver_rotating[i].calculated.r_HiO_O - mainrotor_mechanics.driver_rotating[i].calculated.r_GiO_O));
 
                 }
+                bank_written[ab] = true;
             }
         }
 
@@ -300,6 +302,10 @@ namespace Helicopter_Mainrotor_Mechanics
                 // ##################################################################################
                 // stationary objects (nonrotating)
                 int ab_inverted = ab == 0 ? 1 : 0; // a => memory block 0,  b => memory block 1 
+                if (!bank_written[ab_inverted])
+                    ab_inverted = ab; // the first poses (e.g. of the reset, on the main thread) are only in the block written last
+                if (!bank_written[ab_inverted])
+                    return; // no kinematics yet: the parts keep their pose
 
                 swashpalte_stationary.copy(ab_inverted);
 
