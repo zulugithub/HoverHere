@@ -20,7 +20,7 @@
 bl_info = {
     "name": "HoverHere Helicopter Pack",
     "author": "Zulu",
-    "version": (0, 3, 0),
+    "version": (0, 4, 0),
     "blender": (4, 2, 0),
     "location": "File > Export > HoverHere Pack, View3D > Sidebar > HoverHere",
     "description": "Export a helicopter as HoverHere runtime pack (glTF + manifest + parameter files)",
@@ -29,7 +29,7 @@ bl_info = {
 
 import bpy  # noqa: E402
 
-from . import hh_common, hh_gltf, hh_manifest, hh_material_switch, hh_mechanics, hh_pack, hh_params, hh_scan  # noqa: E402,F401
+from . import hh_common, hh_gltf, hh_ktx2, hh_manifest, hh_material_switch, hh_mechanics, hh_pack, hh_params, hh_scan  # noqa: E402,F401
 
 export_pack = hh_pack.export_pack
 
@@ -57,12 +57,15 @@ class HOVERHERE_OT_pack_export(bpy.types.Operator):
 
     directory: bpy.props.StringProperty(name="Pack Folder", subtype='DIR_PATH', default='',
                                         description="Empty: <repository>/004_Pack/<helicopter>")
+    textures: bpy.props.EnumProperty(name="Textures", default='KTX2',
+                                     items=(('KTX2', "KTX2", "KTX2 / Basis Universal, compressed in the game (needs the KTX-Software tool ktx)"),
+                                            ('ORIGINAL', "PNG / JPEG", "The images as Blender exports them, uncompressed in the game")))
 
     def execute(self, context):
         if not bpy.data.filepath:
             self.report({'ERROR'}, "Save the .blend file first")
             return {'CANCELLED'}
-        result = hh_pack.export_pack(bpy.path.abspath(self.directory) if self.directory else None)
+        result = hh_pack.export_pack(bpy.path.abspath(self.directory) if self.directory else None, textures=self.textures.lower())
         print(result.report())
         if result.failed:
             self.report({'ERROR'}, "Pack export failed - details in the system console")
@@ -121,6 +124,7 @@ class HOVERHERE_PT_pack(bpy.types.Panel):
         col = self.layout.column(align=True)
         col.label(text="Helicopter: %s" % (hh_common.helicopter_id() or "(save the file)"))
         col.label(text="Scale: %g (scene property hh_scale)" % float(context.scene.get('hh_scale', 1.0)))
+        col.label(text="Textures: KTX2" if hh_ktx2.find_tool() else "Textures: PNG/JPEG (KTX-Software tool ktx missing)")
         col.separator()
         col.operator(HOVERHERE_OT_pack_scan.bl_idname, icon='VIEWZOOM')
         col.operator(HOVERHERE_OT_pack_export.bl_idname, icon='EXPORT')

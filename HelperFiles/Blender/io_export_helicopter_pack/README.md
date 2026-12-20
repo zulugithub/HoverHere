@@ -14,7 +14,7 @@ The add-on adds *File > Export > HoverHere Pack* and the sidebar tab *HoverHere*
 | Button | What it does |
 |---|---|
 | Check Helicopter | Read-only scan; the report is printed to the system console (*Window > Toggle System Console*) |
-| Export HoverHere Pack | Writes the pack to `<repository>/004_Pack/<helicopter>/` |
+| Export HoverHere Pack | Writes the pack to `<repository>/004_Pack/<helicopter>/` (textures as KTX2, see below) |
 | Procedural / Baked | Switches all materials with `HH_Procedural` / `HH_Baked` nodes |
 | Update Mechanics Frames | Recomputes the `MR_`/`TR_Empty_Axes_*` empties from the mechanics points (changes the scene) |
 
@@ -22,11 +22,35 @@ The add-on adds *File > Export > HoverHere Pack* and the sidebar tab *HoverHere*
 
 ```
 blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/run_hh_pack.py -- report
-blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/run_hh_pack.py -- export [--out <folder>]
+blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/run_hh_pack.py -- export [--out <folder>] [--textures ktx2|original]
 blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/hh_material_switch.py -- baked|procedural|toggle|report [--save]
 ```
 
 The exit code is 1 if the scan found errors or the export failed.
+
+## KTX2 textures
+
+By default the pack textures are written as KTX2 / Basis Universal (`hh_ktx2.py`): the images of the GLB (glTF extension
+`KHR_texture_basisu`, required) and the setup textures (`setups/nnn/*.ktx2`). The game transcodes them to GPU block
+compression (desktop: RGB → DXT1/BC1, RGBA → BC7) instead of keeping them as uncompressed RGBA - Logo600SE_V3: 58 MB
+instead of 646 MB on the GPU.
+
+- Tool: `ktx` of [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.3 or newer (Windows installer
+  `KTX-Software-<version>-Windows-x64.exe`). Found through the environment variable `HH_KTX` (the executable or its
+  folder), `PATH` or `C:\Program Files\KTX-Software\bin`. The sidebar panel shows whether it was found. Without it the
+  export writes PNG/JPEG with a warning; `--textures original` (headless) or the operator option *Textures* do that on
+  purpose.
+- Encoding: UASTC (quality 2, RDO λ 1.0 colour / 0.5 data) + Zstandard 18, full mip chain, every file checked with
+  `ktx validate --gltf-basisu`. Colour maps (base colour, emissive) sRGB, all others linear; RGB, or RGBA for a base
+  colour with alpha on a transparent material (setup colour maps: a transparent canopy material of the slot), red only
+  for a standalone occlusion map. Sizes are resampled to a multiple of 4 (5462² → 5464²); 16-bit PNGs become 8 bit.
+- Byte-identical images used the same way are stored once (Blender writes an image once per datablock); an image used
+  as colour and as data is stored twice.
+- Logo600SE_V3: 21 files in about 2 minutes, GLB 32.9 → 22.5 MB.
+
+KTX2 keeps the glTF orientation (top row first); glTFast shows such textures through a flipped texture transform. Setup
+textures and GLB images must therefore be of the same kind - export the whole pack again instead of exchanging single
+files.
 
 ## Repository layout the exporter expects
 

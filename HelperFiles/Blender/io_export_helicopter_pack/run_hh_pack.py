@@ -15,9 +15,10 @@
 ## Headless entry of the HoverHere pack exporter (the add-on does not have to be installed):
 ##
 ##   blender -b <helicopter>.blend -P run_hh_pack.py -- report
-##   blender -b <helicopter>.blend -P run_hh_pack.py -- export [--out <pack folder>]
+##   blender -b <helicopter>.blend -P run_hh_pack.py -- export [--out <pack folder>] [--textures ktx2|original]
 ##
-## "report" only reads the scene. "export" writes the pack; the .blend is never saved.
+## "report" only reads the scene. "export" writes the pack; the .blend is never saved. Textures: KTX2 by default (needs the
+## KTX-Software tool ktx, see README.md), original = the PNG/JPEG images as Blender exports them.
 
 import os
 import sys
@@ -31,12 +32,16 @@ def main(argv):
     args = argv[argv.index('--') + 1:] if '--' in argv else []
     command = args[0] if args else 'report'
     out = args[args.index('--out') + 1] if '--out' in args else None
+    textures = args[args.index('--textures') + 1] if '--textures' in args else 'ktx2'
     if command == 'report':
         scan = pack.hh_scan.Scan()
         print(scan.report())
         return 1 if scan.issues.has_errors else 0
     if command == 'export':
-        result = pack.export_pack(out)
+        if textures not in pack.hh_pack.TEXTURE_FORMATS:
+            print("unknown --textures %r (%s)" % (textures, ', '.join(pack.hh_pack.TEXTURE_FORMATS)))
+            return 2
+        result = pack.export_pack(out, textures=textures)
         print(result.report())
         return 1 if result.failed else 0
     print("unknown command %r (report, export)" % command)

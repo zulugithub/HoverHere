@@ -21,9 +21,10 @@ import xml.etree.ElementTree as ET
 
 import bpy
 
-from . import hh_gltf, hh_manifest, hh_params, hh_scan
+from . import hh_gltf, hh_ktx2, hh_manifest, hh_params, hh_scan
 
 AUDIO_EXTENSIONS = ('.wav', '.ogg')
+TEXTURE_FORMATS = ('ktx2', 'original')
 
 
 class Result:
@@ -78,7 +79,10 @@ def _prepare_folder(folder, pack_id):
     os.makedirs(folder, exist_ok=True)
 
 
-def export_pack(folder=None):
+def export_pack(folder=None, textures='ktx2'):
+    """textures: 'ktx2' (KTX2 / Basis Universal, needs the KTX-Software tool; PNG/JPEG with a warning without it) or 'original'."""
+    if textures not in TEXTURE_FORMATS:
+        raise ValueError('textures must be one of %s' % ', '.join(TEXTURE_FORMATS))
     scan = hh_scan.Scan()
     if not scan.id or not scan.repo:
         r = Result(scan, None)
@@ -89,12 +93,26 @@ def export_pack(folder=None):
     if scan.issues.has_errors:
         r.fail('the scan found errors - nothing was written')
         return r
+    encoder = None
+    if textures == 'ktx2':
+        tool, reason = hh_ktx2.check_tool()
+        if tool:
+            encoder = hh_ktx2.Encoder(tool)
+        else:
+            r.note('WARNING textures stay PNG/JPEG (uncompressed in the game): %s' % reason)
     try:
         _prepare_folder(folder, scan.id)
     except RuntimeError as e:
         r.fail(str(e))
         return r
+    try:
+        _write_pack(scan, folder, r, encoder)
+    except RuntimeError as e:  # KTX2 encoding
+        r.fail(str(e))
+    return r
 
+
+def _write_pack(scan, folder, r, encoder):
     def write(rel, text):
         with open(os.path.join(folder, rel), 'w', encoding='utf-8', newline='\n') as f:
             f.write(text)
@@ -139,12 +157,7 @@ def export_pack(folder=None):
         r.note('WARNING no %s_information_file.xml in 005_Parameter - name/author/version are empty' % scan.id)
     info['license'] = 'CC-BY-NC-4.0' if os.path.exists(os.path.join(scan.repo, 'LICENSE.txt')) else ''
 
-    # setup textures, audio, licence
-    for nnn, found in scan.setup_textures.items():
-        for slot, map_kind, fname in found:
-            rel = 'setups/%s/%s' % (nnn, fname)
-            copy(os.path.join(scan.blend_dir, fname), rel)
-            files['setup_textures'].setdefault(nnn, []).append((slot, map_kind, rel))
+    # audio, licence
     audio_dir = os.path.join(scan.repo, '003_Audio')
     if os.path.isdir(audio_dir):
         for n in sorted(os.listdir(audio_dir)):
@@ -161,12 +174,41 @@ def export_pack(folder=None):
         r.note('INFO    glTF options unknown to this Blender (ignored): %s' % ', '.join(unknown))
     for anim, count in hh_gltf.dedupe_animation_channels(glb_path).items():
         r.note('INFO    animation %s: %d duplicate channel(s) removed (action stashed twice in the NLA)' % (anim, count))
+    if encoder:
+        r.messages += hh_ktx2.convert_glb(glb_path, encoder)
     r.files.append(files['model'])
     r.glb = hh_gltf.summary(hh_gltf.read_glb_json(glb_path))
 
+    # setup textures; as KTX2 the colour maps keep their alpha only for a slot with a transparent canopy material (like the GLB images)
+    alpha_slots = set()
+    if encoder:
+        modes = {m.get('name'): m.get('alphaMode', 'OPAQUE') for m in hh_gltf.read_glb_json(glb_path).get('materials', [])}
+        alpha_slots = {slot for slot, names in scan.canopy_materials.items() if any(modes.get(n, 'OPAQUE') != 'OPAQUE' for n in names)}
+    for nnn, found in scan.setup_textures.items():
+        for slot, map_kind, fname in found:
+            src = os.path.join(scan.blend_dir, fname)
+            if encoder:
+                rel = 'setups/%s/%s.ktx2' % (nnn, os.path.splitext(fname)[0])
+                os.makedirs(os.path.dirname(os.path.join(folder, rel)), exist_ok=True)
+                if map_kind == 'color':
+                    transfer, channels = 'srgb', None if slot in alpha_slots else 3
+                else:
+                    transfer, channels = 'linear', 1 if map_kind == 'ao' else 3
+                encoder.encode_file(src, os.path.join(folder, rel), transfer, channels)
+                r.files.append(rel)
+            else:
+                rel = 'setups/%s/%s' % (nnn, fname)
+                copy(src, rel)
+            files['setup_textures'].setdefault(nnn, []).append((slot, map_kind, rel))
+    if encoder:
+        r.messages += encoder.lines
+        r.note('KTX2    %d file(s) encoded in %.0f s: %s -> %s bytes' % (
+            len(encoder.lines), encoder.seconds, '{:,}'.format(encoder.bytes_in), '{:,}'.format(encoder.bytes_out)))
+
     # manifest and cross-check with the GLB
-    generator = 'HoverHere pack exporter %s, Blender %s, %s' % (
-        '.'.join(str(v) for v in _addon_version()), bpy.app.version_string, datetime.date.today().isoformat())
+    generator = 'HoverHere pack exporter %s, Blender %s, %s, textures %s' % (
+        '.'.join(str(v) for v in _addon_version()), bpy.app.version_string, datetime.date.today().isoformat(),
+        'KTX2' if encoder else 'PNG/JPEG')
     write(scan.id + '_pack.xml', hh_manifest.manifest_xml(scan, files, info, generator))
     nodes = set(r.glb['nodes'])
     missing = sorted(hh_manifest.referenced_nodes(scan) - nodes)
@@ -178,7 +220,6 @@ def export_pack(folder=None):
         r.fail('clips missing in the GLB: %s' % ', '.join(sorted(clips - animations)))
     if animations - clips:
         r.note('INFO    animations in the GLB that no channel uses: %s' % ', '.join(sorted(animations - clips)))
-    return r
 
 
 def _addon_version():
