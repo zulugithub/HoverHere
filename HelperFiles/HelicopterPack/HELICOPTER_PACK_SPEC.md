@@ -1,9 +1,10 @@
 # HoverHere Helicopter Pack – Specification
 
 Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
-switch (chapter 5.7), the Blender exporter (chapter 8) and the first parts of the Unity loader (chapter 9: loading,
-compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures, animations
-with mirrored channels, parameters from the pack, player build checks).
+switch (chapter 5.7), the Blender exporter (chapter 8, KTX2 textures) and the first parts of the Unity loader (chapter 9:
+loading, compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures,
+animations with mirrored channels, parameters from the pack, player build checks, KTX2 textures, release of unselected
+packs).
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -47,13 +48,13 @@ Non-goals (for now)
 ```
 Logo600SE_V3/
   Logo600SE_V3_pack.xml                       manifest (generated)
-  Logo600SE_V3.glb                            geometry, materials, embedded textures, animations, lights, anchors (generated)
+  Logo600SE_V3.glb                            geometry, materials, embedded KTX2 textures, animations, lights, anchors (generated)
   Logo600SE_V3_parameter_file.xml             hand-tuned physics overlays, copied from 005_Parameter
   Logo600SE_V3_parameter_file_12S_Setup.xml   (the manifest marks <id>_parameter_file.xml as default)
   Logo600SE_V3_geometry_parameter.xml         rotor positions/orientations from Blender (generated)
   Logo600SE_V3_mainrotor_mechanics.xml        kinematics (generated, if the .blend has mechanics)
   Logo600SE_V3_tailrotor_mechanics.xml        kinematics (generated, if the .blend has mechanics)
-  setups/000/Logo600SE_V3_Canopy_000_A.png    per-setup swap textures, loaded when the setup is selected
+  setups/000/Logo600SE_V3_Canopy_000_A.ktx2   per-setup swap textures, loaded when the setup is selected (.png without KTX2)
   audio/Logo600SE_V3_motor.ogg                sounds from 003_Audio (wav or ogg)
   Logo600SE_V3_preview_image.jpg              from 005_Parameter
   LICENSE.txt
@@ -246,13 +247,17 @@ with `.gamma`, so the transfer writes the scene colour linearised.
   `hh_gear_fixed_lowered` (replaces the Animator parameter `Wheel_Only_Allowed_Lowered`).
 - Canopy texture swap: materials named `Canopy_A` … `Canopy_F` (a Blender suffix `.001` is ignored), also on rotors,
   get the files `setups/nnn/<Name>_Canopy_nnn_X.png`, `_Canopy_Roughness_nnn_X`, `_Canopy_Metallic_nnn_X`,
-  `_Canopy_AO_nnn_X` (today's names). A missing file keeps the texture embedded in the GLB. This also replaces the
-  EC135 / AH56 special case in `Load_Helicopter_Different_Setups`. **[V2]**
+  `_Canopy_AO_nnn_X` (today's names next to the `.blend`; the exporter writes them as `.ktx2`, chapter 8). A missing
+  file keeps the texture embedded in the GLB. This also replaces the EC135 / AH56 special case in
+  `Load_Helicopter_Different_Setups`. **[V2]**
 - Setup-specific objects with their own material (e.g. `Canopy_NEW` in setup 003) carry their textures in the GLB.
 - Loader: the manifest lists the canopy materials with their slot (`<canopy_materials>`). When a setup is selected
-  its files are read asynchronously (`UnityWebRequestTexture`, decoded off the main thread, with mipmaps; `color` in
-  sRGB, `ao` linear) and, once all are loaded, put into `baseColorTexture` / `occlusionTexture` of the glTFast
-  materials; until then the previous setup's textures stay, and a quicker `T` press drops the older request. A slot
+  its files are read asynchronously (`.ktx2`: KTX for Unity, transcoded in a job with the file's mip chain; `.png`:
+  `UnityWebRequestTexture`, decoded off the main thread, with mipmaps; `color` in sRGB, `ao` linear) and, once all
+  are loaded, put into `baseColorTexture` / `occlusionTexture` of the glTFast materials; until then the previous
+  setup's textures stay, and a quicker `T` press drops the older request. KTX2 files keep the glTF orientation (top
+  row first), which glTFast shows through a flipped texture transform of the material: setup files and GLB images must
+  be of the same kind (a mix is reported once, the texture would be upside down). A slot
   without a file in the selected setup shows the embedded texture again; a slot without a material in the pack is
   skipped (setup 003 `B`: its canopy `Canopy_NEW` has its own material). Roughness and metallic maps are not applied
   yet (glTF keeps both in one texture, G = roughness, B = metallic; a warning is logged once); no Logo600SE_V3 setup
@@ -429,7 +434,7 @@ XML, like the existing `*_information_file.xml`. Excerpt of the generated `Logo6
     <setup id="000" collection="SETUP_000_EXPORT">
       <root>Canopy</root> …
       <channel>gear_left_1</channel> <channel>gear_right_1</channel>
-      <texture slot="A" map="color">setups/000/Logo600SE_V3_Canopy_000_A.png</texture>
+      <texture slot="A" map="color">setups/000/Logo600SE_V3_Canopy_000_A.ktx2</texture>
     </setup>
     …
   </setups>
@@ -488,17 +493,18 @@ Objects that are in no setup and no channel are always visible; setup objects ar
 
 ## 8 Exporter (Blender)
 
-Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.3.0: low-rpm tag collections, transition speeds
-`hh_speed` / `hh_speed_reverse`; usage in its `README.md`); the old exporters stay until the new path has reached
-parity.
+Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.4.0: KTX2 textures; 0.3.0: low-rpm tag collections,
+transition speeds `hh_speed` / `hh_speed_reverse`; usage in its `README.md`); the old exporters stay until the new path
+has reached parity.
 
 | File | Content |
 |---|---|
-| `__init__.py` | add-on: File > Export > HoverHere Pack, sidebar panel "HoverHere" (Check Helicopter, Export, Procedural / Baked, Update Mechanics Frames) |
-| `run_hh_pack.py` | headless: `blender -b <file>.blend -P run_hh_pack.py -- report` or `-- export [--out <dir>]` |
+| `__init__.py` | add-on: File > Export > HoverHere Pack (option *Textures*: KTX2 / PNG-JPEG), sidebar panel "HoverHere" (Check Helicopter, Export, Procedural / Baked, Update Mechanics Frames; shows whether the KTX tool is found) |
+| `run_hh_pack.py` | headless: `blender -b <file>.blend -P run_hh_pack.py -- report` or `-- export [--out <dir>] [--textures ktx2\|original]` |
 | `hh_scan.py` | read-only scan: groups, setups, channels, clips, anchors, materials, paths, skinning, report |
 | `hh_mechanics.py`, `hh_params.py` | kinematics XML, geometry XML, comparison with the parameter files |
 | `hh_gltf.py`, `hh_manifest.py`, `hh_pack.py` | GLB export and check, manifest, pack folder |
+| `hh_ktx2.py` | KTX2 / Basis Universal encoding of the GLB images and the setup textures (tool `ktx` of KTX-Software) |
 | `hh_material_switch.py`, `hh_common.py` | procedural/baked switch, names and conversions |
 
 - Output: the pack folder (default `<repository>/004_Pack/<Name>/`, configurable), not the Unity project. A previous
@@ -506,8 +512,40 @@ parity.
 - glTF settings: GLB, +Y up, apply modifiers, custom properties (extras), punctual lights, materials, images in their
   original format, animations as actions merged by action name (per armature, `export_anim_single_armature` off,
   slid to frame 0), skins with 4 influences, no cameras, no tangents (they produced validator errors on degenerate
-  UVs; glTFast computes them), no compression yet (decided: KTX2 / Basis Universal textures as the next step, V8;
-  later meshopt).
+  UVs; glTFast computes them), no mesh compression (later meshopt).
+- Textures (V8, decided 2026-12-20): after the glTF export the images of the GLB are replaced by KTX2 / Basis
+  Universal images (`KHR_texture_basisu` in `extensionsUsed` and `extensionsRequired`, no PNG fallback) and the setup
+  textures are written as `.ktx2`. Tool: `ktx` of KTX-Software ≥ 4.3 (environment variable `HH_KTX`, `PATH` or
+  `C:\Program Files\KTX-Software\bin`); without it the pack keeps PNG/JPEG and the report warns. Encoding: UASTC
+  (quality 2, RDO λ 1.0 for colour, 0.5 for data) with Zstandard 18 and a full mip chain; every file passes
+  `ktx validate --gltf-basisu`. The texture type follows the use (rules of `KHR_texture_basisu`): base colour and
+  emissive sRGB (BT.709), all other maps linear (primaries unspecified); RGB, RGBA only for a base colour with alpha on
+  a non-opaque material (setup colour maps: on a non-opaque canopy material of the slot), red only for a standalone
+  occlusion map. Sizes are resampled to a multiple of 4 (5462² → 5464²), 16-bit images are stored with 8 bits.
+  Byte-identical images used the same way become one image (Blender writes one image per datablock, copies
+  included); an image used as colour and as data is stored twice; a texture used both ways is split.
+- No permanent change of the scene, the file is not saved. Temporary during the export: a collection that holds all
+  exported objects (so hidden collections need no unhiding), local copies of collection instances, detached actions
+  of objects outside channels, the baked material look.
+- After the export the GLB is checked against the manifest (every referenced node and clip exists), duplicate
+  animation channels are removed and the report lists all files.
+- Validation, reported in the console and the operator report:
+  - error: two actions of the same clip kind in one channel; a missing origin empty, mechanics point or library; a
+    material with only one of `HH_Procedural` / `HH_Baked`, or an `HH_Baked` that is no Principled BSDF;
+  - warning: unrecognised `*EXPORT*` collection names; procedural material nodes; more than 4 bone influences;
+    mechanics origin ≠ rotor empty (> 0.1 mm) or axes empties ≠ points; geometry ≠ parameter files; actions stashed
+    twice; pilot clips that are not on the pilot armature; missing textures; absolute paths or paths leaving the
+    repository (links into `HoverHere-Heli-Common` are allowed, Blender's own asset libraries are ignored);
+  - info: packed images (licence check), actions that are not exported, collection instances.
+- Test results 2026-12-19 (Blender 5.3.1): `Logo600SE_V3` → 15 files, 32 MB GLB in 3 s; `OH-6` (hh_scale 0.2) →
+  26 MB GLB with pilot, doors and 8 clips. Khronos glTF Validator 2.0.0-dev.3.10: 0 errors for both (warnings: normal
+  maps without tangents, skinned meshes below their armature, the 16-bit PNG `Scorpion_001.png`). Re-import into an
+  empty Blender: all 175 objects of Logo600SE_V3, world positions within 1 µm, orientations of rotor empties and
+  mechanics axes exact, NexusXR at the place of its instance.
+- KTX2 test 2026-12-20 (add-on 0.4.0, KTX-Software 4.4.2): `Logo600SE_V3` → 20 GLB images become 16 KTX2 images (5
+  identical copies stored once, the JPEG `Zahnrad` used as colour and normal map stored twice), plus 5 setup textures;
+  21 files encoded in about 2 minutes (export 128 s in total), GLB 32.9 → 22.5 MB. glTF Validator: 0 errors (it does
+  not know `KHR_texture_basisu` and warns about `image/ktx2`).
 - No permanent change of the scene, the file is not saved. Temporary during the export: a collection that holds all
   exported objects (so hidden collections need no unhiding), local copies of collection instances, detached actions
   of objects outside channels, the baked material look.
@@ -536,12 +574,23 @@ parity.
   applies the setup and loads the parameters (chapter 7).
 - glTFast finds its shaders with `Shader.Find` while it loads a pack, and a player only contains the shaders and
   keyword variants that assets of the build use. Placeholder materials in `Resources/HelicopterPack/glTFast_Variants`
-  (one per glTFast shader, keyword set and render queue of the packs shown; Logo600SE_V3 needs one:
-  `glTF-pbrMetallicRoughness`, opaque, no keywords) keep them in the build. Development menu *Update glTFast Variant
-  Materials From Shown Packs* (Play Mode, pack shown, all setups are inactive children and count) adds the
-  placeholders of a pack with new material types (e.g. glass, alpha) and keeps the existing ones. **[V10]**
-- Textures get mipmaps (`ImportSettings.GenerateMipMaps`; the exporter's samplers ask for trilinear filtering);
-  they stay uncompressed at their Blender size until the packs carry KTX2 textures (decided, see V8).
+  (one per glTFast shader, keyword set and render queue of the packs shown, plus the keyword sets of the low-rpm
+  dither copies the rotor blur makes of pack materials) keep them in the build. Logo600SE_V3 needs three:
+  `glTF-pbrMetallicRoughness` opaque without keywords and with `_TEXTURE_TRANSFORM` (KTX2 textures, see below), and
+  `UnityGLTF/PBRGraphDither` with `_TEXTURE_TRANSFORM_ON`. Development menu *Update glTFast Variant Materials From
+  Shown Packs* (Play Mode, pack shown, all setups are inactive children and count) adds the placeholders of a pack
+  with new material types (e.g. glass, alpha) and keeps the existing ones; a placeholder is a copy of the shown
+  material without textures (a saved material takes its keywords from the toggle properties behind them). Creating
+  assets in Play Mode reloads the scene materials the game fills at runtime (sky and ground turn grey until Play Mode
+  is started again). **[V10]**
+- Textures: the pack's KTX2 images (chapter 8) are decoded by glTFast with the package *KTX for Unity*
+  (`com.unity.cloud.ktx`; transcoded in a job, mip chain from the file). Desktop formats: RGB → DXT1 (BC1, the format
+  of the scene model's textures), RGBA → BC7; the package chooses by memory. KTX2 images keep the glTF orientation
+  (top row first): glTFast shows them through a flipped texture transform (`_TEXTURE_TRANSFORM`, scale y −1), and
+  everything that copies pack textures keeps that transform - the rotor blur materials (`_BaseMap_ST`) and the
+  low-rpm dither copies (`_TEXTURE_TRANSFORM_ON` with its toggle property). PNG/JPEG images of older packs still load
+  (mipmaps through `ImportSettings.GenerateMipMaps`, uncompressed). The project uses the gamma colour space, so
+  textures are reported as `UNorm` and sampled without sRGB conversion, for PNG and KTX2 alike.
 - Diagnostics: glTFast reports through a `ConsoleLogger` (missing shaders, unsupported images; Logo600SE_V3 shows
   three informational notes about the optional Blender extensions `KHR_materials_specular`, `_anisotropy`, `_ior`).
   Every load logs one line (time per step, nodes, meshes, vertices, triangles, materials, textures with their GPU
@@ -559,8 +608,12 @@ parity.
   path exists. On: when a helicopter that has a pack (`HelicopterPackLocator`: downloaded before `StreamingAssets`)
   is loaded, its pack is loaded asynchronously (the scene model is shown meanwhile), put into the compatibility
   hierarchy (5.2) and the helicopter is loaded again, the same sequence as the helicopter selection (`H` key). A pack
-  that cannot be loaded or applied is reported and the scene model is used until the switch is changed. Off: the
-  scene models get their geometry back and the packs are released. The switch also works at runtime.
+  that cannot be loaded or applied is reported and the scene model is used until the switch is changed. Only the
+  selected helicopter keeps its pack: selecting another helicopter gives the previous one its scene geometry back and
+  releases its pack (meshes, materials, textures, sounds); selecting it again loads the pack again (tested by
+  releasing the Logo's pack as for another selection: no pack texture left, the scene model complete, the pack back
+  after the next load). Off: the scene models get their geometry back and the packs are released. The switch also
+  works at runtime.
 - Mechanics: with a pack, the mechanics scripts and the native physics read the kinematics XML of the pack (manifest
   `mechanics` of the group) instead of `Resources/<Name>_*_mechanics`. The native physics is set up again after a
   pack is applied or restored; this resets the motor state like a helicopter change.
@@ -582,10 +635,10 @@ parity.
   Tested with a test pack whose box empties were computed from the scene boxes: corners equal within 0.000 mm while
   the rotors turn, an obstacle in the rotor disk ends the flight, the scene boxes are on again after switching off.
 - Canopy textures: after the setup objects the slot applies the setup's textures (5.4). In the editor the largest
-  frame of a `T` press is 70–108 ms (38 ms without switching; the PNG files are decoded off the main thread, the
-  upload of the 5462² textures stays on it), the new texture is on the material 5–8 frames later. A canopy texture
-  with mipmaps takes about 160 MB uncompressed, the same as the embedded one; compressed textures (e.g. KTX2) are a
-  topic of **[V8]**.
+  frame of a `T` press is 70–108 ms (38 ms without switching; measured with PNG files, decoded off the main thread, the
+  upload of the 5462² textures stays on it), the new texture is on the material 5–8 frames later. A 5464² canopy
+  texture as KTX2 (DXT1 with mipmaps) takes about 20 MB, as PNG about 160 MB uncompressed. Setups 000–004 with KTX2
+  files compared with the PNG pack (V2 views): equal apart from the rotor's rest angle.
 - Animations: every channel of the manifest gets its node with a `HelicopterPackChannel` (5.6), mirrored channels
   a mirrored copy. The setup shows its channels (a setup-specific channel replaces the general one of the same role)
   and hands their `HelicopterAnimator`s to `Helicopter_Main` by role (`gear_left` → `animator_wheels_left`, …,
@@ -658,8 +711,8 @@ parity.
 | V5 | Transparency and sorting of canopy, blades and blur | Unity |
 | V6 | Pilot skinning with 4 influences (OH-6) | exported, look in Unity |
 | V7 | Bezier wires and antennas arrive as meshes | done (Blender re-import) |
-| V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | load time and memory done 2026-12-20 (IL2CPP release player, RTX 2000 Ada over Remote Desktop, which caps the frame rate at ~32 fps): pack loaded in 2.43 s (glTF 2.28 s incl. mipmaps, sounds 0.12 s, compatibility hierarchy 0.03 s, editor 1.62 s), one frame of 235 ms during the load. 20 textures, uncompressed ARGB32 at their Blender size (canopy 5462²) with mipmaps: 646 MB on the GPU (scene model: 12 DXT1/DXT5 textures ≤ 2048, 20 MB); texture memory of the player 515 MB with the scene model, 1312 MB with the pack (the scene model's textures stay loaded, plus the setup canopy). Same player, scene model → pack: SetPass calls 87 → 92, triangles 1.17 M → 1.18 M, vertices 0.95 M → 1.09 M. Decided: KTX2 / Basis Universal textures in the pack (next step). VR draw calls: on the VR PC with `-helicopter-pack-stats` (a development player also counts batches and draw calls) |
-| V10 | glTFast shaders survive shader stripping in a player build | done 2026-12-20: without measures the player contains no glTFast shader - `Shader.Find` fails, 127 objects of the pack get no material and render magenta; with the placeholder material (chapter 9) the pack renders as in the editor. Build with *Strict Shader Variant Matching* (only for the test): no missing glTF variant. Side finding, independent of the packs: `Custom/ground` (`_MAIN_LIGHT_SHADOWS_CASCADE`) and `UnityGLTF/PBRGraphDither` (pass 1) miss variants that the player silently replaces |
+| V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | load time and memory done 2026-12-20 (IL2CPP release player, RTX 2000 Ada over Remote Desktop, which caps the frame rate at ~32 fps): pack loaded in 2.43 s (glTF 2.28 s incl. mipmaps, sounds 0.12 s, compatibility hierarchy 0.03 s, editor 1.62 s), one frame of 235 ms during the load. 20 textures, uncompressed ARGB32 at their Blender size (canopy 5462²) with mipmaps: 646 MB on the GPU (scene model: 12 DXT1/DXT5 textures ≤ 2048, 20 MB); texture memory of the player 515 MB with the scene model, 1312 MB with the pack (the scene model's textures stay loaded, plus the setup canopy). Same player, scene model → pack: SetPass calls 87 → 92, triangles 1.17 M → 1.18 M, vertices 0.95 M → 1.09 M. KTX2 textures (chapter 8), measured 2026-12-20 with both players on the same PC in a disconnected Remote Desktop session (no frame cap, no audio device): PNG pack 1.94 s, 646 MB, player textures 1320 MB → KTX2 pack 1.28 s (glTF 1.23 s), 16 textures DXT1 with mipmaps, 58 MB on the GPU, player textures 599 MB (scene model alone 522 MB); GLB 32.9 → 22.5 MB. SetPass calls with the pack 32 → 38–40 (textured glTF materials now use the `_TEXTURE_TRANSFORM` variant, untextured ones not). VR draw calls: on the VR PC with `-helicopter-pack-stats` (a development player also counts batches and draw calls) |
+| V10 | glTFast shaders survive shader stripping in a player build | done 2026-12-20: without measures the player contains no glTFast shader - `Shader.Find` fails, 127 objects of the pack get no material and render magenta; with the placeholder material (chapter 9) the pack renders as in the editor. Build with *Strict Shader Variant Matching* (only for the test): no missing glTF variant. Again with KTX2 textures (two more placeholders: glTF `_TEXTURE_TRANSFORM`, dither `_TEXTURE_TRANSFORM_ON`): the strict build misses exactly the variants it missed before. Side finding, independent of the packs: `Custom/ground` (`_MAIN_LIGHT_SHADOWS_CASCADE`) and `UnityGLTF/PBRGraphDither` (pass 1) miss variants that the player silently replaces |
 | V11 | The 16-bit PNG `Scorpion_001.png` loads (convert to 8 bit when baking) | done 2026-12-20: glTFast decodes it (1707×1602, normal map of the motor material `Messing_Motor`) to ARGB32 in the editor and in the player, without a message; no conversion needed |
 
 ## 13 Decisions and open questions
@@ -689,7 +742,8 @@ exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`)
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
    **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio, strike
    boxes, setups with canopy textures (V2), animations with mirrored channels (V4, V9), the parameters of the pack
-   (chapter 7) and the player build checks (V8, V10, V11) done (chapter 9); next: KTX2 textures.
+   (chapter 7), the player build checks (V8, V10, V11), KTX2 textures and the release of unselected packs done
+   (chapter 9); next: the flight/VR test.
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
 5. Repositories, releases, catalog, first-start download.
 6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).
