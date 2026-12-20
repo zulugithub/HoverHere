@@ -520,7 +520,8 @@ has reached parity.
   Universal images (`KHR_texture_basisu` in `extensionsUsed` and `extensionsRequired`, no PNG fallback) and the setup
   textures are written as `.ktx2`. Tool: `ktx` of KTX-Software ≥ 4.3 (environment variable `HH_KTX`, `PATH` or
   `C:\Program Files\KTX-Software\bin`); without it the pack keeps PNG/JPEG and the report warns. Encoding: UASTC
-  (quality 2, RDO λ 1.0 for colour, 0.5 for data) with Zstandard 18 and a full mip chain; every file passes
+  (quality 3, no RDO) with Zstandard 18 and a full mip chain (RDO was dropped 2026-12-20: it saved ~1 % size and cost
+  quality; quality 4 takes 7× longer for 1 dB; the game transcodes to BC7, chapter 9); every file passes
   `ktx validate --gltf-basisu`. The texture type follows the use (rules of `KHR_texture_basisu`): base colour and
   emissive sRGB (BT.709), all other maps linear (primaries unspecified); RGB, RGBA only for a base colour with alpha on
   a non-opaque material (setup colour maps: on a non-opaque canopy material of the slot), red only for a standalone
@@ -587,13 +588,27 @@ has reached parity.
   assets in Play Mode reloads the scene materials the game fills at runtime (sky and ground turn grey until Play Mode
   is started again). **[V10]**
 - Textures: the pack's KTX2 images (chapter 8) are decoded by glTFast with the package *KTX for Unity*
-  (`com.unity.cloud.ktx`; transcoded in a job, mip chain from the file). Desktop formats: RGB → DXT1 (BC1, the format
-  of the scene model's textures), RGBA → BC7; the package chooses by memory. KTX2 images keep the glTF orientation
+  (`com.unity.cloud.ktx`; transcoded in a job, mip chain from the file) through the glTFast add-on
+  `HelicopterPackKtxLoader` (`HelicopterPackTextures.cs`), which transcodes to **BC7**. The package alone chooses by
+  memory: RGB → DXT1 (BC1), RGBA → BC7. BC1 is too coarse for 4096² maps whatever the encoder does (UASTC quality and
+  RDO change it by < 0.2 dB): Canopy_002_A 41.9 dB PSNR against the source PNG with BC1, 50.3 dB with BC7; the
+  fuselage normal map 2.05° mean angle error with BC1, 0.77° with BC7; BC1 gives JPEG-like colour noise at labels. The
+  loader keeps the package's choice for red-only maps (occlusion) and where BC7 is not supported; setup textures
+  (`HelicopterPackSlot`) go through the same code. BC7 costs 21 MB per 4096² map with mip chain (BC1: 10.7 MB):
+  Logo600SE_V3 14 textures, 94 MB on the GPU (BC1: 58 MB). KTX2 images keep the glTF orientation
   (top row first): glTFast shows them through a flipped texture transform (`_TEXTURE_TRANSFORM`, scale y −1), and
   everything that copies pack textures keeps that transform - the rotor blur materials (`_BaseMap_ST`) and the
   low-rpm dither copies (`_TEXTURE_TRANSFORM_ON` with its toggle property). PNG/JPEG images of older packs still load
   (mipmaps through `ImportSettings.GenerateMipMaps`, uncompressed). The project uses the gamma colour space, so
   textures are reported as `UNorm` and sampled without sRGB conversion, for PNG and KTX2 alike.
+- Texture sampling (decided 2026-12-20): the scene model's textures have no mipmaps - they are always sampled at full
+  resolution, which looks sharp (and aliased) - whereas the pack textures have a full mip chain and look blurred at
+  distance (the label "Mikado" of the canopy). `HelicopterPackTextures.Apply_Sampling` sets `mipMapBias = -0.75` and
+  `anisoLevel = 16` on every pack texture (GLB images after the load, setup textures when they are made;
+  `ImportSettings.AnisotropicFilterLevel` is 16 too). −0.75 gives about the sharpness of the scene model without
+  visible shimmering; −1 adds slight extra aliasing. The anisotropy level has an effect only in the quality
+  levels that do not force it (*High*: per texture); where the quality level forces anisotropic filtering (*Ultra*,
+  *Very High*) levels 1 and 16 look the same. `filterMode` is not the cause of the blur (the mip chain is).
 - Diagnostics: glTFast reports through a `ConsoleLogger` (missing shaders, unsupported images; Logo600SE_V3 shows
   three informational notes about the optional Blender extensions `KHR_materials_specular`, `_anisotropy`, `_ior`).
   Every load logs one line (time per step, nodes, meshes, vertices, triangles, materials, textures with their GPU
@@ -648,7 +663,7 @@ has reached parity.
 - Canopy textures: after the setup objects the slot applies the setup's textures (5.4). In the editor the largest
   frame of a `T` press is 70–108 ms (38 ms without switching; measured with PNG files, decoded off the main thread, the
   upload of the 5462² textures stays on it), the new texture is on the material 5–8 frames later. A 5464² canopy
-  texture as KTX2 (DXT1 with mipmaps) takes about 20 MB, as PNG about 160 MB uncompressed. Setups 000–004 with KTX2
+  texture as KTX2 (DXT1 with mipmaps) takes about 20 MB (BC7 since 2026-12-20: 40 MB), as PNG about 160 MB uncompressed. Setups 000–004 with KTX2
   files compared with the PNG pack (V2 views): equal apart from the rotor's rest angle.
 - Animations: every channel of the manifest gets its node with a `HelicopterPackChannel` (5.6), mirrored channels
   a mirrored copy. The setup shows its channels (a setup-specific channel replaces the general one of the same role)
@@ -722,7 +737,7 @@ has reached parity.
 | V5 | Transparency and sorting of canopy, blades and blur | Unity |
 | V6 | Pilot skinning with 4 influences (OH-6) | exported, look in Unity |
 | V7 | Bezier wires and antennas arrive as meshes | done (Blender re-import) |
-| V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | load time and memory done 2026-12-20 (IL2CPP release player, RTX 2000 Ada over Remote Desktop, which caps the frame rate at ~32 fps): pack loaded in 2.43 s (glTF 2.28 s incl. mipmaps, sounds 0.12 s, compatibility hierarchy 0.03 s, editor 1.62 s), one frame of 235 ms during the load. 20 textures, uncompressed ARGB32 at their Blender size (canopy 5462²) with mipmaps: 646 MB on the GPU (scene model: 12 DXT1/DXT5 textures ≤ 2048, 20 MB); texture memory of the player 515 MB with the scene model, 1312 MB with the pack (the scene model's textures stay loaded, plus the setup canopy). Same player, scene model → pack: SetPass calls 87 → 92, triangles 1.17 M → 1.18 M, vertices 0.95 M → 1.09 M. KTX2 textures (chapter 8), measured 2026-12-20 with both players on the same PC in a disconnected Remote Desktop session (no frame cap, no audio device): PNG pack 1.94 s, 646 MB, player textures 1320 MB → KTX2 pack 1.28 s (glTF 1.23 s), 16 textures DXT1 with mipmaps, 58 MB on the GPU, player textures 599 MB (scene model alone 522 MB); GLB 32.9 → 22.5 MB. SetPass calls with the pack 32 → 38–40 (textured glTF materials now use the `_TEXTURE_TRANSFORM` variant, untextured ones not). VR draw calls: on the VR PC with `-helicopter-pack-stats` (a development player also counts batches and draw calls) |
+| V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | load time and memory done 2026-12-20 (IL2CPP release player, RTX 2000 Ada over Remote Desktop, which caps the frame rate at ~32 fps): pack loaded in 2.43 s (glTF 2.28 s incl. mipmaps, sounds 0.12 s, compatibility hierarchy 0.03 s, editor 1.62 s), one frame of 235 ms during the load. 20 textures, uncompressed ARGB32 at their Blender size (canopy 5462²) with mipmaps: 646 MB on the GPU (scene model: 12 DXT1/DXT5 textures ≤ 2048, 20 MB); texture memory of the player 515 MB with the scene model, 1312 MB with the pack (the scene model's textures stay loaded, plus the setup canopy). Same player, scene model → pack: SetPass calls 87 → 92, triangles 1.17 M → 1.18 M, vertices 0.95 M → 1.09 M. KTX2 textures (chapter 8), measured 2026-12-20 with both players on the same PC in a disconnected Remote Desktop session (no frame cap, no audio device): PNG pack 1.94 s, 646 MB, player textures 1320 MB → KTX2 pack 1.28 s (glTF 1.23 s), 16 textures DXT1 with mipmaps, 58 MB on the GPU, player textures 599 MB (scene model alone 522 MB); GLB 32.9 → 22.5 MB. Texture quality 2026-12-20 (chapter 9: BC7, quality 3 without RDO): 14 textures BC7, 94 MB on the GPU, GLB 21.7 MB, pack loaded in 0.46 s in the editor. SetPass calls with the pack 32 → 38–40 (textured glTF materials now use the `_TEXTURE_TRANSFORM` variant, untextured ones not). VR draw calls: on the VR PC with `-helicopter-pack-stats` (a development player also counts batches and draw calls) |
 | V10 | glTFast shaders survive shader stripping in a player build | done 2026-12-20: without measures the player contains no glTFast shader - `Shader.Find` fails, 127 objects of the pack get no material and render magenta; with the placeholder material (chapter 9) the pack renders as in the editor. Build with *Strict Shader Variant Matching* (only for the test): no missing glTF variant. Again with KTX2 textures (two more placeholders: glTF `_TEXTURE_TRANSFORM`, dither `_TEXTURE_TRANSFORM_ON`): the strict build misses exactly the variants it missed before. Side finding, independent of the packs: `Custom/ground` (`_MAIN_LIGHT_SHADOWS_CASCADE`) and `UnityGLTF/PBRGraphDither` (pass 1) miss variants that the player silently replaces |
 | V11 | The 16-bit PNG `Scorpion_001.png` loads (convert to 8 bit when baking) | done 2026-12-20: glTFast decodes it (1707×1602, normal map of the motor material `Messing_Motor`) to ARGB32 in the editor and in the player, without a message; no conversion needed |
 
