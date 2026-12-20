@@ -8,9 +8,25 @@ namespace HoverHere.HelicopterPack
     // unchanged; a pack channel plays its clips with the legacy Animation of glTFast (HelicopterPackChannel). The member names follow
     // Animator on purpose (parameters, SetTrigger, ...), so the calls in Helicopter_Main stay as they are.
     // ##################################################################################
+    /// <summary>
+    /// A parameter of a HelicopterAnimator (name and type as in the Animator controllers). Own type, because AnimatorControllerParameter
+    /// cannot be given a name outside the editor.
+    /// </summary>
+    public sealed class HelicopterAnimatorParameter
+    {
+        public readonly string name;
+        public readonly AnimatorControllerParameterType type;
+
+        public HelicopterAnimatorParameter(string name, AnimatorControllerParameterType type)
+        {
+            this.name = name;
+            this.type = type;
+        }
+    }
+
     public abstract class HelicopterAnimator
     {
-        public abstract AnimatorControllerParameter[] parameters { get; }
+        public abstract HelicopterAnimatorParameter[] parameters { get; }
         public abstract void SetTrigger(string name);
         public abstract void ResetTrigger(string name);
         public abstract void SetFloat(string name, float value);
@@ -28,7 +44,7 @@ namespace HoverHere.HelicopterPack
 
         private sealed class Mecanim_Animator : HelicopterAnimator
         {
-            private static readonly AnimatorControllerParameter[] no_parameters = new AnimatorControllerParameter[0];
+            private static readonly HelicopterAnimatorParameter[] no_parameters = new HelicopterAnimatorParameter[0];
             private readonly Animator animator;
 
             public Mecanim_Animator(Animator animator)
@@ -37,7 +53,19 @@ namespace HoverHere.HelicopterPack
             }
 
             // the Animator may be destroyed with its setup prefab while the reference is still held
-            public override AnimatorControllerParameter[] parameters => animator != null ? animator.parameters : no_parameters;
+            public override HelicopterAnimatorParameter[] parameters
+            {
+                get
+                {
+                    if (animator == null)
+                        return no_parameters;
+                    AnimatorControllerParameter[] source = animator.parameters;
+                    var result = new HelicopterAnimatorParameter[source.Length];
+                    for (int i = 0; i < source.Length; i++)
+                        result[i] = new HelicopterAnimatorParameter(source[i].name, source[i].type);
+                    return result;
+                }
+            }
 
             public override void SetTrigger(string name)
             {

@@ -29,7 +29,7 @@ namespace HoverHere.HelicopterPack
         }
 
         private readonly List<Clip_State> clips = new List<Clip_State>();
-        private AnimatorControllerParameter[] parameters = new AnimatorControllerParameter[0];
+        private HelicopterAnimatorParameter[] parameters = new HelicopterAnimatorParameter[0];
         private Animation animation_component;
 
         public PackChannel Channel { get; private set; }
@@ -49,7 +49,7 @@ namespace HoverHere.HelicopterPack
             animation_component.playAutomatically = false;
             animation_component.cullingType = AnimationCullingType.AlwaysAnimate;
 
-            var inputs = new List<AnimatorControllerParameter>();
+            var inputs = new List<HelicopterAnimatorParameter>();
             foreach (PackClip pack_clip in pack_clips)
             {
                 AnimationClip clip = find_clip(pack_clip.animation);
@@ -77,7 +77,7 @@ namespace HoverHere.HelicopterPack
                     time = 0f,
                 });
                 if (!string.IsNullOrEmpty(pack_clip.input) && !inputs.Exists(p => p.name == pack_clip.input))
-                    inputs.Add(new AnimatorControllerParameter { name = pack_clip.input, type = toggle ? AnimatorControllerParameterType.Bool : AnimatorControllerParameterType.Float });
+                    inputs.Add(new HelicopterAnimatorParameter(pack_clip.input, toggle ? AnimatorControllerParameterType.Bool : AnimatorControllerParameterType.Float));
             }
             parameters = inputs.ToArray();
             Apply_States();
@@ -168,7 +168,7 @@ namespace HoverHere.HelicopterPack
                 this.channel = channel;
             }
 
-            public override AnimatorControllerParameter[] parameters => channel.parameters;
+            public override HelicopterAnimatorParameter[] parameters => channel.parameters;
 
             public override void SetTrigger(string name)
             {
