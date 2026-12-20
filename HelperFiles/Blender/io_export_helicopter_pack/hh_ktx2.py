@@ -15,7 +15,9 @@
 ## KTX2 / Basis Universal textures (HELICOPTER_PACK_SPEC.md, chapter 8). The images of the exported GLB and the setup textures are
 ## encoded with the command line tool `ktx` of KTX-Software (4.3 or newer): UASTC with Zstandard supercompression and a full mip chain,
 ## colour maps in sRGB, data maps linear, sizes rounded to a multiple of 4 (glTF extension KHR_texture_basisu, required by the GLB).
-## Identical images used the same way are stored once. The game transcodes the textures to BC7 at load time.
+## Identical images used the same way are stored once. The game transcodes the textures to BC7 at load time (HelicopterPackTextures.cs;
+## the default of KTX for Unity would be BC1/DXT1 for RGB, which is too coarse for 4096 px maps). UASTC quality 3 without RDO: RDO saves
+## ~1% size but costs quality, and the quality levels above 3 are slow for no visible gain.
 ## Does not use bpy: the module also runs outside Blender.
 
 import copy
@@ -37,8 +39,7 @@ EXTENSION = 'KHR_texture_basisu'
 # material texture slots with colour data (sRGB); every other slot holds linear data
 COLOR_SLOTS = {'baseColorTexture', 'emissiveTexture', 'diffuseTexture', 'specularGlossinessTexture', 'specularColorTexture',
                'sheenColorTexture'}
-UASTC = ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--zstd', '18', '--generate-mipmap']
-RDO_LAMBDA = {'srgb': '1.0', 'linear': '0.5'}  # data maps (normals) are more sensitive
+UASTC = ['--encode', 'uastc', '--uastc-quality', '3', '--zstd', '18', '--generate-mipmap']
 
 
 def find_tool():
@@ -134,7 +135,7 @@ class Encoder:
             with open(src, 'wb') as f:
                 f.write(data)
             args = [self.tool, 'create', '--format', _format(transfer, channels), '--assign-tf', transfer,
-                    '--assign-primaries', 'bt709' if transfer == 'srgb' else 'none'] + UASTC + ['--uastc-rdo-l', RDO_LAMBDA[transfer]]
+                    '--assign-primaries', 'bt709' if transfer == 'srgb' else 'none'] + UASTC
             if (w4, h4) != (width, height):
                 args += ['--width', str(w4), '--height', str(h4)]
             start = time.perf_counter()
