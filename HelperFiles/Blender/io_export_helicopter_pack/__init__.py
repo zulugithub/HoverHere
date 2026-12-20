@@ -125,9 +125,12 @@ class HOVERHERE_PT_pack(bpy.types.Panel):
         col.label(text="Helicopter: %s" % (hh_common.helicopter_id() or "(save the file)"))
         col.label(text="Scale: %g (scene property hh_scale)" % float(context.scene.get('hh_scale', 1.0)))
         col.label(text="Textures: KTX2" if hh_ktx2.find_tool() else "Textures: PNG/JPEG (KTX-Software tool ktx missing)")
+        col.prop(context.window_manager, "hh_pack_ktx2")
+        col.label(text="KTX2 encoding takes ~2 min; off = fast PNG/JPEG")
         col.separator()
         col.operator(HOVERHERE_OT_pack_scan.bl_idname, icon='VIEWZOOM')
-        col.operator(HOVERHERE_OT_pack_export.bl_idname, icon='EXPORT')
+        export = col.operator(HOVERHERE_OT_pack_export.bl_idname, icon='EXPORT')
+        export.textures = 'KTX2' if context.window_manager.hh_pack_ktx2 else 'ORIGINAL'
         col.separator()
         row = col.row(align=True)
         row.operator(HOVERHERE_OT_material_look.bl_idname, text="Procedural").look = 'procedural'
@@ -146,10 +149,14 @@ CLASSES = (HOVERHERE_OT_pack_scan, HOVERHERE_OT_pack_export, HOVERHERE_OT_materi
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
+    bpy.types.WindowManager.hh_pack_ktx2 = bpy.props.BoolProperty(
+        name="KTX2 Textures (~2 min)", default=True,
+        description="Encode textures as KTX2 (takes about 2 minutes); off exports PNG/JPEG for fast test exports")
     bpy.types.TOPBAR_MT_file_export.append(_menu_export)
 
 
 def unregister():
     bpy.types.TOPBAR_MT_file_export.remove(_menu_export)
+    del bpy.types.WindowManager.hh_pack_ktx2
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
