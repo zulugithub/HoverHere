@@ -367,7 +367,8 @@ namespace HoverHere.HelicopterPack
         // ##################################################################################
         // Lights of the pack (Blender lights with hh_light, manifest <lights>). glTFast creates the Light (on the node, for spot lights on a
         // child "<node>_Orientation"); the game values come from the custom properties hh_light_range / hh_light_intensity (Unity units, the
-        // scene lights are small glow lights that a physical light unit cannot describe) or from defaults per role.
+        // scene lights are small glow lights that a physical light unit cannot describe) or from defaults per role. A light in a mirrored
+        // channel exists twice; the mirrored copy gets hh_light_color_mirrored (linear like the Blender colour), if set.
         // ##################################################################################
         private static readonly Dictionary<string, (float range, float intensity)> light_defaults = new Dictionary<string, (float, float)>
         {
@@ -380,34 +381,62 @@ namespace HoverHere.HelicopterPack
         {
             foreach (PackLight pack_light in Pack.Manifest.lights)
             {
-                Transform node = Pack.Node(pack_light.node);
-                Light light = node != null ? node.GetComponentInChildren<Light>(true) : null;
-                if (light == null)
-                {
-                    Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": light " + pack_light.node + " has no Light component");
-                    continue;
-                }
-
+                List<Transform> instances = Pack.Instances(pack_light.node);
                 PackAnchor anchor = Pack.Manifest.anchors.Find(a => a.node == pack_light.node);
-                string key = pack_light.role == "landing" && light.type == LightType.Spot ? "landing_spot" : pack_light.role;
-                (float range, float intensity) defaults = light_defaults.TryGetValue(key ?? "", out var found) ? found : (light.range, light.intensity);
-                light.range = Anchor_Float(anchor, "hh_light_range", defaults.range);
-                light.intensity = Anchor_Float(anchor, "hh_light_intensity", defaults.intensity);
-                light.shadows = LightShadows.None;
-
-                if (pack_light.role == "position_blinking")
-                    light.gameObject.AddComponent<Blinking>();
-                else if (pack_light.role == "landing")
-                    light.gameObject.AddComponent<Landing_Lights>();
-                else
-                    Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": light " + pack_light.node + " has no valid hh_light (position_blinking, landing)");
+                Color? mirrored_color = Anchor_Color(anchor, "hh_light_color_mirrored");
+                for (int i = 0; i < instances.Count; i++)
+                {
+                    Light light = instances[i].GetComponentInChildren<Light>(true);
+                    if (light == null)
+                    {
+                        Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": light " + pack_light.node + " has no Light component");
+                        break;
+                    }
+                    if (i > 0 && mirrored_color.HasValue)
+                        light.color = mirrored_color.Value.gamma; // as glTFast does with the colour of the Blender light
+                    Setup_Light(light, pack_light, anchor);
+                }
             }
+        }
+
+        private void Setup_Light(Light light, PackLight pack_light, PackAnchor anchor)
+        {
+            string key = pack_light.role == "landing" && light.type == LightType.Spot ? "landing_spot" : pack_light.role;
+            (float range, float intensity) defaults = light_defaults.TryGetValue(key ?? "", out var found) ? found : (light.range, light.intensity);
+            light.range = Anchor_Float(anchor, "hh_light_range", defaults.range);
+            light.intensity = Anchor_Float(anchor, "hh_light_intensity", defaults.intensity);
+            light.shadows = LightShadows.None;
+
+            if (pack_light.role == "position_blinking")
+                light.gameObject.AddComponent<Blinking>();
+            else if (pack_light.role == "landing")
+                light.gameObject.AddComponent<Landing_Lights>();
+            else
+                Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": light " + pack_light.node + " has no valid hh_light (position_blinking, landing)");
         }
 
         private static float Anchor_Float(PackAnchor anchor, string key, float fallback)
         {
             string text = anchor != null ? anchor.Property(key) : null;
             return text != null && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float value) ? value : fallback;
+        }
+
+        /// <summary>Colour property "r g b" (as the exporter writes arrays), null if missing or invalid.</summary>
+        private static Color? Anchor_Color(PackAnchor anchor, string key)
+        {
+            string text = anchor != null ? anchor.Property(key) : null;
+            if (text == null)
+                return null;
+            string[] parts = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var rgb = new float[3];
+            if (parts.Length != 3)
+                return null;
+            for (int i = 0; i < 3; i++)
+            {
+                if (!float.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rgb[i]))
+                    return null;
+            }
+            return new Color(rgb[0], rgb[1], rgb[2]);
         }
         // ##################################################################################
 
@@ -616,6 +645,7 @@ namespace HoverHere.HelicopterPack
                     continue;
                 }
                 Transform copy = Object.Instantiate(source.gameObject, fuselage_wrapper, false).transform;
+                Pack.Add_Mirrored_Copy(source, copy);
                 copy.name = mirror.id;
                 created.Add(copy.gameObject);
                 copy.SetLocalPositionAndRotation(source.localPosition, source.localRotation);

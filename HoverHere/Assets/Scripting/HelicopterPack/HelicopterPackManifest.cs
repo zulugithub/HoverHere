@@ -165,7 +165,10 @@ namespace HoverHere.HelicopterPack
         [XmlText] public string path;
     }
 
-    /// <summary>Animated part (gear, doors, pilot, ...). A mirrored channel has no roots and clips of its own (mirror_of).</summary>
+    /// <summary>
+    /// Animated part (gear, doors, pilot, ...). A mirrored channel has no roots and clips of its own (mirror_of). Parts are nodes below
+    /// the roots shown only in some setups (channels of several setups merged by the exporter because they share an armature).
+    /// </summary>
     public class PackChannel
     {
         [XmlAttribute] public string id;
@@ -175,10 +178,22 @@ namespace HoverHere.HelicopterPack
         [XmlAttribute] public string mirror_of;
         [XmlAttribute] public string mirror_plane;
         [XmlElement("root")] public List<string> roots = new List<string>();
+        [XmlElement("part")] public List<PackPart> parts = new List<PackPart>();
         [XmlElement("clip")] public List<PackClip> clips = new List<PackClip>();
 
         /// <summary>Part of every setup ("all"), unless a setup-specific channel of the same role replaces it.</summary>
         public bool Is_General => string.IsNullOrEmpty(setups) || setups == "all";
+    }
+
+    public class PackPart
+    {
+        [XmlAttribute] public string setups;
+        [XmlText] public string node;
+
+        public bool In_Setup(string setup_id)
+        {
+            return setup_id != null && setups != null && System.Array.IndexOf(setups.Split(' '), setup_id) >= 0;
+        }
     }
 
     /// <summary>

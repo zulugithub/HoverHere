@@ -24,6 +24,7 @@ namespace HoverHere.HelicopterPack
 
         private GltfImport gltf;
         private readonly Dictionary<string, Transform> nodes = new Dictionary<string, Transform>();
+        private readonly Dictionary<string, List<Transform>> mirrored_copies = new Dictionary<string, List<Transform>>();
         private readonly Dictionary<string, AudioClip> audio_clips;
 
         internal LoadedHelicopterPack(HelicopterPackManifest manifest, string folder, GameObject root, Transform model, GltfImport gltf, Dictionary<string, AudioClip> audio_clips)
@@ -83,6 +84,37 @@ namespace HoverHere.HelicopterPack
             return node_name != null && nodes.TryGetValue(node_name, out Transform node) ? node : null;
         }
 
+        /// <summary>The glTF node with this name and its mirrored copies (the original first); empty if there is no such node.</summary>
+        public List<Transform> Instances(string node_name)
+        {
+            var instances = new List<Transform>();
+            Transform node = Node(node_name);
+            if (node != null)
+                instances.Add(node);
+            if (node_name != null && mirrored_copies.TryGetValue(node_name, out List<Transform> copies))
+                instances.AddRange(copies);
+            return instances;
+        }
+
+        /// <summary>
+        /// Registers a mirrored copy of a part of the scene (a mirrored animation channel, made with Object.Instantiate before any
+        /// component was added): the copied glTF nodes become further instances of their originals.
+        /// </summary>
+        internal void Add_Mirrored_Copy(Transform original, Transform copy)
+        {
+            // Instantiate keeps the hierarchy, so both lists are in the same order
+            Transform[] originals = original.GetComponentsInChildren<Transform>(true);
+            Transform[] copies = copy.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < originals.Length && i < copies.Length; i++)
+            {
+                if (!nodes.TryGetValue(originals[i].name, out Transform node) || node != originals[i])
+                    continue;
+                if (!mirrored_copies.TryGetValue(node.name, out List<Transform> list))
+                    mirrored_copies[node.name] = list = new List<Transform>();
+                list.Add(copies[i]);
+            }
+        }
+
         /// <summary>
         /// Legacy animation clip of the GLB by its name (the Blender action), null if there is none. glTFast puts all clips on the Animation
         /// of the model; their curve paths start at the top glTF nodes.
@@ -113,7 +145,10 @@ namespace HoverHere.HelicopterPack
             foreach (PackSetup setup in Manifest.setups)
                 setup.roots.ForEach(Check);
             foreach (PackChannel channel in Manifest.channels)
+            {
                 channel.roots.ForEach(Check);
+                channel.parts.ForEach(p => Check(p.node));
+            }
             foreach (PackAnchor anchor in Manifest.anchors)
                 Check(anchor.node);
             foreach (PackLight light in Manifest.lights)
@@ -123,7 +158,8 @@ namespace HoverHere.HelicopterPack
 
         /// <summary>
         /// Shows the objects of one setup: the roots of all other setups and the channels that are not part of this setup are hidden
-        /// (a node shared by several setups, e.g. the canopy of setups 000-002, stays visible).
+        /// (a node shared by several setups, e.g. the canopy of setups 000-002, stays visible); channel parts are shown only in their
+        /// setups, also in the mirrored copies.
         /// </summary>
         public void Show_Setup(string setup_id)
         {
@@ -143,6 +179,11 @@ namespace HoverHere.HelicopterPack
             {
                 foreach (string root_name in channel.roots)
                     Set_Active(root_name, visible.Contains(root_name));
+                foreach (PackPart part in channel.parts)
+                {
+                    foreach (Transform node in Instances(part.node))
+                        node.gameObject.SetActive(part.In_Setup(setup_id));
+                }
             }
         }
 
@@ -173,6 +214,7 @@ namespace HoverHere.HelicopterPack
                     UnityEngine.Object.DestroyImmediate(clip);
             }
             audio_clips.Clear();
+            mirrored_copies.Clear();
             if (gltf != null)
             {
                 gltf.Dispose();
