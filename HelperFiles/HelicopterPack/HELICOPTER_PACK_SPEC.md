@@ -628,7 +628,11 @@ has reached parity.
   (one per glTFast shader, keyword set and render queue of the packs shown, plus the keyword sets of the low-rpm
   dither copies the rotor blur makes of pack materials) keep them in the build. Logo600SE_V3 needs three:
   `glTF-pbrMetallicRoughness` opaque without keywords and with `_TEXTURE_TRANSFORM` (KTX2 textures, see below), and
-  `UnityGLTF/PBRGraphDither` with `_TEXTURE_TRANSFORM_ON`. Development menu *Update glTFast Variant Materials From
+  `UnityGLTF/PBRGraphDither` with `_TEXTURE_TRANSFORM_ON`; OH-6 adds `glTF-pbrMetallicRoughness` transparent (queue 3000,
+  `_SURFACE_TYPE_TRANSPARENT`) for the window glass. Materials with `KHR_materials_transmission` (glass) are built by
+  `HelicopterPackMaterialGenerator` (glTFast's URP generator, passed to `GltfImport`) as alpha blending with the alpha
+  of the glTF material: glTFast without the camera opaque texture picks a Premultiply mode it does not implement, so the
+  glass would be opaque with a nearly invisible alpha. Development menu *Update glTFast Variant Materials From
   Shown Packs* (Play Mode, pack shown, all setups are inactive children and count) adds the placeholders of a pack
   with new material types (e.g. glass, alpha) and keeps the existing ones; a placeholder is a copy of the shown
   material without textures (a saved material takes its keywords from the toggle properties behind them). Creating

@@ -245,7 +245,7 @@ namespace HoverHere.HelicopterPack
                 throw new FileNotFoundException("The model of the helicopter pack is missing", model_path);
 
             // glTFast reports its problems (e.g. a shader missing in a player build, an image it cannot decode) only through a logger
-            var gltf = new GltfImport(logger: new ConsoleLogger());
+            var gltf = new GltfImport(materialGenerator: HelicopterPackMaterialGenerator.Instance(), logger: new ConsoleLogger());
             GameObject root = null;
             var times = new PackLoadTimes();
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
