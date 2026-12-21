@@ -156,6 +156,7 @@ namespace HoverHere.HelicopterPack
             Bind_Blur("propeller_blur", "Propeller_Blur", rest.propeller);
 
             Setup_Lights();
+            Setup_Effects();
             Setup_Audio(rest);
             Setup_Strike_Boxes();
 
@@ -324,14 +325,15 @@ namespace HoverHere.HelicopterPack
             }
             else
             {
-                // effects of the scene model (lights, particle systems) stay while the pack brings none of its own
+                // effects of the scene model stay while the pack brings none of its own: lights, particle systems (hh_fx)
                 bool keep_lights = Pack.Manifest.lights.Count == 0;
+                bool keep_particles = !Pack.Manifest.anchors.Exists(a => a.Property("hh_fx") != null);
                 var children = new List<Transform>();
                 for (int i = 0; i < container.childCount; i++)
                     children.Add(container.GetChild(i));
                 for (int i = 0; i < children.Count; i++)
                 {
-                    if (Is_Scene_Effect(children[i], keep_lights))
+                    if (Is_Scene_Effect(children[i], keep_lights, keep_particles))
                         continue;
                     moved.Add((children[i], container, i));
                     children[i].SetParent(holder, false);
@@ -351,13 +353,13 @@ namespace HoverHere.HelicopterPack
             return node.transform;
         }
 
-        /// <summary>Lights and particle systems of the scene model without geometry (scene lights only while the pack has no lights).</summary>
-        private static bool Is_Scene_Effect(Transform node, bool keep_lights)
+        /// <summary>Lights and particle systems of the scene model without geometry (each kind only while the pack has none of its own).</summary>
+        private static bool Is_Scene_Effect(Transform node, bool keep_lights, bool keep_particles)
         {
             if (node.GetComponentInChildren<MeshRenderer>(true) != null || node.GetComponentInChildren<SkinnedMeshRenderer>(true) != null)
                 return false;
             if (node.GetComponentInChildren<ParticleSystem>(true) != null)
-                return true;
+                return keep_particles;
             return keep_lights && node.GetComponentInChildren<Light>(true) != null;
         }
         // ##################################################################################
@@ -437,6 +439,34 @@ namespace HoverHere.HelicopterPack
                     return null;
             }
             return new Color(rgb[0], rgb[1], rgb[2]);
+        }
+        // ##################################################################################
+
+
+
+        // ##################################################################################
+        // Effects of the game (Resources/HelicopterPack/Effects/<hh_fx>, HELICOPTER_PACK_SPEC.md chapter 5.11) at the hh_fx empties, also in
+        // mirrored channels. A prefab is made for a unit empty in Unity metres: +Y of the Blender empty (local -z after glTFast) is the flow
+        // direction, the empty's scale (with the pack scale) sizes it, so its particle systems use the scaling mode Hierarchy.
+        // ##################################################################################
+        public const string effects_folder = "HelicopterPack/Effects/";
+
+        private void Setup_Effects()
+        {
+            foreach (PackAnchor anchor in Pack.Manifest.anchors)
+            {
+                string fx = anchor.Property("hh_fx");
+                if (fx == null)
+                    continue;
+                var prefab = Resources.Load<GameObject>(effects_folder + fx);
+                if (prefab == null)
+                {
+                    Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": no effect \"" + fx + "\" in the game (hh_fx of " + anchor.node + ")");
+                    continue;
+                }
+                foreach (Transform node in Pack.Instances(anchor.node))
+                    created.Add(Object.Instantiate(prefab, node, false));
+            }
         }
         // ##################################################################################
 
