@@ -9,6 +9,9 @@ Tested with Blender 5.3.1. The `.blend` file is never saved by the exporter.
 ## Install
 
 Zip the folder `io_export_helicopter_pack` and install it with *Edit > Preferences > Add-ons > Install from Disk*.
+Blender copies the add-on into its user folder (Windows: `%APPDATA%\Blender Foundation\Blender\<version>\scripts\addons`),
+so after an update of the repository install it again (the version is shown in the add-on list and in the
+`<generator>` line of every manifest).
 The add-on adds *File > Export > HoverHere Pack* and the sidebar tab *HoverHere* in the 3D viewport:
 
 | Button | What it does |
@@ -80,6 +83,22 @@ are in no exported collection.
 | `hh_name` | scene | helicopter id if the file name cannot be used |
 | `hh_clip_<kind>` | armature | action to use for a clip kind (`transition`, `deflection`, `rolling`, `steering`, `stick_forward`, …) |
 | `hh_speed`, `hh_speed_reverse` | action | playback speed of a transition (gear, doors, speed brake, special) from the first to the last frame and back, default 1 (Logo600SE_V3 retractable skid: 3 / 3); the manifest `<clip>` gets `speed` / `speed_reverse` |
-| `hh_audio`, `hh_light`, `hh_fx`, `hh_fx_trigger`, `hh_material` | object / material | anchors for the game (specification chapter 5.3) |
+| `hh_audio`, `hh_light`, `hh_fx_trigger`, `hh_material` | object / material | anchors for the game (specification chapter 5.3) |
+| `hh_audio_clip` | empty with `hh_audio` | sound file in `003_Audio` if it is not called `<id>_<role>` (OH-6: `OH-6_rotor.wav` for `mainrotor`) |
 | `hh_light_range`, `hh_light_intensity` | light | Unity range and intensity of the light (the scan reports lights without them) |
+| `hh_light_color_mirrored` | light in a mirrored channel | colour of the light on the mirrored side (3 numbers, linear like the light colour), e.g. a red skid light that is green on the right skid |
+| `hh_fx` | empty | game effect placed at the empty: `heatwave` (+Y = flow direction, +Z = up, scale = size), `afterburner` (specification chapter 5.11) |
 | `hh_collider` | empty (display type Cube) | `rotor_strike` (in the rotor collection, below the rotor empty), `fuselage_strike`: trigger box that ends the flight on contact; the manifest gets the edge length as `hh_collider_size` |
+
+A light that moves with an animation (e.g. on a skid) is parented to the animated object or bone (*Parent > Bone*);
+in a mirrored channel the game copies it with the channel. Lights and effects are exported with the collection they
+are in: a light in a setup collection exists only in that setup.
+
+## Animations
+
+- Channels of one role that share objects (an armature linked into the collections of several setups) are exported
+  as one channel; objects that are not in all of these collections become parts that the game shows only in their
+  setups. The report lists them below the channel.
+- Bones that are posed by hand but not keyed by every action (e.g. a seated pilot) keep their pose: the export adds
+  temporary keys with it (the first frame of an action that keys the bone, else the current pose) and removes them
+  afterwards. Without them the glTF exporter would put these bones into their rest pose.

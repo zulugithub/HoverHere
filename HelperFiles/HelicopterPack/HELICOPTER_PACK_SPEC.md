@@ -4,7 +4,8 @@ Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) 
 switch (chapter 5.7), the Blender exporter (chapter 8, KTX2 textures) and the first parts of the Unity loader (chapter 9:
 loading, compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures,
 animations with mirrored channels, parameters from the pack, player build checks, KTX2 textures, release of unselected
-packs).
+packs, effects); the lights, strike boxes, effects, sounds and transition speeds of the scene models of Logo600SE_V3 and
+OH-6 are transferred into their `.blend` files (step 2d, 2026-12-21).
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -204,11 +205,12 @@ that setup (this replaces e.g. the hard-coded "afterburner only in setup 0" in `
 | Property | On | Values | Replaces in Unity |
 |---|---|---|---|
 | `hh_audio` | empty | `motor`, `mainrotor`, `tailrotor`, `propeller`, `servo_0`…`servo_3`, `booster`, `booster_continuous` (no stall source: the stall sound is not played by the scripts) | `Audio Source …` objects |
-| `hh_audio_clip` | same | file name in `audio/` (default `<Name>_<role>`, servos fall back to `<Name>_servo`) | clip assigned in the inspector |
-| `hh_light` | Blender light (point/spot) | `position_blinking` (0.5 s on / 1.0 s off), `landing` | `Point Light …` + `Blinking.cs`, `Landing_Lights.cs` |
+| `hh_audio_clip` | same | file name in `audio/`, with or without extension (default `<Name>_<role>`, servos fall back to `<Name>_servo`; OH-6: `OH-6_rotor.wav` for `mainrotor`) | clip assigned in the inspector |
+| `hh_light` | Blender light (point/spot) | `position_blinking` (0.5 s on / 1.0 s off), `landing`; may be parented to an animated object or bone (it follows the animation) | `Point Light …` + `Blinking.cs`, `Landing_Lights.cs` |
 | `hh_light_range`, `hh_light_intensity` | same | Unity range [m] and intensity of today's scene light (default per role: blinking 0.02 / 300, landing point 0.013 / 100, landing spot 10 / 7) | the inspector values of the scene light |
+| `hh_light_color_mirrored` | light in a mirrored channel | colour of the mirrored copy (3 numbers, linear like the light colour); default: the light's own colour | the light colour of the `…_Right Variant` prefab (OH-6 skid light: red left, green right) |
 | `hh_collider` | empty, display type Cube | `rotor_strike` (in the rotor collection, below the rotor empty, turns with the rotor), `fuselage_strike`: trigger box that ends the flight on contact; size = cube × object scale (the manifest gets the edge length as `hh_collider_size`) | `BoxCollider` + kinematic `Rigidbody` + `Helicopter_CollisionDetection` on `Mainrotor_Model`, `Tailrotor_Model`, `Helicopter_Model` |
-| `hh_fx` | empty | `afterburner` (game prefab, +Y = exhaust direction) | `Booster/Afterburner_Left/Right` particle systems |
+| `hh_fx` | empty | game effect prefab (chapter 5.11): `heatwave` (+Y = flow direction, +Z = up, object scale = size), `afterburner` (+Y = exhaust direction) | `Heatwave` particle systems of the scene models, `Booster/Afterburner_Left/Right` particle systems |
 | `hh_fx_trigger` | same | `booster` | code that switches the afterburner on |
 | `hh_material` | material | `rotor_disk_top`, `rotor_disk_bottom`, `rotor_blades`, `rotor_blur` | special shaders/materials (chapter 5.7) |
 | `hh_clip_<kind>` | armature | action name | explicit clip choice (kinds: `transition`, `deflection`, `rolling`, `steering`, `transition_rear`, `stick_forward`, …, `collective`) |
@@ -223,19 +225,30 @@ Defaults that make most anchors unnecessary:
 
 - Audio without `hh_audio` empty: `motor` at `Empty_Motor`, `<rotor>` at `Empty_<Rotor>`, servos 0–2 at the main rotor
   servo arms, servo 3 at the tail rotor servo arm. The sounds come from `003_Audio` (`<Name>_motor`, `_mainrotor`,
-  `_tailrotor`, `_servo`; Logo600SE_V3 since 2026-12-19). Their 3D settings are helicopter parameters (chapter 7).
+  `_tailrotor`, `_servo`; Logo600SE_V3 since 2026-12-19). Their 3D settings are helicopter parameters (chapter 7). An
+  empty is only needed for another place or file name: OH-6 has `Audio_Mainrotor` at `Empty_Mainrotor` with
+  `hh_audio_clip = OH-6_rotor.wav` (its sound file is not called `_mainrotor`).
 - Rotor strike trigger boxes (today `BoxCollider` + `Helicopter_CollisionDetection` on `Mainrotor_Model` and
   `Tailrotor_Model`, e.g. 1.3 × 0.02 × 0.129 m; 13 helicopters also have a fuselage box on `Helicopter_Model`) are
   hand-tuned (Logo600SE_V3: 1.30 m, the blades span 1.55 m), so they are not generated: they become cube empties with
-  `hh_collider` (decision 2026-12-19), transferred from the scene in step 2d. Until then the scene boxes stay.
+  `hh_collider` (decision 2026-12-19), transferred from the scene in step 2d (`Strike_Box_Mainrotor` below
+  `Empty_Mainrotor`, `Strike_Box_Tailrotor` below `Empty_Tailrotor`, OH-6 also `Strike_Box_Fuselage`; display size
+  0.5, so the edge length is 1 and the object scale is the box size). A pack without boxes keeps the scene boxes.
 - Missile pylons keep their names `missile_pylon_000` … inside the setup collection.
 
-Lights: neither `Logo600SE_V3.blend` nor `OH-6.blend` contains Blender lights; the Unity point lights of
-`Main.unity` can be transferred into the `.blend` files by script (step 2d). The scene lights are small glow lights
-(range 0.009–0.03 m, intensity 1–500; landing spots 10 m / 7 / 30°) that no physical light unit describes, so the
-Unity values travel as `hh_light_range` / `hh_light_intensity`. From the Blender light the loader takes type, colour
-and spot angle (glTFast creates the `Light`; for a spot on a child `<node>_Orientation`). glTFast converts the colour
-with `.gamma`, so the transfer writes the scene colour linearised.
+Lights: the Unity lights of `Main.unity` were transferred into the `.blend` files by script (step 2d, 2026-12-21):
+OH-6 has 10 Blender lights (position, beacon, tail and landing lights, the landing lights of setups 000–005 and of
+setup 006 separately), the Logo600SE_V3 scene model has none. The scene lights are small glow lights (range
+0.009–0.03 m, intensity 1–500; landing spots 10 m / 7 / 30°) that no physical light unit describes, so the Unity
+values travel as `hh_light_range` / `hh_light_intensity`. From the Blender light the loader takes type, colour and
+spot angle (glTFast creates the `Light`; for a spot on a child `<node>_Orientation`). glTFast converts the colour with
+`.gamma`, so the transfer writes the scene colour linearised.
+
+A light that moves with an animation is parented to the animated object or bone, e.g. the OH-6 skid light
+`Light_Skid` to `Bone.001` of `Setup_000_Armature_Skid_Left` (*Parent > Bone*, placed against the rest pose): glTF
+exports it as a child of the bone node, so it follows deflection and retraction without loader code. In a mirrored
+channel (chapter 5.6) the loader's copy contains the light as well; `hh_light_color_mirrored` gives it the colour of
+the other side.
 
 ### 5.4 Setups (`T` key)
 
@@ -303,7 +316,20 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 - An action stashed twice in the NLA (OH-6: `Stick_Forward`) is reported; the exporter removes the duplicate glTF
   channels. A pilot clip that exists in the file but not on the pilot armature (OH-6: `Stick_Right`, active action of
   the mesh `Skids.003`) is reported as well.
-- Identical channels of several setups (same objects, same clips) are merged into one channel with a setup list.
+- Channels of one role whose collections share objects (an armature linked into the collections of several setups,
+  e.g. the OH-6 skid armature in `SKIDS_LEFT_SETUP_000…006_EXPORT`) become one channel: the GLB has every object only
+  once. Objects that are not in all of the merged collections become **parts** (`<part setups="…">node</part>` in the
+  manifest), shown only in their setups, also in the mirrored copy (OH-6: the sensor `USNTPS_Sensor` on the skid in
+  setups 002/003, the door variants of the doors channel). Objects of a collection without setup are always shown, and
+  the merged channel stays general then. A part below another part with the same setups follows its parent. Channels
+  of several setups without common objects stay separate channels with their setup lists.
+- Base pose: the glTF exporter (option `export_reset_pose_bones`) puts all bones into their rest pose before it
+  samples an action, so a bone channel that an action does not key is exported at rest - an armature posed by hand
+  (the seated OH-6 pilot: the stick and pedal clips key only some of her bones, the seated pose of the others is set
+  by hand) would be shifted in the game. Before the export the exporter therefore adds temporary constant keys for
+  every posed channel that an action does not key: the first frame (neutral pose) of another action that keys it,
+  else the current pose; keys and pose are restored afterwards, nothing in the `.blend` changes. The scan reports the
+  bones concerned (info).
 - Mirroring: the loader builds the right side from the left channel at load time - a copy of the left channel node
   with its local z scale negated (the glTF model frame has Blender y as its −z axis), i.e. mirrored at the Blender
   XZ plane like today's `…_Right Variant.prefab` (scale z −1, rotation 180°). In Blender only the left side and one
@@ -373,7 +399,8 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 ### 5.9 Pilot figure
 
 - Armature + skinned mesh in `ANIMATION_PILOT_EXPORT` below `Empty_Animation_Pilot` (OH-6: armature `Animation_Pilot`,
-  93 bones, mesh `rp_claudia_rigged_002_geo.001`); clips as in table 5.6.
+  93 bones, mesh `rp_claudia_rigged_002_geo.001`); clips as in table 5.6. Her seated pose is kept by the base pose
+  keys of the export (5.6).
 - glTF allows 4 bone influences per vertex; the OH-6 pilot mesh has up to 5. The exporter keeps the 4 strongest and
   normalizes. **[V6]**
 - License (no legal advice): the figure is the RenderPeople model *rp_claudia_rigged_002*. The RenderPeople terms
@@ -395,8 +422,21 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 
 ### 5.11 Effects provided by the game
 
-The game owns a small effect library (prefabs referenced by `hh_fx`): `afterburner` now, more later. The vortex ring
-state particles are dropped (the code in `Helicopter_Main.cs` is removed in a later step).
+The game owns a small effect library: prefabs `Resources/HelicopterPack/Effects/<hh_fx>` with the component
+`HelicopterPackEffect` on their root, referenced by `hh_fx` (table 5.3). The loader puts one instance at every `hh_fx`
+empty (also into a mirrored channel's copy); while a pack has `hh_fx` empties the particle systems of the scene model
+wait in the holder (5.2), otherwise they stay. A prefab is made for a unit empty in Unity metres: +Y of the Blender
+empty (local −z after glTFast) is the flow direction, the empty's scale (with `hh_scale`) sizes it, so its particle
+systems use the scaling mode *Hierarchy*. An unknown name or `hh_fx` on another object type is a scan warning, a
+missing prefab a loader warning.
+
+- `heatwave` (since 2026-12-21): the heat distortion behind the exhaust of the scene models (particle system with
+  `Heat_Distortion.mat`, which distorts the camera's opaque texture). Screen-space effects are wrong in stereo, so
+  `HelicopterPackEffect` hides their renderers while XR is on, as `Helicopter_Main` does with the scene models'
+  particle systems. OH-6: `FX_Heatwave` (size 0.3 × 1.0 × 0.6 m: side, flow, up).
+- `afterburner`: follows with the Bell222 (5.10); the name is already accepted by the exporter, the prefab is missing.
+
+The vortex ring state particles are dropped (the code in `Helicopter_Main.cs` is removed in a later step).
 
 ## 6 Manifest
 
@@ -458,6 +498,20 @@ XML, like the existing `*_information_file.xml`. Excerpt of the generated `Logo6
 
 Objects that are in no setup and no channel are always visible; setup objects are only visible in their setups.
 
+Further elements (OH-6, 2026-12-21): channel parts (5.6) and array properties of anchors, written as numbers
+separated by spaces:
+
+```xml
+<channel id="gear_left_1" role="gear_left" setups="000 001 002 003 004 005 006" collections="SKIDS_LEFT_SETUP_000_EXPORT+…">
+  <root>Setup_000_Armature_Skid_Left</root>
+  <part setups="002 003">USNTPS_Sensor</part>
+  …
+</channel>
+<anchor node="FX_Heatwave" hh_fx="heatwave" />
+<anchor node="Light_Skid" hh_light="position_blinking" hh_light_range="0.015" hh_light_intensity="100.0" hh_light_color_mirrored="0.00121517 1 0.00455605" />
+<anchor node="Audio_Mainrotor" hh_audio="mainrotor" hh_audio_clip="OH-6_rotor.wav" />
+```
+
 ## 7 Parameters
 
 - Load order: schema defaults → `<Name>_parameter_file.xml` (hand-tuned, default set of the manifest) → the set the
@@ -492,11 +546,13 @@ Objects that are in no setup and no channel are always visible; setup objects ar
   (min/max distance, spatial blend, spread) in `Helicopter_Parameter.cs`, defaults = the Logo600SE_V3 scene values,
   stored in `<Name>_parameter_file.xml` and tunable in the in-game menu. They are applied to the audio sources of a pack
   every frame; the scene helicopters keep their inspector values until they are converted (e.g. the scale helicopters:
-  motor 10–50 m, spread 165°). Pitch and volume stay computed by the scripts.
+  motor 10–50 m, spread 165°). OH-6 has them in its parameter file since step 2d (motor 10–50 m, spatial blend 0.995,
+  spread 165°; main rotor 10–50 m, spatial blend 0.99, spread 0). Pitch and volume stay computed by the scripts.
 
 ## 8 Exporter (Blender)
 
-Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.4.0: KTX2 textures; 0.3.0: low-rpm tag collections,
+Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.5.0: effects `hh_fx`, `hh_light_color_mirrored`,
+channels merged by shared objects with parts, base pose keys; 0.4.0: KTX2 textures; 0.3.0: low-rpm tag collections,
 transition speeds `hh_speed` / `hh_speed_reverse`; usage in its `README.md`); the old exporters stay until the new path
 has reached parity.
 
@@ -530,7 +586,7 @@ has reached parity.
   included); an image used as colour and as data is stored twice; a texture used both ways is split.
 - No permanent change of the scene, the file is not saved. Temporary during the export: a collection that holds all
   exported objects (so hidden collections need no unhiding), local copies of collection instances, detached actions
-  of objects outside channels, the baked material look.
+  of objects outside channels, constant keys for the base pose of posed bones (5.6), the baked material look.
 - After the export the GLB is checked against the manifest (every referenced node and clip exists), duplicate
   animation channels are removed and the report lists all files.
 - Validation, reported in the console and the operator report:
@@ -539,8 +595,11 @@ has reached parity.
   - warning: unrecognised `*EXPORT*` collection names; procedural material nodes; more than 4 bone influences;
     mechanics origin ≠ rotor empty (> 0.1 mm) or axes empties ≠ points; geometry ≠ parameter files; actions stashed
     twice; pilot clips that are not on the pilot armature; missing textures; absolute paths or paths leaving the
-    repository (links into `HoverHere-Heli-Common` are allowed, Blender's own asset libraries are ignored);
-  - info: packed images (licence check), actions that are not exported, collection instances.
+    repository (links into `HoverHere-Heli-Common` are allowed, Blender's own asset libraries are ignored); an
+    unknown `hh_fx` or `hh_fx` on an object that is no empty; an `hh_light_color_mirrored` that is no colour;
+  - info: packed images (licence check), actions that are not exported, collection instances, merged channels with
+    their parts, posed bones that get base pose keys, a light in a mirrored channel without
+    `hh_light_color_mirrored` (both sides keep its colour) or with it outside a mirrored channel.
 - Test results 2026-12-19 (Blender 5.3.1): `Logo600SE_V3` → 15 files, 32 MB GLB in 3 s; `OH-6` (hh_scale 0.2) →
   26 MB GLB with pilot, doors and 8 clips. Khronos glTF Validator 2.0.0-dev.3.10: 0 errors for both (warnings: normal
   maps without tangents, skinned meshes below their armature, the 16-bit PNG `Scorpion_001.png`). Re-import into an
@@ -550,24 +609,9 @@ has reached parity.
   identical copies stored once, the JPEG `Zahnrad` used as colour and normal map stored twice), plus 5 setup textures;
   21 files encoded in about 2 minutes (export 128 s in total), GLB 32.9 → 22.5 MB. glTF Validator: 0 errors (it does
   not know `KHR_texture_basisu` and warns about `image/ktx2`).
-- No permanent change of the scene, the file is not saved. Temporary during the export: a collection that holds all
-  exported objects (so hidden collections need no unhiding), local copies of collection instances, detached actions
-  of objects outside channels, the baked material look.
-- After the export the GLB is checked against the manifest (every referenced node and clip exists), duplicate
-  animation channels are removed and the report lists all files.
-- Validation, reported in the console and the operator report:
-  - error: two actions of the same clip kind in one channel; a missing origin empty, mechanics point or library; a
-    material with only one of `HH_Procedural` / `HH_Baked`, or an `HH_Baked` that is no Principled BSDF;
-  - warning: unrecognised `*EXPORT*` collection names; procedural material nodes; more than 4 bone influences;
-    mechanics origin ≠ rotor empty (> 0.1 mm) or axes empties ≠ points; geometry ≠ parameter files; actions stashed
-    twice; pilot clips that are not on the pilot armature; missing textures; absolute paths or paths leaving the
-    repository (links into `HoverHere-Heli-Common` are allowed, Blender's own asset libraries are ignored);
-  - info: packed images (licence check), actions that are not exported, collection instances.
-- Test results 2026-12-19 (Blender 5.3.1): `Logo600SE_V3` → 15 files, 32 MB GLB in 3 s; `OH-6` (hh_scale 0.2) →
-  26 MB GLB with pilot, doors and 8 clips. Khronos glTF Validator 2.0.0-dev.3.10: 0 errors for both (warnings: normal
-  maps without tangents, skinned meshes below their armature, the 16-bit PNG `Scorpion_001.png`). Re-import into an
-  empty Blender: all 175 objects of Logo600SE_V3, world positions within 1 µm, orientations of rotor empties and
-  mechanics axes exact, NexusXR at the place of its instance.
+- Test 2026-12-21 (add-on 0.5.0, the `.blend` files after step 2d): `OH-6` 0 errors, 11 warnings (all data issues of
+  chapter 13), GLB with 250 nodes, 10 lights, 8 clips; `Logo600SE_V3` 0 errors, 2 warnings (procedural material
+  nodes, the missing setup 004 texture). Both `.blend` files are byte-identical after the export.
 
 ## 9 Unity loader (overview)
 
@@ -647,19 +691,30 @@ has reached parity.
   switches at once with the embedded texture; 000 → 001 → 002 in quick succession shows only 002.
 - Blur: each blur group gets its own `RotorBlurController` with the pack's blur meshes and low-rpm objects (5.2); the
   per-helicopter tuning comes from the parameters as before. Compared with the scene model at 0 and 1450 rpm.
-- Lights: every manifest light gets range / intensity (5.3) and `Blinking` or `Landing_Lights`. Scene effects without
-  geometry in a kept container (particle systems; lights while the pack has none, i.e. until step 2d) stay in place;
-  the pack wrapper stays the first child (`Helicopter_Model.GetChild(0)` is the helicopter object). Tested with a test
-  pack (3 lights added to the Logo in memory, exported to a temporary folder).
+- Lights: every manifest light gets range / intensity (5.3) and `Blinking` or `Landing_Lights`; a light in a mirrored
+  channel exists twice (`LoadedHelicopterPack.Instances`), its copy gets `hh_light_color_mirrored`. Scene effects
+  without geometry in a kept container stay in place while the pack has none of their kind (lights while the pack has
+  no lights, particle systems while it has no `hh_fx`); the pack wrapper stays the first child
+  (`Helicopter_Model.GetChild(0)` is the helicopter object). Tested with a test pack (3 lights added to the Logo in
+  memory, exported to a temporary folder) and with OH-6 after step 2d: 11 lights (the skid light on both skids, red /
+  green, following the skid bone), colour, range and intensity equal the scene lights; setup 000 shows the tail and
+  landing lights, not the MD500E ones.
+- Effects: every `hh_fx` anchor gets an instance of the game prefab (5.11), also in mirrored copies. Tested with OH-6:
+  the heatwave plays behind the exhaust, lossy scale (0.3, 0.6, 1) as the scene's.
 - Audio: the loader reads the pack's `audio/*.wav|ogg` (`UnityWebRequestMultimedia`). With sounds in the pack the
   scene model's `Audio Source …` objects wait in the holder and the pack's sources are created (5.3; motor and, with
   mechanics, servos 0–3 always, because the scripts look them up without a null check); without sounds the scene
-  sources stay. Compared with the scene model: same clips, same pitch/volume from the scripts, same 3D values.
+  sources stay. Compared with the scene model: same clips, same pitch/volume from the scripts, same 3D values. OH-6
+  (step 2d): the main rotor source plays `OH-6_rotor` at the hub (`hh_audio_clip`), the 3D values come from its
+  `audio_sources`.
 - Strike boxes: every `hh_collider` empty gets a trigger `BoxCollider` (edge length `hh_collider_size` × node scale),
   its own kinematic `Rigidbody` (so the crash is reported once) and `Helicopter_CollisionDetection`; the own box of the
   scene container above it is switched off while the pack is applied. Without boxes in the pack the scene boxes stay.
   Tested with a test pack whose box empties were computed from the scene boxes: corners equal within 0.000 mm while
   the rotors turn, an obstacle in the rotor disk ends the flight, the scene boxes are on again after switching off.
+  With the boxes transferred into the `.blend` files (step 2d) the pack boxes equal the scene boxes (centre and size
+  in the container frame; Logo600SE_V3 main rotor 1.3 × 0.02 × 0.1291 m, tail rotor 0.21 × 0.0198 × 0.0373 m; OH-6
+  main rotor, tail rotor and fuselage) and the scene boxes are switched off.
 - Canopy textures: after the setup objects the slot applies the setup's textures (5.4). In the editor the largest
   frame of a `T` press is 70–108 ms (38 ms without switching; measured with PNG files, decoded off the main thread, the
   upload of the 5462² textures stays on it), the new texture is on the material 5–8 frames later. A 5464² canopy
@@ -667,10 +722,10 @@ has reached parity.
   files compared with the PNG pack (V2 views): equal apart from the rotor's rest angle.
 - Animations: every channel of the manifest gets its node with a `HelicopterPackChannel` (5.6), mirrored channels
   a mirrored copy. The setup shows its channels (a setup-specific channel replaces the general one of the same role)
-  and hands their `HelicopterAnimator`s to `Helicopter_Main` by role (`gear_left` → `animator_wheels_left`, …,
-  `pilot`, `doors`, `speed_brake`, `special`); gear, doors and speed brake get their current state at once. Tested
-  with Logo600SE_V3 against the setup prefabs of the scene model (deflection driven directly, the gear raised through
-  the game's `wheels_status`), see V4 and V9.
+  and their parts of this setup (in the copies too) and hands their `HelicopterAnimator`s to `Helicopter_Main` by role
+  (`gear_left` → `animator_wheels_left`, …, `pilot`, `doors`, `speed_brake`, `special`); gear, doors and speed brake
+  get their current state at once. Tested with Logo600SE_V3 against the setup prefabs of the scene model (deflection
+  driven directly, the gear raised through the game's `wheels_status`), see V4 and V9.
 - Not yet in pack mode: `hh_gear_fixed_lowered` (5.4, replaces `Wheel_Only_Allowed_Lowered`; neither exporter nor
   loader yet, no Logo600SE_V3 setup needs it).
 - Parameters (chapter 7): default sets from the pack's parameter files, geometry overlay after every load and for the
@@ -681,8 +736,9 @@ has reached parity.
   pack's `posLH`, and with the exported geometry the rotor empties sit on their container origins within 0.0002 mm
   although the user set has an outdated `posLH`.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
-  `HelicopterPackSlot`, `HelicopterPackChannel`, `HelicopterAnimator`, `HelicopterPackDiagnostics`,
-  `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), development menu
+  `HelicopterPackSlot`, `HelicopterPackChannel`, `HelicopterAnimator`, `HelicopterPackEffect`,
+  `HelicopterPackDiagnostics`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), effect prefabs in
+  `Assets/Resources/HelicopterPack/Effects/`, development menu
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
   load it next to the scene model in Play Mode, V1 report, V3 report incl. blur meshes and the objects the scene
   model hides, glTFast variant materials).
@@ -732,7 +788,7 @@ has reached parity.
 | V1 | glTFast axis conversion: helicopter, rotors and mechanics match the current scene with the fixed root rotation | done 2026-12-19: rotor, blur and motor empties 0.000 mm, shafts 0.000°; `MR_Empty_O` 0.387 mm (5.8), `TR_Empty_O` 0.011 mm, `Empty_Maingear` 0.887 mm along the shaft |
 | V2 | Canopy texture swap with the `T` key for setups 000–004 | done 2026-12-19: scene model and pack captured from the same view for setups 000–004, canopy, fins and setup objects match (remaining differences then: skids, since V4/V9 equal; shading, V5); a quick double press applies only the last setup, no texture is leaked; switching the packs off restores the scene model without errors |
 | V3 | Mechanics part frames equal the old OBJ parts (servo arms, rods, swashplate move identically) | done 2026-12-19 (V3 report: mesh bounds in the frame of each part node): all parts within 0.008 mm; `…_Mechanics_Fixed` / `…_Rotating` 0.387 mm (`MR_Empty_O`, 5.8), `Mainrotor_Servoarm_B2A2` 0.279 mm (Q8); in Play Mode swashplate, servo arms and rods follow the sticks and stay connected; blur meshes see 5.2. The report also lists the objects the scene model hides by hand (Logo600SE_V3: the simple tail rotor, now deleted from the `.blend`; one material part of `Blattlagerwelle-1`, kept visible) |
-| V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Logo600SE_V3 done 2026-12-19 (skid mesh in the helicopter frame, scene setup prefabs vs pack, extreme points in 14 directions): fixed skid (setup 000) at deflection 0 / 0.5 / 1 within 0.001 mm; retractable skid (setup 003) lowered 0.87 mm and raised 1.28 mm apart - the GLB's end poses equal the transition ends, the bones sit at the same places and the moving bone has the same angle, so the rest is in the old FBX export; the same movements (deflection 12.6 / 6.3 mm, raising 56.2 mm), raised after 1.39 s (speed 3) as the controller; mid-transition ≤ 2.7 mm (the controllers start the transition after their end-pose clip). Wheeled helicopter: open |
+| V4 | Legacy additive layers: skid deflection; gear transition + deflection + rolling on a wheeled helicopter | Logo600SE_V3 done 2026-12-19 (skid mesh in the helicopter frame, scene setup prefabs vs pack, extreme points in 14 directions): fixed skid (setup 000) at deflection 0 / 0.5 / 1 within 0.001 mm; retractable skid (setup 003) lowered 0.87 mm and raised 1.28 mm apart - the GLB's end poses equal the transition ends, the bones sit at the same places and the moving bone has the same angle, so the rest is in the old FBX export; the same movements (deflection 12.6 / 6.3 mm, raising 56.2 mm), raised after 1.39 s (speed 3) as the controller (again 1.388 s = 4.167 s / 3 on 2026-12-21, after `hh_speed` was set again - a later save of the `.blend` had lost it); mid-transition ≤ 2.7 mm (the controllers start the transition after their end-pose clip). Wheeled helicopter: open |
 | V9 | Mirrored skid equals the current `…_Right Variant` | done 2026-12-19: right side equals the scene model's right prefab as the left side does (0.001 mm fixed skid, same values as left for the retractable one) and equals the left side mirrored left-right (Blender XZ plane) within 0.001 mm |
 | V5 | Transparency and sorting of canopy, blades and blur | Unity |
 | V6 | Pilot skinning with 4 influences (OH-6) | exported, look in Unity |
@@ -740,6 +796,7 @@ has reached parity.
 | V8 | Load time, memory (`Logo600SE_V3.glb` is 32 MB with embedded textures) and VR draw calls | load time and memory done 2026-12-20 (IL2CPP release player, RTX 2000 Ada over Remote Desktop, which caps the frame rate at ~32 fps): pack loaded in 2.43 s (glTF 2.28 s incl. mipmaps, sounds 0.12 s, compatibility hierarchy 0.03 s, editor 1.62 s), one frame of 235 ms during the load. 20 textures, uncompressed ARGB32 at their Blender size (canopy 5462²) with mipmaps: 646 MB on the GPU (scene model: 12 DXT1/DXT5 textures ≤ 2048, 20 MB); texture memory of the player 515 MB with the scene model, 1312 MB with the pack (the scene model's textures stay loaded, plus the setup canopy). Same player, scene model → pack: SetPass calls 87 → 92, triangles 1.17 M → 1.18 M, vertices 0.95 M → 1.09 M. KTX2 textures (chapter 8), measured 2026-12-20 with both players on the same PC in a disconnected Remote Desktop session (no frame cap, no audio device): PNG pack 1.94 s, 646 MB, player textures 1320 MB → KTX2 pack 1.28 s (glTF 1.23 s), 16 textures DXT1 with mipmaps, 58 MB on the GPU, player textures 599 MB (scene model alone 522 MB); GLB 32.9 → 22.5 MB. Texture quality 2026-12-20 (chapter 9: BC7, quality 3 without RDO): 14 textures BC7, 94 MB on the GPU, GLB 21.7 MB, pack loaded in 0.46 s in the editor. SetPass calls with the pack 32 → 38–40 (textured glTF materials now use the `_TEXTURE_TRANSFORM` variant, untextured ones not). VR draw calls: on the VR PC with `-helicopter-pack-stats` (a development player also counts batches and draw calls) |
 | V10 | glTFast shaders survive shader stripping in a player build | done 2026-12-20: without measures the player contains no glTFast shader - `Shader.Find` fails, 127 objects of the pack get no material and render magenta; with the placeholder material (chapter 9) the pack renders as in the editor. Build with *Strict Shader Variant Matching* (only for the test): no missing glTF variant. Again with KTX2 textures (two more placeholders: glTF `_TEXTURE_TRANSFORM`, dither `_TEXTURE_TRANSFORM_ON`): the strict build misses exactly the variants it missed before. Side finding, independent of the packs: `Custom/ground` (`_MAIN_LIGHT_SHADOWS_CASCADE`) and `UnityGLTF/PBRGraphDither` (pass 1) miss variants that the player silently replaces |
 | V11 | The 16-bit PNG `Scorpion_001.png` loads (convert to 8 bit when baking) | done 2026-12-20: glTFast decodes it (1707×1602, normal map of the motor material `Messing_Motor`) to ARGB32 in the editor and in the player, without a message; no conversion needed |
+| V12 | Step 2d: lights, strike boxes, effects and sounds of the pack equal the scene model | done 2026-12-21 in Play Mode with packs exported from the saved `.blend` files (chapter 9: lights, effects, audio, strike boxes): OH-6 11 lights with the scene's colours, ranges and intensities, 3 strike boxes, heatwave, main rotor sound; Logo600SE_V3 2 strike boxes, unchanged sounds, retract speed (V4); no loader warnings |
 
 ## 13 Decisions and open questions
 
@@ -754,22 +811,35 @@ has reached parity.
 | Q7 | OH-6 tail rotor: `OH-6.blend` gives z = −0.06574, `OH-6_parameter_file.xml` has −0.062 (3.7 mm) | open |
 | Q8 | Logo600SE_V3 servo 3: the `.blend` differs from the committed `…_mainrotor_mechanics.xml` (0.6°) - is the `.blend` right? | open |
 | Q10 | Helper objects (`Controller_*` in Logo600SE_V3) end up in the pack: exporter rule or Blender? | Blender: only collection membership decides, no visibility rule in the exporter (5.1); remove them from the `*_EXPORT` collections |
+| Q11 | OH-6 pilot shifted after the export (the glTF exporter puts bones that a clip does not key into their rest pose): fix in the `.blend` or in the exporter? | exporter: temporary base pose keys (5.6), the `.blend` stays as it is (2026-12-21) |
+| Q12 | Lights on animated skids, effects such as the heatwave | lights parented to the skid bone, mirrored with the channel, `hh_light_color_mirrored` for the other side (5.3); effects are game prefabs placed at `hh_fx` empties (5.11) (2026-12-21) |
+| Q13 | Channels of several setups that share an armature (OH-6 skids, doors) | one channel with parts per setup (5.6) (2026-12-21) |
+| Q14 | Step 2d details for OH-6 | tail light on fin type A (setups 000–003); main rotor sound by `Audio_Mainrotor` with `hh_audio_clip`; `audio_sources` in the parameter files (2026-12-21) |
 
-Found in `OH-6.blend` (to fix in Blender before converting OH-6): `hh_scale = 0.2` is not set yet; collection name
-`ANIMATION_DOORS_SETUP_001_EXPORT.` (trailing dot); `Stick_Forward` twice in the NLA of `Animation_Pilot`;
-`Stick_Right` is the active action of `Skids.003` instead of being on the pilot armature; four meshes the glTF
-exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`, `Plane.058`).
+Found in `OH-6.blend` (state 2026-12-21, to fix in Blender; `hh_scale = 0.2` is set): collection names
+`ANIMATION_DOORS_SETUP_001_EXPORT.` (trailing dot) and `_MAINROTOR_MECHANICS_EXPORT`, `…_OBJECTS`,
+`_TAILROTOR_MECHANICS_EXPORT`, `…_OBJECTS` (leading underscore) are not recognised, so they are not exported;
+`Stick_Forward` twice in the NLA of `Animation_Pilot`; `Stick_Right` is the active action of `Skids.003` instead of
+being on the pilot armature; the NLA strips named `Yaw_Left` / `Yaw_Right` hold each other's action (the clips follow
+the action names); `Stick_Collective` is also the action of `oh6_pedal_right` and `Window_Opening_Small_Front_Left`, `Yaw_Right`
+of the pilot mesh (the glTF exporter prints about 1100 harmless "Invalid animation fcurve data path" lines, more since
+the base pose keys); four meshes the glTF exporter reports as invalid (`Plane.010`, `Plane.012`, `Plane.013`,
+`Plane.058`); the image `OH-6_Canopy_A_Bolts_Normal.jpg` is missing and the `Canopy` material uses a Bump node. The
+main rotor strike box covers one blade pair, as the scene box does. The scene model's sound sources sit where the
+Logo600SE_V3 ones are (probably copied), so the pack uses the defaults (5.3) instead.
 
 ## 14 Steps
 
 1. Review of this specification; Q1 (pilot) is needed before OH-6, not before Logo600SE_V3.
-2. Exporter for Logo600SE_V3 → pack in `004_Pack` – **done (add-on 0.1.0)**; lights, audio anchors and the transfer
-   of the Unity lights/audio positions into the `.blend` follow with the loader.
+2. Exporter for Logo600SE_V3 → pack in `004_Pack` – **done (add-on 0.1.0)**; the transfer of the scene's lights,
+   strike boxes, effects, sounds and transition speeds into the `.blend` files (step 2d) – **done 2026-12-21** for
+   Logo600SE_V3 and OH-6 (add-on 0.5.0, V12).
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
    **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio, strike
    boxes, setups with canopy textures (V2), animations with mirrored channels (V4, V9), the parameters of the pack
    (chapter 7), the player build checks (V8, V10, V11), KTX2 textures and the release of unselected packs done
    (chapter 9); next: the flight/VR test.
-4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors).
+4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors; lights, strike
+   boxes, heatwave and sound since step 2d).
 5. Repositories, releases, catalog, first-start download.
 6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).
