@@ -52,6 +52,7 @@ CLIP_INPUTS = {
     ('special', 'transition'): ('Status', 'toggle'),
 }
 MIRRORS = (('gear_left', 'gear_right'), ('gear_steering_left', 'gear_steering_right'))
+FX_KINDS = ('afterburner', 'heatwave')  # game effect prefabs (HELICOPTER_PACK_SPEC.md chapter 5.11)
 POINTS_COLLECTION_RE = re.compile(r'^Points(\.\d+)?$')
 ID_RE = re.compile(r'^[A-Za-z0-9_\-]+$')
 
@@ -491,9 +492,10 @@ class Scan:
     def _anchors_lights(self):
         exported = {n for g in self.groups + list(self.setups.values()) for n in g.objects} | \
                    {n for ch in self.channels for n in ch.objects}
+        mirrored = {n: ch.mirror_of.id for ch in self.channels if ch.mirror_of for n in ch.mirror_of.objects}
         for n in sorted(exported):
             o = bpy.data.objects[n]
-            props = {k: o[k] for k in o.keys() if k.startswith('hh_')}
+            props = {k: (o[k].to_list() if hasattr(o[k], 'to_list') else o[k]) for k in o.keys() if k.startswith('hh_')}
             if 'hh_collider' in props:
                 # glTF has no empty size: the edge length of the cube goes into the manifest, the node scale does the rest
                 if props['hh_collider'] not in ('rotor_strike', 'fuselage_strike'):
@@ -502,6 +504,11 @@ class Scan:
                     self.issues.warning('colliders', '%r: hh_collider needs an empty with display type Cube' % n)
                 else:
                     props['hh_collider_size'] = round(2.0 * o.empty_display_size, 6)
+            if 'hh_fx' in props:
+                if props['hh_fx'] not in FX_KINDS:
+                    self.issues.warning('effects', '%r: hh_fx %r is no game effect (%s)' % (n, props['hh_fx'], ', '.join(FX_KINDS)))
+                if o.type != 'EMPTY':
+                    self.issues.warning('effects', '%r: hh_fx belongs on an empty (the effect is placed at its origin)' % n)
             if props:
                 self.anchors.append((n, props))
             if o.type == 'LIGHT':
@@ -513,6 +520,14 @@ class Scan:
                 if missing:
                     self.issues.info('lights', 'light %r has no %s (Unity values) - the game uses its defaults for %s'
                                      % (n, ' / '.join(missing), kind))
+                mirror_color = props.get('hh_light_color_mirrored')
+                if mirror_color is not None and not _is_color(mirror_color):
+                    self.issues.warning('lights', 'light %r: hh_light_color_mirrored must be a colour (3 numbers, linear like the light colour)' % n)
+                if n in mirrored and mirror_color is None:
+                    self.issues.info('lights', 'light %r is mirrored with channel %s and keeps its colour there - set hh_light_color_mirrored '
+                                     'for another colour on the right side' % (n, mirrored[n]))
+                elif n not in mirrored and mirror_color is not None:
+                    self.issues.info('lights', 'light %r: hh_light_color_mirrored is not used (the light is in no mirrored channel)' % n)
 
     def _materials(self):
         mats = []
@@ -701,6 +716,15 @@ def _unique(items):
             seen.add(i)
             out.append(i)
     return out
+
+
+def _is_color(value):
+    if isinstance(value, str):
+        return False
+    try:
+        return len([float(v) for v in value]) in (3, 4)
+    except (TypeError, ValueError):
+        return False
 
 
 def _upstream_types(node):

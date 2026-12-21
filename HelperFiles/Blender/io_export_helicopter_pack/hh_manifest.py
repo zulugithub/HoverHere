@@ -30,6 +30,16 @@ def _number(value):
     return None if value is None else '%g' % value
 
 
+def _property(value):
+    """Custom property as attribute text: arrays (colours, vectors) as numbers separated by spaces."""
+    if isinstance(value, (str, int, float)):
+        return value
+    try:
+        return ' '.join('%g' % float(v) for v in value)
+    except (TypeError, ValueError):
+        return str(value)
+
+
 def manifest_xml(scan, files, info, generator):
     """files: dict with model, geometry, mechanics {role: file}, parameters [files], preview, setup_textures {nnn: [(slot, map, path)]}."""
     root = ET.Element('stru_helicopter_pack', {'format_version': FORMAT_VERSION})
@@ -95,7 +105,7 @@ def manifest_xml(scan, files, info, generator):
 
     anchors = _sub(root, 'anchors')
     for name, props in scan.anchors:
-        _sub(anchors, 'anchor', node=name, **{k: v for k, v in props.items()})
+        _sub(anchors, 'anchor', node=name, **{k: _property(v) for k, v in props.items()})
     lights = _sub(root, 'lights')
     for name, light_type, kind in scan.lights:
         _sub(lights, 'light', node=name, type=light_type, role=kind)
