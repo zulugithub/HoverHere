@@ -86,6 +86,8 @@ def manifest_xml(scan, files, info, generator):
             continue
         for r in ch.roots:
             _sub(ce, 'root', r)
+        for n, part_setups in ch.parts.items():
+            _sub(ce, 'part', n, setups=' '.join(part_setups))
         for c in ch.clips:
             _sub(ce, 'clip', animation=c['action'], kind=c['kind'], input=c['input'], mode=c['mode'],
                  layer=c['layer'], blend=c['blend'],
@@ -116,6 +118,7 @@ def referenced_nodes(scan):
     for ch in scan.channels:
         if not ch.mirror_of:
             names.update(ch.roots)
+            names.update(ch.parts)
     names.update(n for n, _ in scan.anchors)
     names.update(n for n, _, _ in scan.lights)
     return names

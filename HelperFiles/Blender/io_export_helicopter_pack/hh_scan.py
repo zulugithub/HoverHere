@@ -100,6 +100,7 @@ class Channel:
         self.setups = [setup] if setup else []
         self.objects = []
         self.armatures = []
+        self.parts = {}            # object -> setups: objects of merged channels shown only in some of its setups
         self.clips = []            # dicts: kind, action, input, mode, layer, blend
         self.mirror_of = None
         self.id = None
@@ -108,9 +109,6 @@ class Channel:
     def roots(self):
         names = set(self.objects)
         return [n for n in self.objects if not (bpy.data.objects[n].parent and bpy.data.objects[n].parent.name in names)]
-
-    def key(self):
-        return (self.role, tuple(sorted(self.objects)), tuple((c['kind'], c['action']) for c in self.clips))
 
 
 class Scan:
@@ -337,7 +335,43 @@ class Scan:
                     self.issues.warning(role, '%sEmpty_O is %.2f mm away from %s (the rotor empty is authoritative)' % (prefix, d * 1000, rotor['empty']))
 
     # ---------------------------------------------------------------------------------------------------------------
+    def _merge_channels(self):
+        """Channels of one role that share objects (an armature linked into the collections of several setups) become one channel - the
+        GLB has every object once. Objects that are not in all of the merged collections become parts, shown only in their setups;
+        the objects of a general collection (no setup) are always shown, and a general channel stays general."""
+        groups = []
+        for ch in self.channels:
+            joined = [g for g in groups if g[0].role == ch.role and any(set(ch.objects) & set(m.objects) for m in g)]
+            if not joined:
+                groups.append([ch])
+                continue
+            for g in joined[1:]:
+                joined[0].extend(g)
+                groups.remove(g)
+            joined[0].append(ch)
+        self.channels = [members[0] if len(members) == 1 else self._merged(members) for members in groups]
+
+    def _merged(self, members):
+        ch = Channel(members[0].role, members[0].collections[0], None)
+        ch.collections = [c for m in members for c in m.collections]
+        general = [m for m in members if not m.setups]
+        ch.setups = [] if general else sorted({s for m in members for s in m.setups})
+        ch.objects = _unique([n for m in members for n in m.objects])
+        ch.armatures = _unique([a for m in members for a in m.armatures])
+        always = set.intersection(*(set(m.objects) for m in members)) | {n for m in general for n in m.objects}
+        parts = {n: sorted({s for m in members if n in m.objects for s in m.setups}) for n in ch.objects if n not in always}
+        for n, setups in parts.items():
+            parent = bpy.data.objects[n].parent
+            if not (parent and parts.get(parent.name) == setups):  # below a part with the same setups it follows its parent
+                ch.parts[n] = setups
+        shared = [n for n in ch.objects if sum(n in m.objects for m in members) > 1]
+        self.issues.info(ch.collections[0], '%d collections share %s - exported as one channel%s' % (
+            len(members), ', '.join(shared[:3]) + (' ...' if len(shared) > 3 else ''),
+            ', %d part(s) shown per setup' % len(ch.parts) if ch.parts else ''))
+        return ch
+
     def _channels_clips(self):
+        self._merge_channels()
         for ch in self.channels:
             family = clip_family(ch.role)
             candidates = []
@@ -397,17 +431,6 @@ class Scan:
                 layer += 1
             if not ch.clips:
                 self.issues.warning(ch.collections[0], 'no clip found (active action or NLA strip of %s)' % (', '.join(ch.objects[:3])))
-
-        # identical channels of several setups are merged
-        merged = []
-        for ch in self.channels:
-            twin = next((m for m in merged if m.key() == ch.key() and bool(m.setups) == bool(ch.setups)), None)
-            if twin:
-                twin.collections += ch.collections
-                twin.setups += ch.setups
-            else:
-                merged.append(ch)
-        self.channels = merged
 
     def _clip_speeds(self, ch, action_name, mode):
         """Action properties hh_speed / hh_speed_reverse of a toggle clip: playback speed first -> last frame and back (None = 1)."""
@@ -648,6 +671,8 @@ class Scan:
                 add('  %-24s mirror of %s (%s)' % (ch.id, ch.mirror_of.id, scope))
                 continue
             add('  %-24s %s  root=%s  [%s]' % (ch.id, '+'.join(ch.collections), ', '.join(ch.roots), scope))
+            for n, setups in ch.parts.items():
+                add('      part %-32s setups %s' % (n, ' '.join(setups)))
             for c in ch.clips:
                 speed = ''
                 if c['mode'] == 'toggle':
