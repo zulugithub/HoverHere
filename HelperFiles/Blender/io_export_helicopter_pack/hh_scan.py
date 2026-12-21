@@ -196,7 +196,12 @@ class Scan:
         recognized = set(known) | set(mech_sub) | set(low_rpm) | {c.name for c, _, _ in channel_colls}
 
         for c in scene_colls:
-            if c.name not in recognized and 'EXPORT' in c.name.upper():
+            if c.name in recognized:
+                continue
+            if 'LOW_RPM' in c.name.upper():
+                self.issues.warning('collections', 'collection %r is not recognised (name typo? expected %s) - the blur will not '
+                                    'hide its objects' % (c.name, hc.low_rpm_collection('<ROTOR>_EXPORT')))
+            elif 'EXPORT' in c.name.upper():
                 self.issues.warning('collections', 'collection %r is not recognised (name typo?) - it is not exported' % c.name)
 
         seen_groups = []

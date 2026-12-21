@@ -592,7 +592,8 @@ has reached parity.
 - Validation, reported in the console and the operator report:
   - error: two actions of the same clip kind in one channel; a missing origin empty, mechanics point or library; a
     material with only one of `HH_Procedural` / `HH_Baked`, or an `HH_Baked` that is no Principled BSDF;
-  - warning: unrecognised `*EXPORT*` collection names; procedural material nodes; more than 4 bone influences;
+  - warning: unrecognised `*EXPORT*` collection names; unrecognised `*LOW_RPM*` collection names (a misspelt tag
+    collection leaves the blur without low-rpm objects); procedural material nodes; more than 4 bone influences;
     mechanics origin ≠ rotor empty (> 0.1 mm) or axes empties ≠ points; geometry ≠ parameter files; actions stashed
     twice; pilot clips that are not on the pilot armature; missing textures; absolute paths or paths leaving the
     repository (links into `HoverHere-Heli-Common` are allowed, Blender's own asset libraries are ignored); an

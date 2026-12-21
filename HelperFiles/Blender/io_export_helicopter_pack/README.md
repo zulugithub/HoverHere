@@ -73,7 +73,8 @@ HoverHere-Heli-Common/         shared parts linked with relative paths (clone si
 rotor rpm and replaced by the rotor blur at speed (blades, pitch links, rotating swashplate, …). Link the objects into
 the tag collection (*Object > Collection > Link to Collection*), do not move them: they are exported by their own
 collection and only listed as `<low_rpm>` of the blur group in the manifest. The scan warns about tagged objects that
-are in no exported collection.
+are in no exported collection and about collections with `LOW_RPM` in the name that it does not recognise (a typo
+leaves the blur without low-rpm objects).
 
 ## Properties
 
