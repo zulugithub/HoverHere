@@ -82,7 +82,7 @@ leaves the blur without low-rpm objects).
 |---|---|---|
 | `hh_scale` | scene | export scale (default 1; OH-6: 0.2) |
 | `hh_name` | scene | helicopter id if the file name cannot be used |
-| `hh_clip_<kind>` | armature | action to use for a clip kind (`transition`, `deflection`, `rolling`, `steering`, `stick_forward`, …) |
+| `hh_clip_<kind>` | armature | action to use for a clip kind (`transition`, `transition_rear`, `deflection`, `rolling`, `steering`, `stick_forward`, …); an action that is not assigned to the armature is exported as well (temporary NLA track) |
 | `hh_speed`, `hh_speed_reverse` | action | playback speed of a transition (gear, doors, speed brake, special) from the first to the last frame and back, default 1 (Logo600SE_V3 retractable skid: 3 / 3); the manifest `<clip>` gets `speed` / `speed_reverse` |
 | `hh_audio`, `hh_light`, `hh_fx_trigger`, `hh_material` | object / material | anchors for the game (specification chapter 5.3) |
 | `hh_audio_clip` | empty with `hh_audio` | sound file in `003_Audio` if it is not called `<id>_<role>` (OH-6: `OH-6_rotor.wav` for `mainrotor`) |

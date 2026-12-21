@@ -183,6 +183,23 @@ def _restore_pose(snapshot):
                 setattr(pb, prop, value)
 
 
+def _push_extra_clips(extra_clips):
+    """Temporary NLA track on the armature for every action chosen by hh_clip_<kind> that is not assigned to it (the exporter only
+    samples the active action and NLA strips). Returns [(animation data, track)] to remove again."""
+    pushed = []
+    for arm_name, action_name in extra_clips:
+        arm, action = bpy.data.objects[arm_name], bpy.data.actions[action_name]
+        ad = arm.animation_data or arm.animation_data_create()
+        track = ad.nla_tracks.new()
+        track.name = 'HH_CLIP_TMP'
+        strip = track.strips.new(action.name, int(action.frame_range[0]), action)
+        slots = getattr(action, 'slots', None)
+        if slots is not None and len(slots) == 1 and getattr(strip, 'action_slot', None) != slots[0]:
+            strip.action_slot = slots[0]
+        pushed.append((ad, track))
+    return pushed
+
+
 def export_glb(scan, filepath):
     """Exports the objects of the scan into one GLB. Returns the list of glTF options this Blender does not know."""
     scene = bpy.context.scene
@@ -196,6 +213,7 @@ def export_glb(scan, filepath):
     detached = []
     realized = []
     base_keys = []
+    pushed = []
     try:
         for name in scan.export_objects:
             tmp.objects.link(bpy.data.objects[name])
@@ -204,6 +222,7 @@ def export_glb(scan, filepath):
             ad = bpy.data.objects[name].animation_data
             detached.append((ad, ad.action, getattr(ad, 'action_slot', None)))
             ad.action = None
+        pushed = _push_extra_clips(getattr(scan, 'extra_clips', []))
         if settings.get('export_reset_pose_bones'):
             base_keys = _add_base_pose_keys(armatures)
         view_layer.active_layer_collection = _layer_collection(view_layer.layer_collection, tmp.name)
@@ -213,6 +232,8 @@ def export_glb(scan, filepath):
     finally:
         for fcurves, fc in reversed(base_keys):
             fcurves.remove(fc)
+        for ad, track in reversed(pushed):
+            ad.nla_tracks.remove(track)
         _restore_pose(pose)
         for o in realized:
             bpy.data.objects.remove(o, do_unlink=True)

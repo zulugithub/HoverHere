@@ -307,12 +307,14 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 | pilot | `Stick_Forward` (override), `Stick_Backward`, `Stick_Left`, `Stick_Right`, `Yaw_Left`, `Yaw_Right`, `Stick_Collective` (additive) | driven | `stick_forward`, …, `collective` |
 
 - Candidate actions of a channel: the active actions and NLA strips (also stashed actions) of its objects; further
-  actions only via `hh_clip_<kind>`. The kind comes from the action name (`transition`, `deflection`, `rolling` /
+  actions only via `hh_clip_<kind>` (an action that is not assigned is pushed into a temporary NLA track for the export).
+  The kind comes from the action name (`transition`, `deflection`, `rolling` /
   `rotation`, `steering`, `doorsrear…transition`; pilot: `stick_forward` … `collective`; `opened` / `closed` are end
   poses and not used). The existing names already follow the rule (`Setup_001_Armature_Skid_Left_Deflection`,
   `Setup_003_Armature_Skid_Left_Transition`, `Stick_*`, `Yaw_*`). Two actions of the same kind in one channel stop the
-  export until `hh_clip_<kind>` decides. OH-6 doors: only `Doors_Transition_002` is assigned (active action), so it
-  is used. **[Q2]**
+  export until `hh_clip_<kind>` decides. OH-6 doors: `Doors_Transition` (front doors, unassigned) and
+  `Doors_Transition_002` (rear doors, active action) do not follow the rule, so the armature `Animation_Doors` has
+  `hh_clip_transition = Doors_Transition` and `hh_clip_transition_rear = Doors_Transition_002`. **[Q2]**
 - An action stashed twice in the NLA (OH-6: `Stick_Forward`) is reported; the exporter removes the duplicate glTF
   channels. A pilot clip that exists in the file but not on the pilot armature (OH-6: `Stick_Right`, active action of
   the mesh `Skids.003`) is reported as well.
@@ -804,7 +806,7 @@ has reached parity.
 | Id | Question | Status |
 |---|---|---|
 | Q1 | Pilot figure: option 1, 2 or 3 of chapter 5.9? | open |
-| Q2 | OH-6 doors: which action is used, `Doors_Transition` or `Doors_Transition_002`? | exporter takes the assigned `Doors_Transition_002`; confirm |
+| Q2 | OH-6 doors: which action is used, `Doors_Transition` or `Doors_Transition_002`? | both: `Doors_Transition` = front doors (short `A`), `Doors_Transition_002` = rear doors (long `A`), set with `hh_clip_transition` / `hh_clip_transition_rear` on `Animation_Doors` (chapter 5.6) |
 | Q3 | Mechanics origin: `Empty_Mainrotor` (0.182387) or `MR_Empty_O` (0.182)? | `Empty_Mainrotor` is correct (chapter 5.8) |
 | Q4 | May the user's saved parameter set override geometry parameters from Blender? | no, always from the pack, read-only in the menu (chapter 7) |
 | Q5 | Licence for own models, textures and sounds in the packs | CC BY-NC 4.0 (the game code stays GPLv3; packs are separate data) |

@@ -133,6 +133,7 @@ class Scan:
         self.setup_textures = {}   # nnn -> [(slot, map, file)]
         self.export_objects = []
         self.unmapped_actions = [] # (object, action) detached during the export
+        self.extra_clips = []      # (armature, action) chosen by hh_clip_<kind> but not assigned: pushed into the NLA during the export
 
         if not self.id:
             self.issues.error('file', 'the .blend file is not saved, no helicopter id')
@@ -412,6 +413,9 @@ class Scan:
                             self.issues.error(ch.collections[0], '%s.%s names the missing action %r' % (a, key, value))
                         else:
                             by_kind[kind] = [str(value)]
+                            assigned = {act.name for act, _ in hh_gltf.exported_actions(bpy.data.objects[a])}
+                            if str(value) not in assigned and (a, str(value)) not in self.extra_clips:
+                                self.extra_clips.append((a, str(value)))
             if family == 'pilot':
                 for kind in CLIP_LAYERS['pilot']:
                     if kind in by_kind:
