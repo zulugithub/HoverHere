@@ -13,7 +13,7 @@
 ## ##### END GPL LICENSE BLOCK #####
 
 ## glTF (GLB) export of a scanned helicopter and a check of the written file.
-## The scene is changed only temporarily (temporary collection, detached actions, baked material look) and restored.
+## The scene is changed only temporarily (temporary collection, detached actions, base pose keys, baked material look) and restored.
 
 import json
 import struct
@@ -81,16 +81,121 @@ def realize_instances(names, collection):
     return created
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Pose bones: the exporter option export_reset_pose_bones puts every bone into its rest pose before it samples an action (so that
+# the clips do not take over each other's values), and leaves them there. A bone channel that an action does not key is therefore
+# exported at rest - an armature posed by hand (the seated pilot) would stand at its rest pose in every clip. Before the export
+# every action gets temporary constant keys for the channels it does not key: the first frame (neutral pose) of another action that
+# keys the channel, else the current pose. The keys and the pose are restored afterwards.
+REST_VALUES = {'location': (0.0, 0.0, 0.0), 'rotation_quaternion': (1.0, 0.0, 0.0, 0.0), 'rotation_euler': (0.0, 0.0, 0.0),
+               'rotation_axis_angle': (0.0, 0.0, 1.0, 0.0), 'scale': (1.0, 1.0, 1.0)}
+POSE_PROPERTIES = tuple(REST_VALUES)
+
+
+def _rotation_property(pose_bone):
+    return {'QUATERNION': 'rotation_quaternion', 'AXIS_ANGLE': 'rotation_axis_angle'}.get(pose_bone.rotation_mode, 'rotation_euler')
+
+
+def exported_actions(obj):
+    """(action, slot) pairs the glTF exporter (animation mode ACTIONS) samples for an object: active action and NLA strips."""
+    ad = obj.animation_data
+    found = []
+    if ad is None:
+        return found
+    if ad.action:
+        found.append((ad.action, getattr(ad, 'action_slot', None)))
+    for track in ad.nla_tracks:
+        for strip in track.strips:
+            if strip.action and all(strip.action != a for a, _ in found):
+                found.append((strip.action, getattr(strip, 'action_slot', None)))
+    return found
+
+
+def _fcurves(action, slot):
+    """F-curve collection of an action for one slot (layered actions), the legacy action.fcurves, or None."""
+    if not hasattr(action, 'layers'):
+        return getattr(action, 'fcurves', None)
+    if slot is None and len(action.slots) == 1:
+        slot = action.slots[0]
+    if slot is None:
+        return None
+    for layer in action.layers:
+        for strip in layer.strips:
+            bag = strip.channelbag(slot)
+            if bag is not None:
+                return bag.fcurves
+    return None
+
+
+def base_pose_plan(armature):
+    """Keys the export adds to the actions of an armature: [(action, fcurves, data path, index, value)] and the bones concerned."""
+    actions = []
+    for action, slot in exported_actions(armature):
+        fcurves = _fcurves(action, slot)
+        if fcurves is not None:
+            actions.append((action, fcurves, {(fc.data_path, fc.array_index): fc for fc in fcurves}))
+    plan, bones = [], set()
+    if not actions:
+        return plan, bones
+    neutral = {}
+    for action, _, keyed in actions:
+        for key, fc in keyed.items():
+            neutral.setdefault(key, fc.evaluate(action.frame_range[0]))
+    for pb in armature.pose.bones:
+        prefix = 'pose.bones["%s"].' % bpy.utils.escape_identifier(pb.name)
+        for prop in ('location', _rotation_property(pb), 'scale'):
+            current = getattr(pb, prop)
+            for i, rest in enumerate(REST_VALUES[prop]):
+                key = (prefix + prop, i)
+                value = neutral.get(key, current[i])
+                if abs(value - rest) < 1e-6:
+                    continue  # the reset gives this value anyway
+                for action, fcurves, keyed in actions:
+                    if key not in keyed:
+                        plan.append((action, fcurves, key[0], i, value))
+                        bones.add(pb.name)
+    return plan, bones
+
+
+def _add_base_pose_keys(armatures):
+    added = []
+    for arm in armatures:
+        plan, _ = base_pose_plan(arm)
+        for action, fcurves, data_path, index, value in plan:
+            fc = fcurves.new(data_path, index=index)
+            fc.keyframe_points.add(1)
+            fc.keyframe_points[0].co = (action.frame_range[0], value)
+            fc.keyframe_points[0].interpolation = 'CONSTANT'
+            fc.update()
+            added.append((fcurves, fc))
+    return added
+
+
+def _pose_snapshot(armatures):
+    return [(arm.name, pb.name, {p: tuple(getattr(pb, p)) for p in POSE_PROPERTIES}) for arm in armatures for pb in arm.pose.bones]
+
+
+def _restore_pose(snapshot):
+    for arm_name, bone_name, values in snapshot:
+        pb = bpy.data.objects[arm_name].pose.bones.get(bone_name)
+        if pb is not None:
+            for prop, value in values.items():
+                setattr(pb, prop, value)
+
+
 def export_glb(scan, filepath):
     """Exports the objects of the scan into one GLB. Returns the list of glTF options this Blender does not know."""
     scene = bpy.context.scene
     view_layer = bpy.context.view_layer
     settings, unknown = _supported_settings()
     previous_active = view_layer.active_layer_collection.collection.name
+    armatures = [bpy.data.objects[n] for n in scan.export_objects if bpy.data.objects[n].type == 'ARMATURE']
+    pose = _pose_snapshot(armatures)
     tmp = bpy.data.collections.new(TEMP_COLLECTION)
     scene.collection.children.link(tmp)
     detached = []
     realized = []
+    base_keys = []
     try:
         for name in scan.export_objects:
             tmp.objects.link(bpy.data.objects[name])
@@ -99,11 +204,16 @@ def export_glb(scan, filepath):
             ad = bpy.data.objects[name].animation_data
             detached.append((ad, ad.action, getattr(ad, 'action_slot', None)))
             ad.action = None
+        if settings.get('export_reset_pose_bones'):
+            base_keys = _add_base_pose_keys(armatures)
         view_layer.active_layer_collection = _layer_collection(view_layer.layer_collection, tmp.name)
         materials = [bpy.data.materials[m] for m in scan.materials]
         with switch.baked_for_export(materials):
             bpy.ops.export_scene.gltf(filepath=filepath, **settings)
     finally:
+        for fcurves, fc in reversed(base_keys):
+            fcurves.remove(fc)
+        _restore_pose(pose)
         for o in realized:
             bpy.data.objects.remove(o, do_unlink=True)
         for ad, action, slot in detached:

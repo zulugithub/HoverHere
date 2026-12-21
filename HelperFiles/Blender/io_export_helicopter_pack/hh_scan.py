@@ -21,6 +21,7 @@ import re
 import bpy
 
 from . import hh_common as hc
+from . import hh_gltf
 from . import hh_material_switch as switch
 from . import hh_mechanics
 from . import hh_params
@@ -145,6 +146,7 @@ class Scan:
         self._mechanics()
         self._channels_clips()
         self._mirrors()
+        self._base_pose()
         self._anchors_lights()
         self._materials()
         self._setup_textures()
@@ -455,6 +457,14 @@ class Scan:
             ch.id = '%s_%d' % (ch.role, counts[ch.role])
 
     # ---------------------------------------------------------------------------------------------------------------
+    def _base_pose(self):
+        for ch in self.channels:
+            for a in ch.armatures:
+                plan, bones = hh_gltf.base_pose_plan(bpy.data.objects[a])
+                if bones:
+                    self.issues.info(ch.collections[0], '%s: %d posed bone(s) are not keyed by every clip - the export writes their pose '
+                                     '(the first frame of a clip that keys them, else the current pose) into the other clips' % (a, len(bones)))
+
     def _anchors_lights(self):
         exported = {n for g in self.groups + list(self.setups.values()) for n in g.objects} | \
                    {n for ch in self.channels for n in ch.objects}
