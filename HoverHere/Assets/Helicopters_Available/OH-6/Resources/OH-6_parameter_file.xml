@@ -266,6 +266,20 @@
       <debug_force_arrow_scale>  <val>0.05</val>  </debug_force_arrow_scale>
       <debug_torque_arrow_scale>  <val>0.5</val>  </debug_torque_arrow_scale>
     </visual_effects>
+    <audio_sources>
+      <motor>
+        <min_distance>  <val>10</val>  </min_distance>
+        <max_distance>  <val>50</val>  </max_distance>
+        <spatial_blend>  <val>0.995</val>  </spatial_blend>
+        <spread>  <val>165</val>  </spread>
+      </motor>
+      <mainrotor>
+        <min_distance>  <val>10</val>  </min_distance>
+        <max_distance>  <val>50</val>  </max_distance>
+        <spatial_blend>  <val>0.99</val>  </spatial_blend>
+        <spread>  <val>0</val>  </spread>
+      </mainrotor>
+    </audio_sources>
   </helicopter>
 	<tuning>
 		<vortex_ring_state>
