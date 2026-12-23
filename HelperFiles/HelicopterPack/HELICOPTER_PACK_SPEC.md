@@ -311,8 +311,12 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
   The kind comes from the action name (`transition`, `deflection`, `rolling` /
   `rotation`, `steering`, `doorsrear…transition`; pilot: `stick_forward` … `collective`; `opened` / `closed` are end
   poses and not used). The existing names already follow the rule (`Setup_001_Armature_Skid_Left_Deflection`,
-  `Setup_003_Armature_Skid_Left_Transition`, `Stick_*`, `Yaw_*`). Two actions of the same kind in one channel stop the
-  export until `hh_clip_<kind>` decides. OH-6 doors: `Doors_Transition` (front doors, unassigned) and
+  `Setup_003_Armature_Skid_Left_Transition`, `Stick_*`, `Yaw_*`). Actions of the same kind on **different objects** of
+  a channel are all exported and play together (same input, same layer; the clips of one kind animate different
+  nodes): Bell222 `special` channel, `Weapons_Transition` on `Animation_Weapons_Left` / `_Right` and
+  `Weapons_Rockets_Transition` on `Animation_Weapons_Rockets`, all driven by `Status`. Two actions of the same kind
+  on the **same** object stop the export until `hh_clip_<kind>` decides; `hh_clip_<kind>` on one or more armatures
+  replaces all candidates of that kind with the named actions. OH-6 doors: `Doors_Transition` (front doors, unassigned) and
   `Doors_Transition_002` (rear doors, active action) do not follow the rule, so the armature `Animation_Doors` has
   `hh_clip_transition = Doors_Transition` and `hh_clip_transition_rear = Doors_Transition_002`. **[Q2]**
 - An action stashed twice in the NLA (OH-6: `Stick_Forward`) is reported; the exporter removes the duplicate glTF

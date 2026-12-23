@@ -394,7 +394,7 @@ class Scan:
                         self.issues.warning(ch.collections[0], 'action %r is %d times in the NLA of %r - remove the extra NLA '
                                             'track(s); the exporter keeps one' % (action, stashed.count(action), n))
                 candidates += [(n, a) for a in stashed]
-            by_kind = {}
+            by_kind = {}   # kind -> {action: [objects that have it]}
             for owner, action in _unique(candidates):
                 kind = clip_kind(action, family)
                 if kind is None:
@@ -402,9 +402,8 @@ class Scan:
                     continue
                 if kind == 'end_pose':
                     continue
-                by_kind.setdefault(kind, [])
-                if action not in by_kind[kind]:
-                    by_kind[kind].append(action)
+                by_kind.setdefault(kind, {}).setdefault(action, []).append(owner)
+            explicit = {}
             for a in ch.armatures:
                 for key, value in bpy.data.objects[a].items():
                     if key.startswith('hh_clip_'):
@@ -412,10 +411,11 @@ class Scan:
                         if str(value) not in bpy.data.actions:
                             self.issues.error(ch.collections[0], '%s.%s names the missing action %r' % (a, key, value))
                         else:
-                            by_kind[kind] = [str(value)]
+                            explicit.setdefault(kind, {}).setdefault(str(value), []).append(a)
                             assigned = {act.name for act, _ in hh_gltf.exported_actions(bpy.data.objects[a])}
                             if str(value) not in assigned and (a, str(value)) not in self.extra_clips:
                                 self.extra_clips.append((a, str(value)))
+            by_kind.update(explicit)  # hh_clip_<kind> of any armature of the channel replaces the candidates of that kind
             if family == 'pilot':
                 for kind in CLIP_LAYERS['pilot']:
                     if kind in by_kind:
@@ -427,17 +427,24 @@ class Scan:
                                             % (kind, ', '.join(repr(x) for x in lost), ', '.join(ch.armatures) or '?', kind))
             layer = 0
             for kind in CLIP_LAYERS[family]:
-                actions = by_kind.get(kind)
-                if not actions:
+                owners = by_kind.get(kind)
+                if not owners:
                     continue
-                if len(actions) > 1:
-                    self.issues.error(ch.collections[0], 'several actions for clip %r: %s - set the armature property hh_clip_%s'
-                                      % (kind, ', '.join(actions), kind))
+                # actions of one kind on different objects (e.g. the weapon armatures of the Bell222) play together in one layer;
+                # two actions on the same object are ambiguous
+                taken = {}
+                for action, objects in owners.items():
+                    for o in objects:
+                        if o in taken:
+                            self.issues.error(ch.collections[0], 'several actions for clip %r on %s: %s, %s - set the armature property hh_clip_%s'
+                                              % (kind, o, taken[o], action, kind))
+                        taken[o] = action
                 inp, mode = CLIP_INPUTS.get((family, kind), (kind, 'driven'))
-                speed, speed_reverse = self._clip_speeds(ch, actions[0], mode)
-                ch.clips.append({'kind': kind, 'action': actions[0], 'input': inp, 'mode': mode, 'layer': layer,
-                                 'blend': 'override' if layer == 0 else 'additive',
-                                 'speed': speed, 'speed_reverse': speed_reverse})
+                for action in owners:
+                    speed, speed_reverse = self._clip_speeds(ch, action, mode)
+                    ch.clips.append({'kind': kind, 'action': action, 'input': inp, 'mode': mode, 'layer': layer,
+                                     'blend': 'override' if layer == 0 else 'additive',
+                                     'speed': speed, 'speed_reverse': speed_reverse})
                 layer += 1
             if not ch.clips:
                 self.issues.warning(ch.collections[0], 'no clip found (active action or NLA strip of %s)' % (', '.join(ch.objects[:3])))
