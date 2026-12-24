@@ -48,6 +48,10 @@ namespace HoverHere.HelicopterPack
         // applies flapping tilt, cone and pitch in the frame of these meshes. glTFast mirrors x instead: the same mesh turned by 180 deg about
         // the shaft (+Y of the blur root). This turn restores the frame the controller expects (the blur content moves by half a revolution).
         public static readonly Quaternion blur_frame_correction = Quaternion.Euler(0f, 180f, 0f);
+        // The blur meshes are placed relative to Empty_<Rotor>_Blur (else Empty_<Rotor>), not to the rest pose of the rotor: the blur root axes are
+        // the axes of that empty turned by this fixed rotation (the empty's Blender Y, the shaft, becomes the blur root's +Y; same as the q_ref of
+        // oriLH). Upright blur meshes (Z = shaft) therefore need 270 deg about X relative to the empty in Blender, whatever its orientation is.
+        public static readonly Quaternion blur_empty_frame = Quaternion.Euler(-90f, 0f, 0f) * Quaternion.Euler(0f, -180f, 0f);
 
         // The old mechanics parts were exported in the frame of their axes empty, Blender (x, y, z) -> Unity (x, y, -z); glTF and glTFast give
         // (-x, z, -y). The node the scripts move is therefore the axes empty turned by this fixed rotation (180 deg about (0, 1, -1)).
@@ -263,6 +267,16 @@ namespace HoverHere.HelicopterPack
             created.Add(blur.gameObject);
             blur.transform.SetLocalPositionAndRotation(rest.position, rest.rotation); // the holder has the frame of the slot
 
+            // frame of the blur meshes: the axes of Empty_<Rotor>_Blur (else Empty_<Rotor>), without that empty the rest pose of the rotor
+            Transform frame_empty = Pack.Node(group.origin);
+            if (frame_empty == null)
+            {
+                PackGroup rotor_group = Pack.Manifest.Group(role.Substring(0, role.Length - "_blur".Length));
+                frame_empty = rotor_group != null ? Pack.Node(rotor_group.origin) : null;
+            }
+            Vector3 frame_position = frame_empty != null ? frame_empty.position : blur.transform.position;
+            Quaternion frame_inverse = Quaternion.Inverse(frame_empty != null ? frame_empty.rotation * blur_empty_frame : blur.transform.rotation);
+
             // the controller finds its meshes by name: Rotor_Blade, Rotor_Blade_Bound, Rotor_Hub, Rotor_Hub_Bound (".001" of Blender dropped)
             foreach (string root_name in group.roots)
             {
@@ -277,8 +291,9 @@ namespace HoverHere.HelicopterPack
                     nodes.Add(root);
                 foreach (Transform node in nodes)
                 {
-                    node.SetParent(blur.transform, true);
-                    node.SetLocalPositionAndRotation(blur_frame_correction * node.localPosition, blur_frame_correction * node.localRotation);
+                    node.SetParent(blur.transform, true); // keeps the scale
+                    node.SetLocalPositionAndRotation(blur_frame_correction * (frame_inverse * (node.position - frame_position)),
+                                                     blur_frame_correction * (frame_inverse * node.rotation));
                     node.name = Base_Name(node.name);
                 }
             }
