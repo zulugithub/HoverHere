@@ -50,8 +50,9 @@ namespace HoverHere.HelicopterPack
         public static readonly Quaternion blur_frame_correction = Quaternion.Euler(0f, 180f, 0f);
         // The blur meshes are placed relative to Empty_<Rotor>_Blur (else Empty_<Rotor>), not to the rest pose of the rotor: the blur root axes are
         // the axes of that empty turned by this fixed rotation (the empty's Blender Y, the shaft, becomes the blur root's +Y; same as the q_ref of
-        // oriLH). Upright blur meshes (Z = shaft) therefore need 270 deg about X relative to the empty in Blender, whatever its orientation is.
+        // oriLH). The meshes keep their pose in that frame whatever it is (see Bake_Rotation), only the +Y of the empty is the axis they spin about.
         public static readonly Quaternion blur_empty_frame = Quaternion.Euler(-90f, 0f, 0f) * Quaternion.Euler(0f, -180f, 0f);
+        private static readonly string[] blur_mesh_names = { "Rotor_Blade", "Rotor_Blade_Bound", "Rotor_Hub", "Rotor_Hub_Bound" };
 
         // The old mechanics parts were exported in the frame of their axes empty, Blender (x, y, z) -> Unity (x, y, -z); glTF and glTFast give
         // (-x, z, -y). The node the scripts move is therefore the axes empty turned by this fixed rotation (180 deg about (0, 1, -1)).
@@ -69,6 +70,7 @@ namespace HoverHere.HelicopterPack
         private Transform holder;
         private readonly List<(Transform node, Transform parent, int index)> moved = new List<(Transform, Transform, int)>();
         private readonly List<GameObject> created = new List<GameObject>();
+        private readonly List<Mesh> baked_meshes = new List<Mesh>();
         private readonly Dictionary<string, Transform> part_of_axes_empty = new Dictionary<string, Transform>();
         private readonly Dictionary<string, Vector3> part_rest_position = new Dictionary<string, Vector3>(); // mechanics parts, frame of the slot
 
@@ -291,10 +293,15 @@ namespace HoverHere.HelicopterPack
                     nodes.Add(root);
                 foreach (Transform node in nodes)
                 {
+                    string mesh_name = Base_Name(node.name);
                     node.SetParent(blur.transform, true); // keeps the scale
-                    node.SetLocalPositionAndRotation(blur_frame_correction * (frame_inverse * (node.position - frame_position)),
-                                                     blur_frame_correction * (frame_inverse * node.rotation));
-                    node.name = Base_Name(node.name);
+                    Quaternion relative = frame_inverse * node.rotation; // pose of the mesh in the frame of the empty
+                    Quaternion local_rotation = blur_frame_correction * relative;
+                    // the controller turns the mesh about its own +Y: a mesh posed otherwise gets its pose baked into the vertices instead
+                    if (Array.IndexOf(blur_mesh_names, mesh_name) >= 0 && Quaternion.Angle(local_rotation, Quaternion.identity) > 0.01f && Bake_Rotation(node, local_rotation))
+                        local_rotation = Quaternion.identity;
+                    node.SetLocalPositionAndRotation(blur_frame_correction * (frame_inverse * (node.position - frame_position)), local_rotation);
+                    node.name = mesh_name;
                 }
             }
 
@@ -311,6 +318,47 @@ namespace HoverHere.HelicopterPack
 
             blur.transform.SetParent(Slot, false);
             blur.transform.SetSiblingIndex(Mathf.Min(index, Slot.childCount - 1));
+        }
+
+        /// <summary>Replaces the mesh of the node by a copy turned by the rotation, so that the node itself needs no rotation (false: not possible).</summary>
+        private bool Bake_Rotation(Transform node, Quaternion rotation)
+        {
+            MeshFilter filter = node.GetComponent<MeshFilter>();
+            Mesh source = filter != null ? filter.sharedMesh : null;
+            if (source == null)
+                return false;
+            if (!source.isReadable)
+            {
+                Debug.LogWarning("[HelicopterPack] " + node.name + ": mesh is not readable, its pose in the blur frame is not baked", node);
+                return false;
+            }
+            Mesh mesh = Object.Instantiate(source);
+            mesh.name = source.name;
+            Vector3[] vertices = mesh.vertices;
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i] = rotation * vertices[i];
+            mesh.vertices = vertices;
+            Vector3[] normals = mesh.normals;
+            if (normals.Length > 0)
+            {
+                for (int i = 0; i < normals.Length; i++)
+                    normals[i] = rotation * normals[i];
+                mesh.normals = normals;
+            }
+            Vector4[] tangents = mesh.tangents;
+            if (tangents.Length > 0)
+            {
+                for (int i = 0; i < tangents.Length; i++)
+                {
+                    Vector3 tangent = rotation * new Vector3(tangents[i].x, tangents[i].y, tangents[i].z);
+                    tangents[i] = new Vector4(tangent.x, tangent.y, tangent.z, tangents[i].w);
+                }
+                mesh.tangents = tangents;
+            }
+            mesh.RecalculateBounds();
+            filter.sharedMesh = mesh;
+            baked_meshes.Add(mesh);
+            return true;
         }
 
         /// <summary>Name without Blender's duplicate suffix: "Rotor_Blade.001" -> "Rotor_Blade".</summary>
@@ -1002,6 +1050,9 @@ namespace HoverHere.HelicopterPack
                 }
             }
             created.Clear();
+            foreach (Mesh mesh in baked_meshes)
+                Object.Destroy(mesh);
+            baked_meshes.Clear();
             channels.Clear();
             shown_channels = new List<PackChannel>();
             Audio_Sources.Clear();

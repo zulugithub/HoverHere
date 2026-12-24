@@ -187,10 +187,10 @@ In the first step the loader (`HelicopterPackSlot`) puts the pack into the slot 
   imported by UnityGLTF (z mirrored); glTFast mirrors x, i.e. the same mesh turned by 180° about the shaft, so the
   loader turns the blur meshes back by 180° about the blur root's +Y (the blur content moves by half a revolution,
   which is invisible). The meshes are placed relative to `Empty_<Rotor>_Blur` (else `Empty_<Rotor>`), not to the
-  rotor's rest pose, so that empty may be oriented freely in Blender (the shaft is its local Y): the blur root's axes
-  are the empty's axes turned by a fixed rotation (the one of `oriLH`), the meshes keep their authored pose relative
-  to the empty and need no manual rotation of their own. Upright blur meshes (shaft = mesh Z) are authored 270° about
-  X relative to the empty. Verified: source meshes equal the old ones (0.000 mm main, 0.489 mm tail = offset in the
+  rotor's rest pose, so that empty may be oriented freely in Blender: only its local +Y (the shaft) matters, it
+  becomes the blur root's +Y and the axis the controller turns the meshes about. The meshes need no manual rotation:
+  whatever pose they have relative to the empty is kept (a pose the controller cannot use as it is — it turns a
+  mesh about the mesh's own +Y — is baked into a copy of the mesh vertices at load time). Verified: source meshes equal the old ones (0.000 mm main, 0.489 mm tail = offset in the
   `.blend`), the deformed blade bound (cone 4°, pitch 10°, flapping 3°/−2°) has its highest and lowest point at the
   same place as the old one. **[V3]**
 
