@@ -308,9 +308,14 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // Debug 2D plot figures
     private Rect[] plot2D_graph_rect = new Rect[6];
 
-    // game logic flag
-    [HideInInspector]
-    public bool gl_pause_flag = true;
+    // game logic flag: the simulation also stays paused while a helicopter pack loads (Helicopter_Packs_Load), whatever the menus set meanwhile
+    [HideInInspector, SerializeField, UnityEngine.Serialization.FormerlySerializedAs("gl_pause_flag")]
+    bool gl_pause_flag_requested = true;
+    public bool gl_pause_flag
+    {
+        get { return gl_pause_flag_requested || helicopter_pack_loading_id != null; }
+        set { gl_pause_flag_requested = value; }
+    }
     bool gl_controller_connected_flag = false;
 
     const float RIGHT2LEFT_HANDED = -1.0f;

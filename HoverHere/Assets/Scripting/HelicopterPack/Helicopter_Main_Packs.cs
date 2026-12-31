@@ -7,7 +7,8 @@ using UnityEngine;
 // ##################################################################################
 // Helicopter packs (HELICOPTER_PACK_SPEC.md, chapter 9). With simulation/gameplay/helicopter_packs on, a helicopter of the scene that has a
 // pack shows the pack instead of its scene geometry (HelicopterPackSlot). The pack is loaded asynchronously the first time the helicopter
-// is selected - meanwhile the scene model is shown - and the helicopter is then loaded again, the same way as the helicopter selection does.
+// is selected - meanwhile the scene model is shown and the simulation is paused (gl_pause_flag) - and the helicopter is then loaded
+// again, the same way as the helicopter selection does.
 // Only the selected helicopter keeps its pack: selecting another helicopter or turning the switch off releases it.
 // ##################################################################################
 public partial class Helicopter_Main : Helicopter_TimestepModel
@@ -81,8 +82,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
     async void Helicopter_Packs_Load(string id, string folder)
     {
+        // pauses the simulation (gl_pause_flag) until the pack is applied or failed
         helicopter_pack_loading_id = id;
-        Native_Show_Message("Loading helicopter " + id + " ...", 30);
+        Native_Show_Message("Loading helicopter " + id + " ... (the simulation is paused)", 600);
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         long allocated_before = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
         LoadedHelicopterPack pack = null;
@@ -104,9 +106,18 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         // the rest poses come from the parameters of the selected helicopter: a pack of another helicopter is loaded again when it is selected
         Transform slot = helicopters_available != null ? helicopters_available.transform.Find(id) : null;
-        if (this == null || slot == null || helicopter_name != id || !Helicopter_Packs_Enabled())
+        if (this == null)
         {
             pack.Dispose();
+            return;
+        }
+        if (slot == null || helicopter_name != id || !Helicopter_Packs_Enabled())
+        {
+            pack.Dispose();
+            Native_Clear_Message();
+            // only one pack loads at a time: a helicopter selected meanwhile has not started its pack yet
+            if (Helicopter_Packs_Enabled() && helicopter_name != id)
+                Helicopter_Packs_Reload_Helicopter();
             return;
         }
         double loaded_seconds = stopwatch.Elapsed.TotalSeconds;

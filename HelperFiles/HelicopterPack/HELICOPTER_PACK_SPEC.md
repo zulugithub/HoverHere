@@ -626,7 +626,9 @@ has reached parity.
 
 ## 9 Unity loader (overview)
 
-- `GltfImport` (glTFast) loads `<Name>.glb` asynchronously; a "Loading helicopter …" message is shown meanwhile.
+- `GltfImport` (glTFast) loads `<Name>.glb` asynchronously; a "Loading helicopter …" message is shown meanwhile and
+  the simulation is paused until the pack is applied or has failed (flight input and the key actions that need a
+  running simulation are blocked as in the pause menu).
 - Instantiates below a root `<Name>` with the fixed axis compensation **[V1]**, builds the compatibility hierarchy
   (5.2), adds the components (audio sources with presets per role, lights with `Blinking`/`Landing_Lights`, rotor
   trigger boxes with `Helicopter_CollisionDetection`, `RotorBlurController`, effect prefabs, animation adapter),
@@ -683,7 +685,8 @@ has reached parity.
   in `StreamingAssets` are not imported (`DefaultImporter`).
 - Switch `simulation/gameplay/helicopter_packs` (parameter menu, saved in the PlayerPrefs, default off) while the old
   path exists. On: when a helicopter that has a pack (`HelicopterPackLocator`: downloaded before `StreamingAssets`)
-  is loaded, its pack is loaded asynchronously (the scene model is shown meanwhile), put into the compatibility
+  is loaded, its pack is loaded asynchronously (the scene model is shown meanwhile and the simulation is paused; one
+  pack loads at a time, a helicopter selected meanwhile is loaded again afterwards), put into the compatibility
   hierarchy (5.2) and the helicopter is loaded again, the same sequence as the helicopter selection (`H` key). A pack
   that cannot be loaded or applied is reported and the scene model is used until the switch is changed. Only the
   selected helicopter keeps its pack: selecting another helicopter gives the previous one its scene geometry back and
