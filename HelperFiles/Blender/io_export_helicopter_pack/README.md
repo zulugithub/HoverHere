@@ -67,6 +67,18 @@ HoverHere-Heli-<id>/
 HoverHere-Heli-Common/         shared parts linked with relative paths (clone side by side)
 ```
 
+## Setup textures
+
+Next to the `.blend`: `<id>_Canopy_<nnn>_<slot>` (colour), `<id>_Canopy_AO_<nnn>_<slot>` (occlusion),
+`<id>_Canopy_Roughness_<nnn>_<slot>` and `<id>_Canopy_Metallic_<nnn>_<slot>` (grayscale; `.png`, `.jpg` or `.tga`;
+slot `A` … `F` = material `Canopy_A` … `Canopy_F`). The game swaps them into the canopy materials when setup `nnn` is
+selected (`T` key). Roughness and metallic of a slot are written as one linear texture
+`setups/nnn/<id>_Canopy_RoughnessMetallic_<nnn>_<slot>` (map `roughness_metallic`), packed like glTF's
+`metallicRoughnessTexture`: G = roughness, B = metallic (each the red channel of its map), R = white; a missing map is
+white, so the material's factor applies. The GLB keeps a constant *Metallic* / *Roughness* socket as factor, and the
+game multiplies the map with it: for a setup metallic map link a metallic texture in the canopy material (or set
+*Metallic* to 1), otherwise the map has no effect.
+
 ## Tag collections
 
 `MAINROTOR_BLUR_LOW_RPM_OBJECTS_LIST`, `TAILROTOR_BLUR_LOW_RPM_OBJECTS_LIST`, `PROPELLER_BLUR_LOW_RPM_OBJECTS_LIST`: the objects that are visible at low

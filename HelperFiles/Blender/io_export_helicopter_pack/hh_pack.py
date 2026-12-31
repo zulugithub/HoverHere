@@ -17,6 +17,7 @@
 import datetime
 import os
 import shutil
+import tempfile
 import xml.etree.ElementTree as ET
 
 import bpy
@@ -107,7 +108,7 @@ def export_pack(folder=None, textures='ktx2'):
         return r
     try:
         _write_pack(scan, folder, r, encoder)
-    except RuntimeError as e:  # KTX2 encoding
+    except RuntimeError as e:  # KTX2 encoding, an unreadable setup texture
         r.fail(str(e))
     return r
 
@@ -179,27 +180,41 @@ def _write_pack(scan, folder, r, encoder):
     r.files.append(files['model'])
     r.glb = hh_gltf.summary(hh_gltf.read_glb_json(glb_path))
 
-    # setup textures; as KTX2 the colour maps keep their alpha only for a slot with a transparent canopy material (like the GLB images)
+    # setup textures; as KTX2 the colour maps keep their alpha only for a slot with a transparent canopy material (like the GLB images);
+    # roughness and metallic maps of a slot become one texture, packed like glTF's metallicRoughnessTexture
     alpha_slots = set()
     if encoder:
         modes = {m.get('name'): m.get('alphaMode', 'OPAQUE') for m in hh_gltf.read_glb_json(glb_path).get('materials', [])}
         alpha_slots = {slot for slot, names in scan.canopy_materials.items() if any(modes.get(n, 'OPAQUE') != 'OPAQUE' for n in names)}
-    for nnn, found in scan.setup_textures.items():
-        for slot, map_kind, fname in found:
-            src = os.path.join(scan.blend_dir, fname)
-            if encoder:
-                rel = 'setups/%s/%s.ktx2' % (nnn, os.path.splitext(fname)[0])
-                os.makedirs(os.path.dirname(os.path.join(folder, rel)), exist_ok=True)
-                if map_kind == 'color':
-                    transfer, channels = 'srgb', None if slot in alpha_slots else 3
-                else:
-                    transfer, channels = 'linear', 1 if map_kind == 'ao' else 3
-                encoder.encode_file(src, os.path.join(folder, rel), transfer, channels)
-                r.files.append(rel)
+
+    def setup_texture(nnn, slot, map_kind, src, fname):
+        if encoder:
+            rel = 'setups/%s/%s.ktx2' % (nnn, os.path.splitext(fname)[0])
+            os.makedirs(os.path.dirname(os.path.join(folder, rel)), exist_ok=True)
+            if map_kind == 'color':
+                transfer, channels = 'srgb', None if slot in alpha_slots else 3
             else:
-                rel = 'setups/%s/%s' % (nnn, fname)
-                copy(src, rel)
-            files['setup_textures'].setdefault(nnn, []).append((slot, map_kind, rel))
+                transfer, channels = 'linear', 1 if map_kind == 'ao' else 3
+            encoder.encode_file(src, os.path.join(folder, rel), transfer, channels)
+            r.files.append(rel)
+        else:
+            rel = 'setups/%s/%s' % (nnn, fname)
+            copy(src, rel)
+        files['setup_textures'].setdefault(nnn, []).append((slot, map_kind, rel))
+
+    for nnn, found in scan.setup_textures.items():
+        packed = {}  # slot -> {'roughness': file, 'metallic': file}
+        for slot, map_kind, fname in found:
+            if map_kind in ('roughness', 'metallic'):
+                packed.setdefault(slot, {})[map_kind] = os.path.join(scan.blend_dir, fname)
+            else:
+                setup_texture(nnn, slot, map_kind, os.path.join(scan.blend_dir, fname), fname)
+        for slot, maps in sorted(packed.items()):
+            fname = '%s_Canopy_RoughnessMetallic_%s_%s.png' % (scan.id, nnn, slot)
+            with tempfile.TemporaryDirectory() as tmp:
+                src = os.path.join(tmp, fname)
+                write_roughness_metallic(maps.get('roughness'), maps.get('metallic'), src)
+                setup_texture(nnn, slot, 'roughness_metallic', src, fname)
     if encoder:
         r.messages += encoder.lines
         r.note('KTX2    %d file(s) encoded in %.0f s: %s -> %s bytes' % (
@@ -220,6 +235,42 @@ def _write_pack(scan, folder, r, encoder):
         r.fail('clips missing in the GLB: %s' % ', '.join(sorted(clips - animations)))
     if animations - clips:
         r.note('INFO    animations in the GLB that no channel uses: %s' % ', '.join(sorted(animations - clips)))
+
+
+def write_roughness_metallic(roughness, metallic, dst):
+    """Writes the roughness and the metallic map (files, either may be None) as one linear RGB PNG the way Blender's glTF exporter packs
+    metallicRoughnessTexture: G = roughness, B = metallic, each taken from the red channel of its map; R and a missing map are white,
+    so the material's factor applies (the GLB keeps the factor of a constant socket). A smaller map is scaled to the larger size."""
+    import numpy as np
+    images = []
+    try:
+        maps = []  # (channel, image)
+        for channel, path in ((1, roughness), (2, metallic)):
+            if path:
+                image = bpy.data.images.load(path, check_existing=False)
+                images.append(image)
+                image.colorspace_settings.name = 'Non-Color'
+                maps.append((channel, image))
+        width = max(image.size[0] for _, image in maps)
+        height = max(image.size[1] for _, image in maps)
+        pixels = np.ones((width * height, 4), np.float32)
+        buffer = np.empty(width * height * 4, np.float32)
+        for channel, image in maps:
+            if tuple(image.size) != (width, height):
+                image.scale(width, height)
+            image.pixels.foreach_get(buffer)
+            pixels[:, channel] = buffer[0::4]
+        del buffer
+        out = bpy.data.images.new(os.path.basename(dst), width, height, alpha=False)
+        images.append(out)
+        out.colorspace_settings.name = 'Non-Color'
+        out.pixels.foreach_set(pixels.ravel())
+        out.filepath_raw = dst
+        out.file_format = 'PNG'
+        out.save()
+    finally:
+        for image in images:
+            bpy.data.images.remove(image)
 
 
 def _addon_version():

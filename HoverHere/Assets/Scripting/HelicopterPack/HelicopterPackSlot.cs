@@ -869,11 +869,13 @@ namespace HoverHere.HelicopterPack
         // textures are released afterwards. KTX2 files keep the glTF orientation (top row first), which glTFast shows through a flipped
         // texture transform of the material: setup files and GLB images have to be of the same kind.
         // ##################################################################################
-        private static readonly Dictionary<string, (string[] properties, bool linear)> canopy_maps = new Dictionary<string, (string[], bool)>
+        private static readonly Dictionary<string, (string[] properties, bool linear, bool red_only)> canopy_maps = new Dictionary<string, (string[], bool, bool)>
         {
-            { "color", (new[] { "baseColorTexture", "_BaseMap", "_MainTex" }, false) },
-            { "ao", (new[] { "occlusionTexture", "_OcclusionMap" }, true) },
+            { "color", (new[] { "baseColorTexture", "_BaseMap", "_MainTex" }, false, false) },
+            { "roughness_metallic", (new[] { "metallicRoughnessTexture", "_MetallicGlossMap" }, true, false) }, // G roughness, B metallic
+            { "ao", (new[] { "occlusionTexture", "_OcclusionMap" }, true, true) },
         };
+        private static readonly HashSet<string> separate_maps = new HashSet<string> { "roughness", "metallic" }; // packs of exporter < 0.6
 
         private Dictionary<string, List<Material>> canopy_materials = new Dictionary<string, List<Material>>(); // slot -> materials
         private readonly Dictionary<(Material material, string property), Texture> embedded_textures = new Dictionary<(Material, string), Texture>();
@@ -908,13 +910,17 @@ namespace HoverHere.HelicopterPack
                     {
                         if (!canopy_materials.ContainsKey(pack_texture.slot ?? ""))
                             continue; // no material of this slot in the pack (e.g. the setup's own canopy carries its texture in the GLB)
-                        if (!canopy_maps.TryGetValue(pack_texture.map ?? "", out (string[] properties, bool linear) map))
+                        if (!canopy_maps.TryGetValue(pack_texture.map ?? "", out (string[] properties, bool linear, bool red_only) map))
                         {
                             if (reported_maps.Add(pack_texture.map ?? ""))
-                                Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": setup texture map '" + pack_texture.map + "' is not supported yet (" + pack_texture.path + ")");
+                                Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": setup texture map '" + pack_texture.map + "' " +
+                                                 (separate_maps.Contains(pack_texture.map ?? "")
+                                                      ? "is written by an older exporter - export the pack again (roughness and metallic become one map 'roughness_metallic')"
+                                                      : "is not supported") +
+                                                 " (" + pack_texture.path + ")");
                             continue;
                         }
-                        (Texture2D texture, bool flipped) = await Load_Texture_Async(Path.Combine(Pack.Folder, pack_texture.path), map.linear);
+                        (Texture2D texture, bool flipped) = await Load_Texture_Async(Path.Combine(Pack.Folder, pack_texture.path), map.linear, map.red_only);
                         if (texture != null)
                             loaded.Add((pack_texture, texture, flipped, map.properties));
                     }
@@ -995,8 +1001,9 @@ namespace HoverHere.HelicopterPack
             Release_Setup_Textures();
         }
 
-        /// <summary>The texture of a setup file and whether it is stored top row first (KTX2), null if it cannot be read.</summary>
-        private static async Task<(Texture2D texture, bool flipped)> Load_Texture_Async(string path, bool linear)
+        /// <summary>The texture of a setup file and whether it is stored top row first (KTX2), null if it cannot be read.
+        /// red_only: a KTX2 map of which only the red channel is used (occlusion) keeps its own format instead of BC7.</summary>
+        private static async Task<(Texture2D texture, bool flipped)> Load_Texture_Async(string path, bool linear, bool red_only)
         {
             if (!File.Exists(path))
             {
@@ -1017,8 +1024,7 @@ namespace HoverHere.HelicopterPack
                         Debug.LogWarning("[HelicopterPack] setup texture " + path + " could not be read: " + request.error);
                         return (null, false);
                     }
-                    // the only linear map of a setup is the ambient occlusion map, which uses the red channel only
-                    TextureResult result = await HelicopterPackTextures.Load_Ktx_Async(request.downloadHandler.nativeData, linear, false, linear);
+                    TextureResult result = await HelicopterPackTextures.Load_Ktx_Async(request.downloadHandler.nativeData, linear, false, red_only);
                     if (result == null || result.errorCode != ErrorCode.Success || result.texture == null)
                     {
                         Debug.LogWarning("[HelicopterPack] setup texture " + path + " could not be decoded: " + (result != null ? result.errorCode.ToString() : "-"));

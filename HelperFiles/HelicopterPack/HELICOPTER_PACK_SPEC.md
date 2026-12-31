@@ -263,15 +263,19 @@ the other side.
 - Optional collection properties, copied into the manifest: `hh_setup_name` (shown in the UI) and
   `hh_gear_fixed_lowered` (replaces the Animator parameter `Wheel_Only_Allowed_Lowered`).
 - Canopy texture swap: materials named `Canopy_A` … `Canopy_F` (a Blender suffix `.001` is ignored), also on rotors,
-  get the files `setups/nnn/<Name>_Canopy_nnn_X.png`, `_Canopy_Roughness_nnn_X`, `_Canopy_Metallic_nnn_X`,
-  `_Canopy_AO_nnn_X` (today's names next to the `.blend`; the exporter writes them as `.ktx2`, chapter 8). A missing
+  get the files `setups/nnn/<Name>_Canopy_nnn_X.png` (map `color`), `_Canopy_AO_nnn_X` (`ao`) and
+  `_Canopy_RoughnessMetallic_nnn_X` (`roughness_metallic`; the exporter packs `<Name>_Canopy_Roughness_nnn_X` and
+  `_Canopy_Metallic_nnn_X` next to the `.blend` like glTF's `metallicRoughnessTexture`: G = roughness, B = metallic,
+  R and a missing map white, so the material factor applies - the GLB keeps a constant socket as factor, which
+  multiplies the map). The exporter writes them as `.ktx2` (chapter 8). A missing
   file keeps the texture embedded in the GLB. This also replaces the EC135 / AH56 special case in
   `Load_Helicopter_Different_Setups`. **[V2]**
 - Setup-specific objects with their own material (e.g. `Canopy_NEW` in setup 003) carry their textures in the GLB.
 - Loader: the manifest lists the canopy materials with their slot (`<canopy_materials>`). When a setup is selected
   its files are read asynchronously (`.ktx2`: KTX for Unity, transcoded in a job with the file's mip chain; `.png`:
-  `UnityWebRequestTexture`, decoded off the main thread, with mipmaps; `color` in sRGB, `ao` linear) and, once all
-  are loaded, put into `baseColorTexture` / `occlusionTexture` of the glTFast materials. The setup appears together
+  `UnityWebRequestTexture`, decoded off the main thread, with mipmaps; `color` in sRGB, `ao` and `roughness_metallic`
+  linear) and, once all are loaded, put into `baseColorTexture` / `occlusionTexture` / `metallicRoughnessTexture` of the
+  glTFast materials. The setup appears together
   with its textures: until they are loaded the previous setup stays visible as it is (objects, channels, textures),
   then textures, objects and channels change in one frame and the animators are bound to the new channels; a quicker
   `T` press drops the older request. The first setup after a load is shown at once (before it, all setups of the GLB
@@ -279,9 +283,10 @@ the other side.
   row first), which glTFast shows through a flipped texture transform of the material: setup files and GLB images must
   be of the same kind (a mix is reported once, the texture would be upside down). A slot
   without a file in the selected setup shows the embedded texture again; a slot without a material in the pack is
-  skipped (setup 003 `B`: its canopy `Canopy_NEW` has its own material). Roughness and metallic maps are not applied
-  yet (glTF keeps both in one texture, G = roughness, B = metallic; a warning is logged once); no Logo600SE_V3 setup
-  has them. The low-rpm dither copies of the blur (5.2) are made again after a change.
+  skipped (setup 003 `B`: its canopy `Canopy_NEW` has its own material). The maps `roughness` / `metallic` of packs
+  written before add-on 0.6.0 are skipped with one warning (export the pack again). Bell222 setups 000/001 have
+  roughness maps (tested 2026-12-31: PNG and KTX2/BC7, the `T` key swaps colour, AO and roughness); no Logo600SE_V3
+  setup has them. The low-rpm dither copies of the blur (5.2) are made again after a change.
 - Logo600SE_V3: setups 000–003 have `A` files; setup 004 has none and shows the embedded texture (the GLB embeds
   `002_A`, which the setup 004 prefab also uses for the fins). The Unity project's `00n_B` files (except `003_B`) and
   `004_A` are not used by the Logo600SE_V3 setup prefabs and are not needed in the pack.
@@ -574,7 +579,8 @@ separated by spaces:
 
 ## 8 Exporter (Blender)
 
-Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.5.0: effects `hh_fx`, `hh_light_color_mirrored`,
+Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.6.0: setup roughness/metallic maps packed into one
+`roughness_metallic` texture, booster effects/sounds, `smoke`; 0.5.0: effects `hh_fx`, `hh_light_color_mirrored`,
 channels merged by shared objects with parts, base pose keys; 0.4.0: KTX2 textures; 0.3.0: low-rpm tag collections,
 transition speeds `hh_speed` / `hh_speed_reverse`; usage in its `README.md`); the old exporters stay until the new path
 has reached parity.
