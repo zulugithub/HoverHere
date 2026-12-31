@@ -415,20 +415,19 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 
 ### 5.9 Pilot figure
 
-- Armature + skinned mesh in `ANIMATION_PILOT_EXPORT` below `Empty_Animation_Pilot` (OH-6: armature `Animation_Pilot`,
-  93 bones, mesh `rp_claudia_rigged_002_geo.001`); clips as in table 5.6. Her seated pose is kept by the base pose
-  keys of the export (5.6).
-- glTF allows 4 bone influences per vertex; the OH-6 pilot mesh has up to 5. The exporter keeps the 4 strongest and
-  normalizes. **[V6]**
-- License (no legal advice): the figure is the RenderPeople model *rp_claudia_rigged_002*. The RenderPeople terms
-  allow real-time use in computer games (4.1 b) but forbid passing the 3D data on to third parties, also modified
-  (4.2 b). A public `.blend` (OH-6.blend contains her 20 MB texture packed) and a downloadable GLB both pass the 3D data
-  on. Options **[Q1]**:
-  1. The pilot becomes a game asset (built into the game like the transmitter pilot `Pilot/Pilot`); packs contain only
-     the seat anchor `Empty_Animation_Pilot` with `hh_crew = claudia` and the stick/pedal clips belong to the game
-     asset. In Blender she moves to a private `.blend` that `OH-6.blend` links (File → Link).
-  2. Replace her by a figure with a free license (e.g. a MakeHuman/MPFB export, CC0), which can be part of packs.
-  3. Ask RenderPeople for written consent.
+- Armature + skinned mesh in `ANIMATION_PILOT_EXPORT` below `Empty_Animation_Pilot`; clips as in table 5.6. Her
+  seated pose is kept by the base pose keys of the export (5.6).
+- The figure "Claudia" is a MakeHuman figure in `HoverHere-Heli-Common/001_3D_Model/Claudia/Claudia.blend`. Every
+  full-scale helicopter links it (File → Link, relative path `//..\..\HoverHere-Heli-Common\…`, so the Common
+  repository must lie next to the helicopter repository): armature `Animation_Pilot` (151 bones), meshes `Human`,
+  `Human.high-poly` (eyes), `Human.eyebrow008`, `Human.eyelashes04`, `Human.elvs_crude_t-shirt_male`,
+  `Human.punkduck_female_tight_jeans`, `Human.punkduck_riding_boots`. Hair and earrings of `Claudia.blend` are not
+  exported.
+- glTF allows 4 bone influences per vertex; the exporter keeps the 4 strongest and normalizes. **[V6]**
+- License (no legal advice): body, skin, eyes and T-shirt are CC0; jeans and boots (by punkduck) are CC BY 4.0, so
+  the figure may be part of the public `.blend` files and the packs, with attribution: the `CREDITS.md` of Common and
+  of every helicopter with the pilot names them, and the exporter copies `CREDITS.md` into the pack **[Q1]**. The
+  former RenderPeople figure *rp_claudia_rigged_002* (passing on the 3D data forbidden) is no longer used.
 
 ### 5.10 Booster / afterburner (Bell222 "Airwolf")
 
@@ -876,7 +875,7 @@ has reached parity.
 
 | Id | Question | Status |
 |---|---|---|
-| Q1 | Pilot figure: option 1, 2 or 3 of chapter 5.9? | open |
+| Q1 | Pilot figure: RenderPeople figure (passing on the 3D data forbidden) as game asset, a free figure, or ask RenderPeople? | a free figure: MakeHuman "Claudia" (CC0, jeans and boots CC BY 4.0) in `HoverHere-Heli-Common`, linked by the helicopters (chapter 5.9) |
 | Q2 | OH-6 doors: which action is used, `Doors_Transition` or `Doors_Transition_002`? | both: `Doors_Transition` = front doors (short `A`), `Doors_Transition_002` = rear doors (long `A`), set with `hh_clip_transition` / `hh_clip_transition_rear` on `Animation_Doors` (chapter 5.6) |
 | Q3 | Mechanics origin: `Empty_Mainrotor` (0.182387) or `MR_Empty_O` (0.182)? | `Empty_Mainrotor` is correct (chapter 5.8) |
 | Q4 | May the user's saved parameter set override geometry parameters from Blender? | no, always from the pack, read-only in the menu (chapter 7) |
