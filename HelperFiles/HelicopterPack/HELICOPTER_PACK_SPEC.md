@@ -809,6 +809,21 @@ has reached parity.
   into each GLB, so every pack stays self-contained.
 - Each helicopter repository has a `.gitignore` for `004_Pack/` and Blender backups (`*.blend1`, `*_backup_*.blend`);
   OH-6 also ignores its reference images `002_3D_Model/Images/`.
+- `HelperFiles/HelicopterPack/create_repositories.py` (Python 3.8+, git ≥ 2.31, 7-Zip) creates and updates these
+  repositories from `HoverHere-data`; without `--execute` it only prints what it would do. Per folder it
+  - takes the id from `005_Parameter/<id>_information_file.xml` and renames the folder to `HoverHere-Heli-<id>`
+    (e.g. `HoverHere-Heli-Belll222` → `HoverHere-Heli-Bell222`); `TEMPLATE` and `RAH66_Comanche` are skipped
+    (`--exclude`), `--only` selects repositories;
+  - packs every `.psd` (GitHub rejects files over 100 MB) with 7-Zip Ultra into `<file>.psd.7z`, or into 90 MB volumes
+    `<file>.psd.7z.001…` if the archive is larger than 95 MB; only new or changed PSDs are packed again. The `.psd`
+    files themselves are git-ignored; `unzip_psds.bat` (generated) unpacks all archives after cloning and never
+    overwrites existing PSDs (`-aos`);
+  - writes the README header (title, name, preview image `005_Parameter/<id>_preview_image.jpg`), refuses files over
+    95 MB, commits as `zulugithub <zgrad@web.de>` and pushes branch `master` without force.
+  - Repositories are created **private**; `--public <id>…|all` creates them public. The visibility of an existing
+    repository is never changed. The token comes from `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`, must belong to
+    the owner and is only passed to git through environment variables (never stored in `.git/config`).
+  - Release downloads (below) need public repositories: the game reads release assets without a token.
 - A release (git tag `vX.Y.Z`) carries the pack zip as attached file; the zip is not part of the git history.
 - Catalog `Helicopters/catalog.xml` in the main repository, read via its raw URL: id, name, version, zip URL,
   SHA-256, size, license, minimum game version. New helicopters appear without a game update.
