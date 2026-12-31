@@ -23,6 +23,8 @@ namespace HoverHere.HelicopterPack
         public string version;
         public string date;
         public string info;
+        public string homepagelink; // optional, "Open link" button of the helicopter selection
+        public string downloadlink; // optional
         public string license;
         public string generator;
         public string source;

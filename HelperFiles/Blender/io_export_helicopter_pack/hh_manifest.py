@@ -44,8 +44,12 @@ def manifest_xml(scan, files, info, generator):
     """files: dict with model, geometry, mechanics {role: file}, parameters [files], preview, setup_textures {nnn: [(slot, map, path)]}."""
     root = ET.Element('stru_helicopter_pack', {'format_version': FORMAT_VERSION})
     _sub(root, 'id', scan.id)
-    for key in ('name', 'author', 'version', 'date', 'info', 'license'):
+    for key in ('name', 'author', 'version', 'date', 'info'):
         _sub(root, key, info.get(key, ''))
+    for key in ('homepagelink', 'downloadlink'):  # optional, only if the information file has them
+        if info.get(key) and info[key] != '-':
+            _sub(root, key, info[key])
+    _sub(root, 'license', info.get('license', ''))
     _sub(root, 'generator', generator)
     _sub(root, 'source', scan.id + '.blend')
     _sub(root, 'scale', repr(scan.scale))

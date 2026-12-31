@@ -227,6 +227,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         {
             helicopter__prefabs_vertical_position_on_scroll_view_ui = 0;
             int selection_id = 0;
+            SortedDictionary<string, string> packs = HoverHere.HelicopterPack.HelicopterPackLocator.Enumerate_Packs();
 
             foreach (Transform each_helicopter in helicopters_available.transform)
             {
@@ -235,11 +236,16 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 // only show helicopter in list, which are marked as favourit when filter toggle "ui_toggle_show_only_favourites.isOn == true" is active
                 if (!(ui_selection.ui_toggle_show_only_favourites.isOn == true && (PlayerPrefs.GetInt("SavedSetting____" + selection_name + "____is_helicopter_favourite", 0) == 0 ? false : true) == false ) )
                 {
-                    // import xml
-                    helicopter_selection_content = new stru_selection_content();
-                    TextAsset txtAsset = (TextAsset)Resources.Load(each_helicopter.name + "_information_file", typeof(TextAsset));
-                    if (txtAsset != null)
-                         helicopter_selection_content = Common.Helper.IO_XML_Deserialize<stru_selection_content>(txtAsset);
+                    // information and preview from the helicopter's pack (manifest), else from the scene model's Resources
+                    packs.TryGetValue(selection_name, out string pack_folder);
+                    if (!Helicopter_Packs_Selection_Info(selection_name, pack_folder, out helicopter_selection_content, out Texture2D preview))
+                    {
+                        helicopter_selection_content = new stru_selection_content();
+                        TextAsset txtAsset = (TextAsset)Resources.Load(each_helicopter.name + "_information_file", typeof(TextAsset));
+                        if (txtAsset != null)
+                             helicopter_selection_content = Common.Helper.IO_XML_Deserialize<stru_selection_content>(txtAsset);
+                        preview = (Texture2D)Resources.Load(selection_name + "_preview_image", typeof(Texture2D));
+                    }
 
                     //Common.Helper.IO_XML_Serialize(txtAsset,"c:/Temp/test1.txt");
 
@@ -247,7 +253,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     GameObject prefab_instance = Instantiate_Selection_Element_Prefab(ui_selection, ref helicopter__prefabs_vertical_position_on_scroll_view_ui);
 
                     // setup instanced prefab (settings and listeners)
-                    Setup_Selection_Element_Instance(ref prefab_instance, ui_Selection_Type, selection_id, selection_name, helicopter_selection_content, null);
+                    Setup_Selection_Element_Instance(ref prefab_instance, ui_Selection_Type, selection_id, selection_name, helicopter_selection_content, null, preview);
                 }
                 selection_id++;
             }
@@ -314,10 +320,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
-    // setup prefab instance
+    // setup prefab instance (helicopter_preview: preview image of a helicopter)
     // ##################################################################################
     void Setup_Selection_Element_Instance(ref GameObject prefab_instance, Ui_Selection_Type ui_Selection_Type, int selection_id, 
-        string selection_name, stru_selection_content selection_content, stru_skymap_paths stru_skymap_path)
+        string selection_name, stru_selection_content selection_content, stru_skymap_paths stru_skymap_path, Texture2D helicopter_preview = null)
     {
         // object's favourite toggle 
         Toggle favourite_toggle = prefab_instance.transform.Find("Toggle_Favourite").GetComponent<Toggle>();
@@ -340,7 +346,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             favourite_toggle.isOn = PlayerPrefs.GetInt("SavedSetting____" + selection_name + "____is_helicopter_favourite", 0) == 0 ? false : true;
 
             // load preview image
-            texture2D = (Texture2D)Resources.Load(selection_name + "_preview_image", typeof(Texture2D));
+            texture2D = helicopter_preview;
             if (texture2D != null)
                 prefab_instance.transform.Find("Image").GetComponent<Image>().sprite = Sprite.Create(texture2D, new Rect(0, 0, texture2D.width, texture2D.height), new Vector2(0, 0), 1); 
         }

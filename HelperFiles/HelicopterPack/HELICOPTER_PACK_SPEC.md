@@ -63,7 +63,9 @@ Logo600SE_V3/
 ```
 
 Name, author, version, date and info of the manifest come from `005_Parameter/<id>_information_file.xml` (today's
-information file of the game).
+information file of the game), with its optional `homepagelink` and `downloadlink`. The game's helicopter selection
+shows this information and the preview of the pack (downloaded before built-in, `HelicopterPackLocator`), whatever
+the `helicopter_packs` switch; only a helicopter without a pack uses the scene model's `Resources` files.
 
 - `<Name>` is the helicopter id used today (`helicopter_name`, PlayerPrefs keys like
   `SavedSetting____Logo600SE_V3____...`). It must never change.
@@ -479,6 +481,7 @@ XML, like the existing `*_information_file.xml`. Excerpt of the generated `Logo6
   <version>2.0</version>
   <date>31.01.2020</date>
   <info>Updated 01.09.2021. The LOGO 600 SE is a special version of the LOGO 600 series with a longer tail boom. …</info>
+  <!-- optional <homepagelink>, <downloadlink> from the information file (exporter 0.6.1) -->
   <license>CC-BY-NC-4.0</license>
   <generator>HoverHere pack exporter 0.1.0, Blender 5.3.1, 2026-12-19</generator>
   <source>Logo600SE_V3.blend</source>
@@ -889,4 +892,6 @@ Logo600SE_V3 ones are (probably copied), so the pack uses the defaults (5.3) ins
 4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors; lights, strike
    boxes, heatwave and sound since step 2d).
 5. Repositories, releases, catalog, first-start download.
-6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters).
+6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters). The helicopter selection
+   already reads the packs (chapter 3, 9); still missing: helicopters without a scene child (empty slot until the
+   pack is applied, `Load_Helicopter` needs `Helicopter_Model` and `Audio Source Motor` before that).

@@ -67,6 +67,9 @@ HoverHere-Heli-<id>/
 HoverHere-Heli-Common/         shared parts linked with relative paths (clone side by side)
 ```
 
+`<id>_information_file.xml` gives the manifest `name`, `author`, `date`, `version`, `info` and the optional
+`homepagelink` / `downloadlink`; the game's helicopter selection shows them with `<id>_preview_image.jpg` of the pack.
+
 ## Setup textures
 
 Next to the `.blend`: `<id>_Canopy_<nnn>_<slot>` (colour), `<id>_Canopy_AO_<nnn>_<slot>` (occlusion),

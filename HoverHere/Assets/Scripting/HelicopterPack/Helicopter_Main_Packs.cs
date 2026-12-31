@@ -428,6 +428,91 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
 
+    // ##################################################################################
+    // helicopter selection (UI_Script_Selecting): name, author, date, version, info, links and preview image come from the helicopter's pack
+    // whatever the switch, so the list needs no Resources files of a scene model. Cached per manifest file and its write time; the old
+    // preview texture is destroyed when the pack has changed.
+    // ##################################################################################
+    sealed class Helicopter_Pack_Selection_Info
+    {
+        public string manifest_path;
+        public System.DateTime manifest_time;
+        public stru_selection_content content;
+        public Texture2D preview;
+    }
+    readonly Dictionary<string, Helicopter_Pack_Selection_Info> helicopter_pack_selection_infos = new Dictionary<string, Helicopter_Pack_Selection_Info>();
+
+    /// <summary>Selection content and preview (null if the pack has none) of the pack in this folder; false: no folder or no readable manifest.</summary>
+    bool Helicopter_Packs_Selection_Info(string helicopter, string pack_folder, out stru_selection_content content, out Texture2D preview)
+    {
+        content = null;
+        preview = null;
+        if (pack_folder == null)
+            return false;
+        string manifest_path = HelicopterPackLocator.Manifest_Path(pack_folder);
+        System.DateTime manifest_time = File.GetLastWriteTimeUtc(manifest_path);
+        helicopter_pack_selection_infos.TryGetValue(helicopter, out Helicopter_Pack_Selection_Info cached);
+        if (cached != null && cached.manifest_path == manifest_path && cached.manifest_time == manifest_time)
+        {
+            content = cached.content;
+            preview = cached.preview;
+            return true;
+        }
+
+        HelicopterPackManifest manifest;
+        try
+        {
+            manifest = HelicopterPackManifest.Load(manifest_path);
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the selection shows the scene model's information, the manifest cannot be read: " + e.Message);
+            return false;
+        }
+        string Text(string value, string fallback)
+        {
+            return string.IsNullOrEmpty(value) ? fallback : value;
+        }
+        var defaults = new stru_selection_content();
+        content = new stru_selection_content
+        {
+            name = Text(manifest.name, helicopter),
+            author = Text(manifest.author, defaults.author),
+            date = Text(manifest.date, defaults.date),
+            version = Text(manifest.version, defaults.version),
+            info = Text(manifest.info, defaults.info),
+            homepagelink = Text(manifest.homepagelink, defaults.homepagelink),
+            downloadlink = Text(manifest.downloadlink, defaults.downloadlink),
+        };
+
+        string preview_path = Path.Combine(pack_folder, Text(manifest.preview, helicopter + "_preview_image.jpg"));
+        if (File.Exists(preview_path))
+        {
+            preview = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            preview.name = Path.GetFileNameWithoutExtension(preview_path);
+            if (!preview.LoadImage(File.ReadAllBytes(preview_path), true))
+            {
+                UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": preview image " + preview_path + " cannot be read");
+                Destroy(preview);
+                preview = null;
+            }
+        }
+
+        if (cached != null && cached.preview != null)
+            Destroy(cached.preview);
+        helicopter_pack_selection_infos[helicopter] = new Helicopter_Pack_Selection_Info
+        {
+            manifest_path = manifest_path,
+            manifest_time = manifest_time,
+            content = content,
+            preview = preview,
+        };
+        return true;
+    }
+    // ##################################################################################
+
+
+
     void OnDestroy()
     {
         foreach (HelicopterPackSlot slot in helicopter_pack_slots.Values)
@@ -436,5 +521,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             slot.Pack.Dispose();
         }
         helicopter_pack_slots.Clear();
+        foreach (Helicopter_Pack_Selection_Info info in helicopter_pack_selection_infos.Values)
+        {
+            if (info.preview != null)
+                Destroy(info.preview);
+        }
+        helicopter_pack_selection_infos.Clear();
     }
 }

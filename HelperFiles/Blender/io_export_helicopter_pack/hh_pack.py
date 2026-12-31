@@ -64,7 +64,7 @@ def _read_info(path):
     info = {}
     if path and os.path.exists(path):
         root = ET.parse(path).getroot()
-        for key in ('name', 'author', 'date', 'version', 'info'):
+        for key in ('name', 'author', 'date', 'version', 'info', 'homepagelink', 'downloadlink'):
             e = root.find(key)
             if e is not None and e.text:
                 info[key] = ' '.join(e.text.split())
