@@ -606,6 +606,11 @@ has reached parity.
 
 - Output: the pack folder (default `<repository>/004_Pack/<Name>/`, configurable), not the Unity project. A previous
   pack of the same helicopter is replaced; any other non-empty folder is refused.
+- All helicopters at once: `python HelperFiles/HelicopterPack/export_all_packs.py [--data <HoverHere-data>]
+  [--blender <blender.exe>] [--only <id>…] [--report] [--textures ktx2|original]` runs `run_hh_pack.py` headless for
+  every `HoverHere-Heli-*` folder (id from `005_Parameter/<id>_information_file.xml`; TEMPLATE, Common and
+  RAH66_Comanche skipped). A Python error, a missing `.blend` or a missing KTX tool counts as failure; the Blender
+  output of each helicopter goes to `004_Pack/export.log`.
 - glTF settings: GLB, +Y up, apply modifiers, custom properties (extras), punctual lights, materials, images in their
   original format, animations as actions merged by action name (per armature, `export_anim_single_armature` off,
   slid to frame 0), skins with 4 influences, no cameras, no tangents (they produced validator errors on degenerate
