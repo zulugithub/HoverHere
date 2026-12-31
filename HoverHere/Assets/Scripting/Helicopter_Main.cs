@@ -758,6 +758,66 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
+    // Airwolf's rocket booster: the afterburner effects and sounds are optional, a helicopter without them
+    // (or with deactivated objects) simply has no booster effects
+    // ##################################################################################
+    Transform Booster_Transform()
+    {
+        if (helicopters_available == null || string.IsNullOrEmpty(helicopter_name))
+            return null;
+        Transform helicopter = helicopters_available.transform.Find(helicopter_name);
+        return helicopter != null ? helicopter.Find("Booster") : null;
+    }
+
+    void Booster_Set_Effects(bool on)
+    {
+        Transform booster = Booster_Transform();
+        if (booster == null)
+            return;
+        foreach (string name in new[] { "Afterburner_Left", "Afterburner_Right" })
+        {
+            Transform effect = booster.Find(name);
+            if (effect != null)
+                effect.gameObject.SetActive(on);
+        }
+    }
+
+    // called for every loaded helicopter: the sources of the previous helicopter must not be kept
+    void Booster_Find_Audio_Sources(Transform helicopter)
+    {
+        Transform booster = helicopter != null ? helicopter.Find("Booster") : null;
+        booster_audio_source = Booster_Find_Audio_Source(booster, "Audio Source Booster");
+        booster_audio_source_continous = Booster_Find_Audio_Source(booster, "Audio Source Booster Continous");
+    }
+
+    static AudioSource Booster_Find_Audio_Source(Transform booster, string name)
+    {
+        Transform source = booster != null ? booster.Find(name) : null;
+        return source != null && source.gameObject.activeSelf ? source.GetComponent<AudioSource>() : null;
+    }
+
+    void Booster_Play_Audio()
+    {
+        float volume = helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f;
+        foreach (AudioSource source in new[] { booster_audio_source, booster_audio_source_continous })
+        {
+            if (source == null || !source.isActiveAndEnabled)
+                continue;
+            source.volume = volume;
+            if (!source.isPlaying)
+                source.Play();
+        }
+    }
+
+    void Booster_Stop_Audio()
+    {
+        if (booster_audio_source != null)
+            booster_audio_source.Stop();
+        if (booster_audio_source_continous != null)
+            booster_audio_source_continous.Stop();
+    }
+
+    // ##################################################################################
     // Resets the model to the initial conditions states
     // ##################################################################################
     public void Reset_Simulation_States()
@@ -799,15 +859,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         {
             u_inputs[5] = 0;
 
-            Transform go_;
-            GameObject Helicopter_Selected_ = helicopters_available.transform.Find(helicopter_name).gameObject;
-            go_ = Helicopter_Selected_.transform.Find("Booster").gameObject.transform.Find("Afterburner_Left");
-            if (go_ != null) go_.gameObject.SetActive(false);
-            go_ = Helicopter_Selected_.transform.Find("Booster").gameObject.transform.Find("Afterburner_Right");
-            if (go_ != null) go_.gameObject.SetActive(false);
-
-            booster_audio_source.Stop();
-            booster_audio_source_continous.Stop();
+            Booster_Set_Effects(false);
+            Booster_Stop_Audio();
 
             transmitter_audio_source.volume = (helicopter_ODE.par.transmitter_and_helicopter.transmitter.countdown_volume.val / 100f) * (helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f);
         }
@@ -1104,14 +1157,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         u_inputs[5] = 0;
         if (native_parameters != null && (native_parameters.Values.helicopter.booster.booster_exists != 0))
-        {
-            Transform go_;
-            GameObject Helicopter_Selected_ = helicopters_available.transform.Find(helicopter_name).gameObject;
-            go_ = Helicopter_Selected_.transform.Find("Booster").gameObject.transform.Find("Afterburner_Left");
-            if (go_ != null) go_.gameObject.SetActive(false);
-            go_ = Helicopter_Selected_.transform.Find("Booster").gameObject.transform.Find("Afterburner_Right");
-            if (go_ != null) go_.gameObject.SetActive(false);
-        }
+            Booster_Set_Effects(false);
     }
     // ##################################################################################
 
@@ -2473,13 +2519,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         transmitter_audio_source = GameObject.Find("Pilot/Transmitter Sound").gameObject.GetComponent<AudioSource>();
         commentator_audio_source = GameObject.Find("Commentator/Commentator Sound").gameObject.GetComponent<AudioSource>();
         crash_audio_source = GameObject.Find("Helicopters_Available").gameObject.GetComponent<AudioSource>();
-        if (GameObject.Find("Booster/Audio Source Booster") != null)
-            booster_audio_source = GameObject.Find("Booster/Audio Source Booster").gameObject.GetComponent<AudioSource>();
-        if (GameObject.Find("Booster/Audio Source Booster Continous") != null)
-            booster_audio_source_continous = GameObject.Find("Booster/Audio Source Booster Continous").gameObject.GetComponent<AudioSource>();
-        
+
 
         GameObject Helicopter_Selected = helicopters_available.transform.Find(helicopter_name).gameObject;
+        Booster_Find_Audio_Sources(Helicopter_Selected.transform);
 
 
         bool rotor_disk_complexity;
@@ -3409,19 +3452,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                         {
                             u_inputs[5] = 1;
 
-                            Transform go_;
-                            GameObject Helicopter_Selected_ = helicopters_available.transform.Find(helicopter_name).gameObject;
-                            go_ = Helicopter_Selected_.transform.Find("Booster").gameObject.transform.Find("Afterburner_Left");
-                            if (go_ != null) go_.gameObject.SetActive(true);
-                            go_ = Helicopter_Selected_.transform.Find("Booster").gameObject.transform.Find("Afterburner_Right");
-                            if (go_ != null) go_.gameObject.SetActive(true);
-
-                            booster_audio_source.volume = (helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f);
-                            booster_audio_source_continous.volume = (helicopter_ODE.par.simulation.audio.master_sound_volume.val / 100f);
-                            if (!booster_audio_source.isPlaying)
-                                booster_audio_source.Play();
-                            if (!booster_audio_source_continous.isPlaying)
-                                booster_audio_source_continous.Play();
+                            Booster_Set_Effects(true);
+                            Booster_Play_Audio();
                         }
                     }
                     if (UnityEngine.InputSystem.Keyboard.current.leftArrowKey.wasPressedThisFrame || UnityEngine.InputSystem.Keyboard.current.rightArrowKey.wasPressedThisFrame)
@@ -3434,15 +3466,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                         {
                             u_inputs[5] = 0;
 
-                            Transform go_;
-                            GameObject Helicopter_Selected_ = helicopters_available.transform.Find(helicopter_name).gameObject;
-                            go_ = Helicopter_Selected_.transform.Find("Booster").gameObject.transform.Find("Afterburner_Left");
-                            if (go_ != null) go_.gameObject.SetActive(false);
-                            go_ = Helicopter_Selected_.transform.Find("Booster").gameObject.transform.Find("Afterburner_Right");
-                            if (go_ != null) go_.gameObject.SetActive(false);
-
-                            booster_audio_source.Stop();
-                            booster_audio_source_continous.Stop();
+                            Booster_Set_Effects(false);
+                            Booster_Stop_Audio();
                         }
                     }
                     if (UnityEngine.InputSystem.Keyboard.current.downArrowKey.wasPressedThisFrame)

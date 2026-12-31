@@ -136,10 +136,17 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     {
         bool pause = gl_pause_flag;
         gl_pause_flag = true;
-        Load_Helicopter(ref active_helicopter_id);
-        UI_Update_Parameter_Settings_UI();
-        Reset_Simulation_States();
-        gl_pause_flag = pause;
+        try
+        {
+            Load_Helicopter(ref active_helicopter_id);
+            UI_Update_Parameter_Settings_UI();
+            Reset_Simulation_States();
+        }
+        finally
+        {
+            // a failed reload must not leave the simulation paused for good
+            gl_pause_flag = pause;
+        }
         Reset_Animation_Wheels(Wheels_Status_Variants.lowered);
     }
 
