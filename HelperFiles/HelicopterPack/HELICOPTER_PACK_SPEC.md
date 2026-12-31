@@ -564,10 +564,16 @@ separated by spaces:
   the first, so there is nothing to migrate yet); newer → the pack is not used, message "please update HoverHere".
 - Adding a parameter with a default never breaks a pack (missing = default). Only renamed or moved parameters need a
   migration. The exporter runs `hoverhere_params_check` on the pack if it is available.
-- Rotor blur tuning is no physics: `visual_effects/mainrotor_blur`, `tailrotor_blur`, `propeller_blur` (13 values each:
-  blade/hub transparency, spread, spreading, sigma and colour, rpm fade start/end, low-rpm threshold) in
-  `Helicopter_Parameter.cs`, tuned in the in-game menu and stored in the hand-tuned `<Name>_parameter_file.xml`. The
-  loader applies them to the `RotorBlurController`; the blade count comes from the physics (`b`). Blender only
+- Rotor blur tuning is no physics: `visual_effects/mainrotor_blur`, `tailrotor_blur`, `propeller_blur` (34 values each:
+  blade/hub transparency, spread, spreading, sigma and colour, rpm fade start/end, low-rpm threshold; the `initial_*`
+  transparency/spread/spreading/sigma of blade and hub at and below `rpm_fade_start`; the blade shading (`blade_spec_color`,
+  `_intensity`, `_sharpness`, `_threshold`, `blade_smoothness`, `blade_diffuse_strength`, `blade_ambient_strength`,
+  `blade_env_reflection_intensity`); the hub shading (`hub_metallic`, `hub_smoothness`, `hub_specular_highlights`,
+  `hub_environment_reflections`); `automatic_spreading`) in `Helicopter_Parameter.cs`, defaults = the template
+  `Resources/HelicopterPack/Rotor_Blur`, tuned in the in-game menu and stored in the hand-tuned `<Name>_parameter_file.xml`
+  (missing elements keep the defaults). The loader applies them to the `RotorBlurController` every frame; the blade count
+  comes from the physics (`b`). The capture quality (spread samples, hub count, render texture sizes) stays in the
+  template, because it sizes the buffers once at start. Blender only
   provides the blur geometry (`Rotor_Blade`, `Rotor_Blade_Bound`, `Rotor_Hub`, `Rotor_Hub_Bound` below `Empty_*_Blur`)
   and the low-rpm objects (tag collection `<ROTOR>_BLUR_LOW_RPM_OBJECTS_LIST`, chapter 5.1).
 - 3D sound settings are no physics either: `audio_sources/motor`, `mainrotor`, `tailrotor`, `propeller`, `servo`

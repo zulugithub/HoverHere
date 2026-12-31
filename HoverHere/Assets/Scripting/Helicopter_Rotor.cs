@@ -642,6 +642,27 @@ namespace Rotor
             rotor_blur_controller.rpmFadeStart = blur.rpm_fade_start.val;
             rotor_blur_controller.rpmFadeEnd = blur.rpm_fade_end.val;
             rotor_blur_controller.LowRpmGeometryThreshold = blur.low_rpm_geometry_threshold.val;
+            rotor_blur_controller.initialBladeTransparency = blur.initial_blade_transparency.val;
+            rotor_blur_controller.initialBladeSpreadDeg = blur.initial_blade_spread_deg.val;
+            rotor_blur_controller.initialBladeSpreading = blur.initial_blade_spreading.val;
+            rotor_blur_controller.initialBladeSigma = blur.initial_blade_sigma.val;
+            rotor_blur_controller.initialHubTransparency = blur.initial_hub_transparency.val;
+            rotor_blur_controller.initialHubSpreadDeg = blur.initial_hub_spread_deg.val;
+            rotor_blur_controller.initialHubSpreading = blur.initial_hub_spreading.val;
+            rotor_blur_controller.initialHubSigma = blur.initial_hub_sigma.val;
+            rotor_blur_controller.bladeSpecColorOverride = new Color(blur.blade_spec_color.vect3.x, blur.blade_spec_color.vect3.y, blur.blade_spec_color.vect3.z, 1f);
+            rotor_blur_controller.bladeSpecIntensityOverride = blur.blade_spec_intensity.val;
+            rotor_blur_controller.bladeSpecSharpnessOverride = blur.blade_spec_sharpness.val;
+            rotor_blur_controller.bladeSpecThresholdOverride = blur.blade_spec_threshold.val;
+            rotor_blur_controller.bladeSmoothnessOverride = blur.blade_smoothness.val;
+            rotor_blur_controller.bladeDiffuseStrengthOverride = blur.blade_diffuse_strength.val;
+            rotor_blur_controller.bladeAmbientStrengthOverride = blur.blade_ambient_strength.val;
+            rotor_blur_controller.bladeEnvReflectionIntensityOverride = blur.blade_env_reflection_intensity.val;
+            rotor_blur_controller.hubMetallicOverride = blur.hub_metallic.val;
+            rotor_blur_controller.hubSmoothnessOverride = blur.hub_smoothness.val;
+            rotor_blur_controller.hubSpecularHighlights = blur.hub_specular_highlights.val;
+            rotor_blur_controller.hubEnvironmentReflections = blur.hub_environment_reflections.val;
+            rotor_blur_controller.automaticSpreading = blur.automatic_spreading.val;
         }
         // ##################################################################################
 

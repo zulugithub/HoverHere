@@ -1098,7 +1098,7 @@ namespace Parameter
 
     // ##################################################################################
     // rotor blur parameter (RotorBlurController on "<Rotor>_Blur"), one set per rotor
-    // the blurred look is reached at rpm_fade_end; below rpm_fade_start the blur keeps its initial values (game defaults)
+    // the blurred look is reached at rpm_fade_end; at and below rpm_fade_start the blur uses the initial_* values
     // ##################################################################################
     [Serializable]
     public class stru_rotor_blur
@@ -1116,8 +1116,29 @@ namespace Parameter
         public stru_float rpm_fade_start { get; set; } // [rpm]
         public stru_float rpm_fade_end { get; set; } // [rpm]
         public stru_float low_rpm_geometry_threshold { get; set; } // [rpm]
+        public stru_float initial_blade_transparency { get; set; } // [0...1]
+        public stru_float initial_blade_spread_deg { get; set; } // [deg]
+        public stru_float initial_blade_spreading { get; set; } // [deg]
+        public stru_float initial_blade_sigma { get; set; } // [-]
+        public stru_float initial_hub_transparency { get; set; } // [0...1]
+        public stru_float initial_hub_spread_deg { get; set; } // [deg]
+        public stru_float initial_hub_spreading { get; set; } // [deg]
+        public stru_float initial_hub_sigma { get; set; } // [-]
+        public stru_Vector3 blade_spec_color { get; set; } // [0...1] RGB
+        public stru_float blade_spec_intensity { get; set; } // [-]
+        public stru_float blade_spec_sharpness { get; set; } // [-]
+        public stru_float blade_spec_threshold { get; set; } // [-]
+        public stru_float blade_smoothness { get; set; } // [-]
+        public stru_float blade_diffuse_strength { get; set; } // [-]
+        public stru_float blade_ambient_strength { get; set; } // [-]
+        public stru_float blade_env_reflection_intensity { get; set; } // [-]
+        public stru_float hub_metallic { get; set; } // [0...1]
+        public stru_float hub_smoothness { get; set; } // [0...1]
+        public stru_bool hub_specular_highlights { get; set; } // [-]
+        public stru_bool hub_environment_reflections { get; set; } // [-]
+        public stru_bool automatic_spreading { get; set; } // [-]
 
-        // defaults: Logo600SE_V3 main rotor
+        // defaults: Logo600SE_V3 main rotor (= the template Resources/HelicopterPack/Rotor_Blur)
         public stru_rotor_blur()
         {
             blade_transparency = new stru_float { val = 0.973f, min = 0.0f, max = 1.0f, hint = "Rotor blur: transparency of the blurred blades", comment = "", unit = "-" };
@@ -1133,6 +1154,27 @@ namespace Parameter
             rpm_fade_start = new stru_float { val = 150f, min = 0.0f, max = 20000f, hint = "Rotor blur: rotor speed where the blur starts to fade in", comment = "", unit = "rpm" };
             rpm_fade_end = new stru_float { val = 500f, min = 0.0f, max = 20000f, hint = "Rotor blur: rotor speed where the blur is complete", comment = "", unit = "rpm" };
             low_rpm_geometry_threshold = new stru_float { val = 50f, min = 0.0f, max = 20000f, hint = "Rotor blur: below this rotor speed the blades are shown without blur", comment = "", unit = "rpm" };
+            initial_blade_transparency = new stru_float { val = 0.95f, min = 0.0f, max = 1.0f, hint = "Rotor blur: transparency of the blurred blades at and below rpm_fade_start", comment = "", unit = "-" };
+            initial_blade_spread_deg = new stru_float { val = 30f, min = 0.0f, max = 360f, hint = "Rotor blur: spread angle of the blade copies at and below rpm_fade_start", comment = "", unit = "deg" };
+            initial_blade_spreading = new stru_float { val = 30f, min = 0.0f, max = 360f, hint = "Rotor blur: angular blur of the blades at and below rpm_fade_start", comment = "", unit = "deg" };
+            initial_blade_sigma = new stru_float { val = 0.35f, min = 0.01f, max = 2.0f, hint = "Rotor blur: shape (sigma) of the blade blur at and below rpm_fade_start", comment = "", unit = "-" };
+            initial_hub_transparency = new stru_float { val = 0.95f, min = 0.0f, max = 1.0f, hint = "Rotor blur: transparency of the blurred hub at and below rpm_fade_start", comment = "", unit = "-" };
+            initial_hub_spread_deg = new stru_float { val = 30f, min = 0.0f, max = 360f, hint = "Rotor blur: spread angle of the hub copies at and below rpm_fade_start", comment = "", unit = "deg" };
+            initial_hub_spreading = new stru_float { val = 30f, min = 0.0f, max = 360f, hint = "Rotor blur: angular blur of the hub at and below rpm_fade_start", comment = "", unit = "deg" };
+            initial_hub_sigma = new stru_float { val = 0.35f, min = 0.01f, max = 2.0f, hint = "Rotor blur: shape (sigma) of the hub blur at and below rpm_fade_start", comment = "", unit = "-" };
+            blade_spec_color = new stru_Vector3 { vect3 = new Vector3(0.1254902f, 0.1254902f, 0.1254902f), hint = "Rotor blur: specular color of the blurred blades (RGB 0...1)", comment = "", unit = "-" };
+            blade_spec_intensity = new stru_float { val = 2500f, min = 0.0f, max = 5000f, hint = "Rotor blur: specular intensity of the blurred blades", comment = "", unit = "-" };
+            blade_spec_sharpness = new stru_float { val = 25000f, min = 1.0f, max = 100000f, hint = "Rotor blur: specular sharpness of the blurred blades", comment = "", unit = "-" };
+            blade_spec_threshold = new stru_float { val = 50f, min = 0.0f, max = 100f, hint = "Rotor blur: specular threshold of the blurred blades", comment = "", unit = "-" };
+            blade_smoothness = new stru_float { val = 1.0f, min = 0.05f, max = 2.0f, hint = "Rotor blur: smoothness of the blurred blades", comment = "", unit = "-" };
+            blade_diffuse_strength = new stru_float { val = 3f, min = 0.0f, max = 10f, hint = "Rotor blur: diffuse light strength of the blurred blades", comment = "", unit = "-" };
+            blade_ambient_strength = new stru_float { val = 0.4f, min = 0.0f, max = 1.0f, hint = "Rotor blur: ambient light strength of the blurred blades", comment = "", unit = "-" };
+            blade_env_reflection_intensity = new stru_float { val = 0.0f, min = 0.0f, max = 0.1f, hint = "Rotor blur: environment reflection intensity of the blurred blades", comment = "", unit = "-" };
+            hub_metallic = new stru_float { val = 1.0f, min = 0.0f, max = 1.0f, hint = "Rotor blur: metallic of the blurred hub", comment = "", unit = "-" };
+            hub_smoothness = new stru_float { val = 0.5f, min = 0.0f, max = 1.0f, hint = "Rotor blur: smoothness of the blurred hub", comment = "", unit = "-" };
+            hub_specular_highlights = new stru_bool { val = true, hint = "Rotor blur: specular highlights on the blurred hub", comment = "", unit = "-" };
+            hub_environment_reflections = new stru_bool { val = true, hint = "Rotor blur: environment reflections on the blurred hub", comment = "", unit = "-" };
+            automatic_spreading = new stru_bool { val = false, hint = "Rotor blur: compute the angular blur from rpm and frame time instead of blade_spreading/hub_spreading", comment = "", unit = "-" };
         }
     }
     // ##################################################################################
