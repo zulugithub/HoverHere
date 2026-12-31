@@ -792,6 +792,10 @@ has reached parity.
   *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
   load it next to the scene model in Play Mode, V1 report, V3 report incl. blur meshes and the objects the scene
   model hides, glTFast variant materials).
+- `HelperFiles/HelicopterPack/copy_packed_from_HoverHere_data.bat [HoverHere-data folder] [/nopause]` copies all
+  exported packs (`HoverHere-Heli-*/004_Pack/<id>/` with `<id>_pack.xml`, except Common, TEMPLATE and the ids in
+  `EXCLUDE_IDS`, currently RAH66_Comanche) into `StreamingAssets/Helicopters/<id>/`. It mirrors each pack folder
+  (robocopy `/MIR`), so files of an older export are deleted, but it keeps Unity's `.meta` files; exit code 1 on error.
 
 ## 10 Distribution and repositories
 
