@@ -421,13 +421,14 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
   full-scale helicopter links it (File → Link, relative path `//..\..\HoverHere-Heli-Common\…`, so the Common
   repository must lie next to the helicopter repository): armature `Animation_Pilot` (151 bones), meshes `Human`,
   `Human.high-poly` (eyes), `Human.eyebrow008`, `Human.eyelashes04`, `Human.elvs_crude_t-shirt_male`,
-  `Human.punkduck_female_tight_jeans`, `Human.punkduck_riding_boots`. Hair and earrings of `Claudia.blend` are not
-  exported.
+  `Human.punkduck_female_tight_jeans`, `Human.punkduck_riding_boots`, in some helicopters also the hair
+  `Human.ponytail01` and the earrings `Human.elvs_twisty_hoops1` (e.g. Bell206, not Bell222).
 - glTF allows 4 bone influences per vertex; the exporter keeps the 4 strongest and normalizes. **[V6]**
-- License (no legal advice): body, skin, eyes and T-shirt are CC0; jeans and boots (by punkduck) are CC BY 4.0, so
-  the figure may be part of the public `.blend` files and the packs, with attribution: the `CREDITS.md` of Common and
-  of every helicopter with the pilot names them, and the exporter copies `CREDITS.md` into the pack **[Q1]**. The
-  former RenderPeople figure *rp_claudia_rigged_002* (passing on the 3D data forbidden) is no longer used.
+- License (no legal advice): body, skin, eyes, hair and T-shirt are CC0; jeans and boots (by punkduck) and earrings
+  (by Elvaerwyn) are CC BY 4.0, so the figure may be part of the public `.blend` files and the packs, with
+  attribution: the `CREDITS.md` of Common and of every helicopter with the pilot names them, and the exporter copies
+  `CREDITS.md` into the pack **[Q1]**. The former RenderPeople figure *rp_claudia_rigged_002* (passing on the 3D data
+  forbidden) is no longer used.
 
 ### 5.10 Booster / afterburner (Bell222 "Airwolf")
 
@@ -481,7 +482,7 @@ XML, like the existing `*_information_file.xml`. Excerpt of the generated `Logo6
   <date>31.01.2020</date>
   <info>Updated 01.09.2021. The LOGO 600 SE is a special version of the LOGO 600 series with a longer tail boom. …</info>
   <!-- optional <homepagelink>, <downloadlink> from the information file (exporter 0.6.1) -->
-  <license>CC-BY-NC-4.0</license>
+  <license>CC-BY-NC-4.0</license>  <!-- from LICENSE.txt: CC-BY-NC-4.0 or CC-BY-NC-SA-4.0 (exporter 0.6.2) -->
   <generator>HoverHere pack exporter 0.1.0, Blender 5.3.1, 2026-12-19</generator>
   <source>Logo600SE_V3.blend</source>
   <scale>1.0</scale>
@@ -587,7 +588,8 @@ separated by spaces:
 
 ## 8 Exporter (Blender)
 
-Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.6.0: setup roughness/metallic maps packed into one
+Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.6.2: licence id of the manifest from the first line
+of `LICENSE.txt`; 0.6.1: `homepagelink` / `downloadlink`; 0.6.0: setup roughness/metallic maps packed into one
 `roughness_metallic` texture, booster effects/sounds, `smoke`; 0.5.0: effects `hh_fx`, `hh_light_color_mirrored`,
 channels merged by shared objects with parts, base pose keys; 0.4.0: KTX2 textures; 0.3.0: low-rpm tag collections,
 transition speeds `hh_speed` / `hh_speed_reverse`; usage in its `README.md`); the old exporters stay until the new path
@@ -852,7 +854,8 @@ has reached parity.
   manufacturer product images). No material uses them; they must not be added to the public repository.
 - Every repository has `LICENSE.txt` (CC BY-NC 4.0 legal code), a licence section in `README.md` and `CREDITS.md`,
   which lists every third-party or unclear item with origin and licence; unknown origins are marked and replaced
-  over time.
+  over time. Helicopters based on a ShareAlike model use CC BY-NC-SA 4.0 instead: AH-1W_Super_Cobra, Bell206 and
+  SA342_Gazelle are based on Animium models (CC BY-NC-SA 3.0).
 
 ## 12 Verification items (pilot: Logo600SE_V3)
 
@@ -875,11 +878,11 @@ has reached parity.
 
 | Id | Question | Status |
 |---|---|---|
-| Q1 | Pilot figure: RenderPeople figure (passing on the 3D data forbidden) as game asset, a free figure, or ask RenderPeople? | a free figure: MakeHuman "Claudia" (CC0, jeans and boots CC BY 4.0) in `HoverHere-Heli-Common`, linked by the helicopters (chapter 5.9) |
+| Q1 | Pilot figure: RenderPeople figure (passing on the 3D data forbidden) as game asset, a free figure, or ask RenderPeople? | a free figure: MakeHuman "Claudia" (CC0; jeans, boots and earrings CC BY 4.0) in `HoverHere-Heli-Common`, linked by the helicopters (chapter 5.9) |
 | Q2 | OH-6 doors: which action is used, `Doors_Transition` or `Doors_Transition_002`? | both: `Doors_Transition` = front doors (short `A`), `Doors_Transition_002` = rear doors (long `A`), set with `hh_clip_transition` / `hh_clip_transition_rear` on `Animation_Doors` (chapter 5.6) |
 | Q3 | Mechanics origin: `Empty_Mainrotor` (0.182387) or `MR_Empty_O` (0.182)? | `Empty_Mainrotor` is correct (chapter 5.8) |
 | Q4 | May the user's saved parameter set override geometry parameters from Blender? | no, always from the pack, read-only in the menu (chapter 7) |
-| Q5 | Licence for own models, textures and sounds in the packs | CC BY-NC 4.0 (the game code stays GPLv3; packs are separate data) |
+| Q5 | Licence for own models, textures and sounds in the packs | CC BY-NC 4.0 (the game code stays GPLv3; packs are separate data); CC BY-NC-SA 4.0 for helicopters based on ShareAlike models (chapter 11) |
 | Q6 | `Armature_WELLE` (17 bones, in no collection) | not needed, ignored (chapter 5.1) |
 | Q7 | OH-6 tail rotor: `OH-6.blend` gives z = −0.06574, `OH-6_parameter_file.xml` has −0.062 (3.7 mm) | open |
 | Q8 | Logo600SE_V3 servo 3: the `.blend` differs from the committed `…_mainrotor_mechanics.xml` (0.6°) - is the `.blend` right? | open |

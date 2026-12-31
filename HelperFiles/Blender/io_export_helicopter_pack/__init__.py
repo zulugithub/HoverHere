@@ -20,7 +20,7 @@
 bl_info = {
     "name": "HoverHere Helicopter Pack",
     "author": "Zulu",
-    "version": (0, 6, 1),
+    "version": (0, 6, 2),
     "blender": (4, 2, 0),
     "location": "File > Export > HoverHere Pack, View3D > Sidebar > HoverHere",
     "description": "Export a helicopter as HoverHere runtime pack (glTF + manifest + parameter files)",

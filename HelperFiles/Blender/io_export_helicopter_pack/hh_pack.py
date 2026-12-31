@@ -26,6 +26,11 @@ from . import hh_gltf, hh_ktx2, hh_manifest, hh_params, hh_scan
 
 AUDIO_EXTENSIONS = ('.wav', '.ogg')
 TEXTURE_FORMATS = ('ktx2', 'original')
+# first line of the Creative Commons legal code in LICENSE.txt -> licence id in the manifest
+LICENSES = {
+    'Attribution-NonCommercial 4.0 International': 'CC-BY-NC-4.0',
+    'Attribution-NonCommercial-ShareAlike 4.0 International': 'CC-BY-NC-SA-4.0',
+}
 
 
 class Result:
@@ -69,6 +74,15 @@ def _read_info(path):
             if e is not None and e.text:
                 info[key] = ' '.join(e.text.split())
     return info
+
+
+def _read_license(repo):
+    """Licence id from the first line of LICENSE.txt; None without the file, '' for an unknown text."""
+    path = os.path.join(repo, 'LICENSE.txt')
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding='utf-8-sig', errors='replace') as f:
+        return LICENSES.get(f.readline().strip(), '')
 
 
 def _prepare_folder(folder, pack_id):
@@ -156,7 +170,10 @@ def _write_pack(scan, folder, r, encoder):
     info = _read_info(info_file)
     if not info:
         r.note('WARNING no %s_information_file.xml in 005_Parameter - name/author/version are empty' % scan.id)
-    info['license'] = 'CC-BY-NC-4.0' if os.path.exists(os.path.join(scan.repo, 'LICENSE.txt')) else ''
+    license_id = _read_license(scan.repo)
+    if license_id == '':
+        r.note('WARNING LICENSE.txt is not one of %s - the manifest has no licence' % ', '.join(sorted(LICENSES.values())))
+    info['license'] = license_id or ''
 
     # audio, licence
     audio_dir = os.path.join(scan.repo, '003_Audio')

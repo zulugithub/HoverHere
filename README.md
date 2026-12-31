@@ -92,7 +92,8 @@ Some of the code is based on different sources from the internet recherches. Ple
 
 The pilot figure "Claudia" of the full-scale helicopters is made with [MakeHuman](http://www.makehumancommunity.org) (CC0).
 Her jeans (`punkduck_female_tight_jeans`, [node 391](http://www.makehumancommunity.org/node/391)) and boots
-(`punkduck_riding_boots`, [node 1566](http://www.makehumancommunity.org/node/1566)) are by punkduck, licensed under
+(`punkduck_riding_boots`, [node 1566](http://www.makehumancommunity.org/node/1566)) are by punkduck, her earrings
+(`elvs_twisty_hoops1`, [node 1442](http://www.makehumancommunity.org/node/1442)) by Elvaerwyn, all licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each helicopter pack lists its third-party items in its `CREDITS.md`.
 
 ## License
