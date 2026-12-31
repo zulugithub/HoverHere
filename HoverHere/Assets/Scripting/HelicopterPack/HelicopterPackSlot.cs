@@ -511,8 +511,12 @@ namespace HoverHere.HelicopterPack
         // Effects of the game (Resources/HelicopterPack/Effects/<hh_fx>, HELICOPTER_PACK_SPEC.md chapter 5.11) at the hh_fx empties, also in
         // mirrored channels. A prefab is made for a unit empty in Unity metres: +Y of the Blender empty (local -z after glTFast) is the flow
         // direction, the empty's scale (with the pack scale) sizes it, so its particle systems use the scaling mode Hierarchy.
+        // An effect with hh_fx_trigger = booster is off until the booster is switched on (Set_Booster).
         // ##################################################################################
         public const string effects_folder = "HelicopterPack/Effects/";
+        public const string booster_trigger = "booster";
+
+        private readonly List<GameObject> booster_effects = new List<GameObject>();
 
         private void Setup_Effects()
         {
@@ -527,8 +531,29 @@ namespace HoverHere.HelicopterPack
                     Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": no effect \"" + fx + "\" in the game (hh_fx of " + anchor.node + ")");
                     continue;
                 }
+                string trigger = anchor.Property("hh_fx_trigger");
+                if (trigger != null && trigger != booster_trigger)
+                    Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": unknown hh_fx_trigger \"" + trigger + "\" of " + anchor.node + " (the effect is always on)");
                 foreach (Transform node in Pack.Instances(anchor.node))
-                    created.Add(Object.Instantiate(prefab, node, false));
+                {
+                    GameObject effect = Object.Instantiate(prefab, node, false);
+                    created.Add(effect);
+                    if (trigger == booster_trigger)
+                    {
+                        effect.SetActive(false);
+                        booster_effects.Add(effect);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Switches the effects with hh_fx_trigger = booster (up arrow on, left / right arrow off).</summary>
+        public void Set_Booster(bool on)
+        {
+            foreach (GameObject effect in booster_effects)
+            {
+                if (effect != null)
+                    effect.SetActive(on);
             }
         }
         // ##################################################################################
@@ -537,9 +562,10 @@ namespace HoverHere.HelicopterPack
 
         // ##################################################################################
         // Sounds of the pack (audio/<id>_<role>.wav|ogg, HELICOPTER_PACK_SPEC.md chapter 5.3). The scripts look the sources up by name below the
-        // slot; motor and servos (with mechanics) without null check, so these are always created. Place: hh_audio empty, else Empty_Motor,
-        // the rotor position, the servo arm. Pitch and volume come from the scripts, the 3D settings from the helicopter parameters.
-        // Without sounds in the pack the scene model's sources stay.
+        // slot; motor and servos (with mechanics) without null check, so these are always created. Place: hh_audio empty (several: their
+        // middle), else Empty_Motor, the rotor position, the servo arm. Pitch and volume come from the scripts, the 3D settings from the
+        // helicopter parameters. Without sounds in the pack the scene model's sources stay. The booster sounds (Airwolf) go below a new
+        // node Booster, where Helicopter_Main looks for them; they only play while the booster is on.
         // ##################################################################################
         private static readonly (string role, string object_name, int priority)[] audio_roles =
         {
@@ -551,10 +577,27 @@ namespace HoverHere.HelicopterPack
             ("servo_1", "Audio Source Servo 1", 84),
             ("servo_2", "Audio Source Servo 2", 84),
             ("servo_3", "Audio Source Servo 3", 84),
+            ("booster", "Audio Source Booster", 128),
+            ("booster_continuous", "Audio Source Booster Continous", 128), // the object name of the scene models
         };
+        // former spelling of the scene models, accepted as hh_audio and in the file name
+        private static readonly Dictionary<string, string> audio_role_aliases = new Dictionary<string, string> { { "booster_continous", "booster_continuous" } };
+        public const string booster_node_name = "Booster";
+
+        private static bool Is_Booster_Role(string role)
+        {
+            return role == "booster" || role == "booster_continuous";
+        }
+
+        private static string Audio_Role(PackAnchor anchor)
+        {
+            string role = anchor.Property("hh_audio");
+            return role != null && audio_role_aliases.TryGetValue(role, out string canonical) ? canonical : role;
+        }
 
         private void Setup_Audio(HelicopterPackRestPoses rest)
         {
+            Transform booster = Setup_Booster_Node();
             if (Pack.Audio_Clip_Count == 0)
                 return;
 
@@ -575,25 +618,33 @@ namespace HoverHere.HelicopterPack
             bool mechanics = Pack.Manifest.Group("mainrotor_mechanics") != null;
             foreach ((string role, string object_name, int priority) in audio_roles)
             {
-                PackAnchor anchor = Pack.Manifest.anchors.Find(a => a.Property("hh_audio") == role);
-                string anchor_clip = anchor != null ? anchor.Property("hh_audio_clip") : null;
+                bool booster_role = Is_Booster_Role(role);
+                if (booster_role && booster == null)
+                    continue;
+                List<PackAnchor> anchors = Pack.Manifest.anchors.FindAll(a => Audio_Role(a) == role);
+                string anchor_clip = anchors.Count > 0 ? anchors[0].Property("hh_audio_clip") : null;
                 AudioClip clip = Pack.Audio_Clip(anchor_clip != null ? Path.GetFileNameWithoutExtension(anchor_clip) : null)
                                  ?? Pack.Audio_Clip(id + "_" + role)
                                  ?? (role.StartsWith("servo_") ? Pack.Audio_Clip(id + "_servo") : null);
+                foreach (KeyValuePair<string, string> alias in audio_role_aliases)
+                {
+                    if (clip == null && alias.Value == role)
+                        clip = Pack.Audio_Clip(id + "_" + alias.Key);
+                }
                 bool required = role == "motor" || (role.StartsWith("servo_") && mechanics);
                 if (clip == null && !required)
                     continue;
 
                 var source_object = new GameObject(object_name);
                 source_object.SetActive(false); // play on awake starts with the clip
-                source_object.transform.SetParent(Slot, false);
-                source_object.transform.localPosition = Audio_Position(role, anchor, rest, id);
+                source_object.transform.SetParent(booster_role ? booster : Slot, false);
+                source_object.transform.position = Slot.TransformPoint(Audio_Position(role, anchors, rest, id));
                 created.Add(source_object);
 
                 AudioSource source = source_object.AddComponent<AudioSource>();
                 source.clip = clip;
-                source.loop = true;
-                source.playOnAwake = true;
+                source.loop = role != "booster"; // the booster's ignition sound plays once
+                source.playOnAwake = !booster_role; // Helicopter_Main starts the booster sounds
                 source.volume = 0f;
                 source.dopplerLevel = 0f; // the scripts compute the doppler effect
                 source.rolloffMode = AudioRolloffMode.Logarithmic;
@@ -603,11 +654,36 @@ namespace HoverHere.HelicopterPack
             }
         }
 
-        private Vector3 Audio_Position(string role, PackAnchor anchor, HelicopterPackRestPoses rest, string id)
+        // a pack with a booster (hh_fx_trigger = booster or a booster sound) replaces the scene model's node Booster (afterburners, sounds)
+        private Transform Setup_Booster_Node()
         {
-            Transform anchor_node = anchor != null ? Pack.Node(anchor.node) : null;
-            if (anchor_node != null)
-                return Slot.InverseTransformPoint(anchor_node.position);
+            bool has_booster = Pack.Manifest.anchors.Exists(a => a.Property("hh_fx_trigger") == booster_trigger || Is_Booster_Role(Audio_Role(a) ?? ""));
+            if (!has_booster)
+                return null;
+            Transform scene_booster = Slot.Find(booster_node_name);
+            if (scene_booster != null)
+            {
+                moved.Add((scene_booster, Slot, scene_booster.GetSiblingIndex()));
+                scene_booster.SetParent(holder, false);
+            }
+            return New_Node(booster_node_name, Slot);
+        }
+
+        private Vector3 Audio_Position(string role, List<PackAnchor> anchors, HelicopterPackRestPoses rest, string id)
+        {
+            Vector3 sum = Vector3.zero;
+            int count = 0;
+            foreach (PackAnchor anchor in anchors)
+            {
+                Transform anchor_node = Pack.Node(anchor.node);
+                if (anchor_node != null)
+                {
+                    sum += Slot.InverseTransformPoint(anchor_node.position);
+                    count++;
+                }
+            }
+            if (count > 0)
+                return sum / count;
             switch (role)
             {
                 case "motor":
@@ -1056,6 +1132,7 @@ namespace HoverHere.HelicopterPack
             channels.Clear();
             shown_channels = new List<PackChannel>();
             Audio_Sources.Clear();
+            booster_effects.Clear();
             foreach (Collider collider in disabled_colliders)
             {
                 if (collider != null)

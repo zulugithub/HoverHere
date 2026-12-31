@@ -208,14 +208,14 @@ that setup (this replaces e.g. the hard-coded "afterburner only in setup 0" in `
 
 | Property | On | Values | Replaces in Unity |
 |---|---|---|---|
-| `hh_audio` | empty | `motor`, `mainrotor`, `tailrotor`, `propeller`, `servo_0`…`servo_3`, `booster`, `booster_continuous` (no stall source: the stall sound is not played by the scripts) | `Audio Source …` objects |
+| `hh_audio` | empty | `motor`, `mainrotor`, `tailrotor`, `propeller`, `servo_0`…`servo_3`, `booster`, `booster_continuous` (the former spelling `booster_continous` is accepted; no stall source: the stall sound is not played by the scripts) | `Audio Source …` objects |
 | `hh_audio_clip` | same | file name in `audio/`, with or without extension (default `<Name>_<role>`, servos fall back to `<Name>_servo`; OH-6: `OH-6_rotor.wav` for `mainrotor`) | clip assigned in the inspector |
 | `hh_light` | Blender light (point/spot) | `position_blinking` (0.5 s on / 1.0 s off), `landing`; may be parented to an animated object or bone (it follows the animation) | `Point Light …` + `Blinking.cs`, `Landing_Lights.cs` |
 | `hh_light_range`, `hh_light_intensity` | same | Unity range [m] and intensity of today's scene light (default per role: blinking 0.02 / 300, landing point 0.013 / 100, landing spot 10 / 7) | the inspector values of the scene light |
 | `hh_light_color_mirrored` | light in a mirrored channel | colour of the mirrored copy (3 numbers, linear like the light colour); default: the light's own colour | the light colour of the `…_Right Variant` prefab (OH-6 skid light: red left, green right) |
 | `hh_collider` | empty, display type Cube | `rotor_strike` (in the rotor collection, below the rotor empty, turns with the rotor), `fuselage_strike`: trigger box that ends the flight on contact; size = cube × object scale (the manifest gets the edge length as `hh_collider_size`) | `BoxCollider` + kinematic `Rigidbody` + `Helicopter_CollisionDetection` on `Mainrotor_Model`, `Tailrotor_Model`, `Helicopter_Model` |
-| `hh_fx` | empty | game effect prefab (chapter 5.11): `heatwave` (+Y = flow direction, +Z = up, object scale = size), `afterburner` (+Y = exhaust direction) | `Heatwave` particle systems of the scene models, `Booster/Afterburner_Left/Right` particle systems |
-| `hh_fx_trigger` | same | `booster` | code that switches the afterburner on |
+| `hh_fx` | empty | game effect prefab (chapter 5.11): `heatwave` (+Y = flow direction, +Z = up, object scale = size), `afterburner` (+Y = exhaust direction), `smoke` (+Y = exhaust direction) | `Heatwave` particle systems of the scene models, `Booster/Afterburner_Left/Right` particle systems, `Smoke/SmokeEffect…` particle systems |
+| `hh_fx_trigger` | same | `booster` (the effect is off until the booster is switched on) | code that switches the afterburner on |
 | `hh_material` | material | `rotor_disk_top`, `rotor_disk_bottom`, `rotor_blades`, `rotor_blur` | special shaders/materials (chapter 5.7) |
 | `hh_clip_<kind>` | armature | action name | explicit clip choice (kinds: `transition`, `deflection`, `rolling`, `steering`, `transition_rear`, `stick_forward`, …, `collective`) |
 | `hh_speed`, `hh_speed_reverse` | action (transition) | playback speed first → last frame and last → first frame, default 1 | the state speeds of the Animator controllers (e.g. Logo600SE_V3 retractable skid ±3, Bell222 gear 1.6 / 1.8) |
@@ -426,8 +426,16 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 ### 5.10 Booster / afterburner (Bell222 "Airwolf")
 
 - The two afterburner particle systems become one game prefab `afterburner`. The pack places it with two empties
-  (`hh_fx = afterburner`, `hh_fx_trigger = booster`) in the setup collection that has the booster.
-- Booster sounds: `hh_audio = booster` / `booster_continuous`.
+  (`hh_fx = afterburner`, `hh_fx_trigger = booster`) in the setup collection that has the booster. The loader creates
+  these instances switched off; `Helicopter_Main.Booster_Set_Effects` switches them with the booster (up arrow on,
+  left / right arrow off, only in setup 000 as before), `HelicopterPackSlot.Set_Booster`.
+- Booster sounds: `hh_audio = booster` (played once) / `booster_continuous` (loop). The empties can be the afterburner
+  empties; a role on several empties is placed in their middle. A pack with a booster (`hh_fx_trigger = booster` or a
+  booster sound) puts the scene model's `Booster` node into the holder and creates its own `Booster` node with the
+  sources `Audio Source Booster` / `Audio Source Booster Continous` (the names `Helicopter_Main` looks for, no play on
+  awake, 3D settings of the motor). Missing or deactivated booster objects only mean no booster effects or sounds.
+- Bell222 (2026-12-31): the empties `FX_Afterburner_Left/Right` (scale 1, i.e. 0.2 m with `hh_scale` 0.2) give
+  twice the flame of the scene model; scale 0.5 matches it.
 - `booster.posLH`/`oriLH` of the physics can be written from an empty in the same way as the rotors.
 
 ### 5.11 Effects provided by the game
@@ -444,7 +452,12 @@ missing prefab a loader warning.
   `Heat_Distortion.mat`, which distorts the camera's opaque texture). Screen-space effects are wrong in stereo, so
   `HelicopterPackEffect` hides their renderers while XR is on, as `Helicopter_Main` does with the scene models'
   particle systems. OH-6: `FX_Heatwave` (size 0.3 × 1.0 × 0.6 m: side, flow, up).
-- `afterburner`: follows with the Bell222 (5.10); the name is already accepted by the exporter, the prefab is missing.
+- `afterburner` (since 2026-12-31): `Booster/Afterburner_Left` of the Bell222 scene model (additive flame particles,
+  simulation space local). Unit empty: the scene's flame is an empty of 0.1 m (0.1 × 0.1 × 0.1 m). Usually with
+  `hh_fx_trigger = booster` (5.10).
+- `smoke` (since 2026-12-31): the engine smoke `SmokeEffect` of the scene models (`Assets/Smoke`, simulation space world,
+  so the smoke stays behind in flight; the disabled light and embers of the scene prefab are left out). Unit empty:
+  SikorskyS48 0.1 m, Bell61 0.2 m (one empty per exhaust).
 
 The vortex ring state particles are dropped (the code in `Helicopter_Main.cs` is removed in a later step).
 
@@ -607,10 +620,12 @@ has reached parity.
     mechanics origin ≠ rotor empty (> 0.1 mm) or axes empties ≠ points; geometry ≠ parameter files; actions stashed
     twice; pilot clips that are not on the pilot armature; missing textures; absolute paths or paths leaving the
     repository (links into `HoverHere-Heli-Common` are allowed, Blender's own asset libraries are ignored); an
-    unknown `hh_fx` or `hh_fx` on an object that is no empty; an `hh_light_color_mirrored` that is no colour;
+    unknown `hh_fx` or `hh_fx` on an object that is no empty; an unknown `hh_fx_trigger` or one without `hh_fx`; an
+    unknown `hh_audio` role; an `hh_light_color_mirrored` that is no colour;
   - info: packed images (licence check), actions that are not exported, collection instances, merged channels with
     their parts, posed bones that get base pose keys, a light in a mirrored channel without
-    `hh_light_color_mirrored` (both sides keep its colour) or with it outside a mirrored channel.
+    `hh_light_color_mirrored` (both sides keep its colour) or with it outside a mirrored channel, the former spelling
+    `hh_audio = booster_continous`.
 - Test results 2026-12-19 (Blender 5.3.1): `Logo600SE_V3` → 15 files, 32 MB GLB in 3 s; `OH-6` (hh_scale 0.2) →
   26 MB GLB with pilot, doors and 8 clips. Khronos glTF Validator 2.0.0-dev.3.10: 0 errors for both (warnings: normal
   maps without tangents, skinned meshes below their armature, the 16-bit PNG `Scorpion_001.png`). Re-import into an
@@ -718,7 +733,9 @@ has reached parity.
   green, following the skid bone), colour, range and intensity equal the scene lights; setup 000 shows the tail and
   landing lights, not the MD500E ones.
 - Effects: every `hh_fx` anchor gets an instance of the game prefab (5.11), also in mirrored copies. Tested with OH-6:
-  the heatwave plays behind the exhaust, lossy scale (0.3, 0.6, 1) as the scene's.
+  the heatwave plays behind the exhaust, lossy scale (0.3, 0.6, 1) as the scene's. Bell222 (2026-12-31): the
+  afterburners are off after loading, on and off with the booster helpers, same direction as the scene's, the booster
+  sounds play from the new `Booster` node; switching to another helicopter brings the scene `Booster` node back.
 - Audio: the loader reads the pack's `audio/*.wav|ogg` (`UnityWebRequestMultimedia`). With sounds in the pack the
   scene model's `Audio Source …` objects wait in the holder and the pack's sources are created (5.3; motor and, with
   mechanics, servos 0–3 always, because the scripts look them up without a null check); without sounds the scene

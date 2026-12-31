@@ -223,7 +223,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         {
             if (entry.Value == null)
                 continue;
-            Parameter.stru_audio_source source_settings = entry.Key == "motor" ? settings.motor :
+            // the booster sounds have the 3D settings of the motor (as the scene model's sources)
+            Parameter.stru_audio_source source_settings = entry.Key == "motor" || entry.Key.StartsWith("booster") ? settings.motor :
                                                           entry.Key == "mainrotor" ? settings.mainrotor :
                                                           entry.Key == "tailrotor" ? settings.tailrotor :
                                                           entry.Key == "propeller" ? settings.propeller : settings.servo;

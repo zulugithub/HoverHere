@@ -52,7 +52,10 @@ CLIP_INPUTS = {
     ('special', 'transition'): ('Status', 'toggle'),
 }
 MIRRORS = (('gear_left', 'gear_right'), ('gear_steering_left', 'gear_steering_right'))
-FX_KINDS = ('afterburner', 'heatwave')  # game effect prefabs (HELICOPTER_PACK_SPEC.md chapter 5.11)
+FX_KINDS = ('afterburner', 'heatwave', 'smoke')  # game effect prefabs (HELICOPTER_PACK_SPEC.md chapter 5.11)
+FX_TRIGGERS = ('booster',)  # hh_fx_trigger: the effect is only on while the booster is (up arrow)
+AUDIO_ROLES = ('motor', 'mainrotor', 'tailrotor', 'propeller', 'servo_0', 'servo_1', 'servo_2', 'servo_3', 'booster', 'booster_continuous')
+AUDIO_ROLE_ALIASES = {'booster_continous': 'booster_continuous'}  # former spelling, still accepted by the game
 POINTS_COLLECTION_RE = re.compile(r'^Points(\.\d+)?$')
 ID_RE = re.compile(r'^[A-Za-z0-9_\-]+$')
 
@@ -525,6 +528,19 @@ class Scan:
                     self.issues.warning('effects', '%r: hh_fx %r is no game effect (%s)' % (n, props['hh_fx'], ', '.join(FX_KINDS)))
                 if o.type != 'EMPTY':
                     self.issues.warning('effects', '%r: hh_fx belongs on an empty (the effect is placed at its origin)' % n)
+            if 'hh_fx_trigger' in props:
+                if props['hh_fx_trigger'] not in FX_TRIGGERS:
+                    self.issues.warning('effects', '%r: hh_fx_trigger %r is unknown (%s) - the effect is always on'
+                                        % (n, props['hh_fx_trigger'], ', '.join(FX_TRIGGERS)))
+                if 'hh_fx' not in props:
+                    self.issues.warning('effects', '%r: hh_fx_trigger without hh_fx' % n)
+            if 'hh_audio' in props:
+                role = props['hh_audio']
+                if role in AUDIO_ROLE_ALIASES:
+                    self.issues.info('audio', '%r: hh_audio %r is the former spelling, the game accepts it - better %r'
+                                     % (n, role, AUDIO_ROLE_ALIASES[role]))
+                elif role not in AUDIO_ROLES:
+                    self.issues.warning('audio', '%r: hh_audio %r is no sound role (%s) - the game ignores it' % (n, role, ', '.join(AUDIO_ROLES)))
             if props:
                 self.anchors.append((n, props))
             if o.type == 'LIGHT':

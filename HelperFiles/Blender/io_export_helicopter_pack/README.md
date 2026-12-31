@@ -88,7 +88,7 @@ leaves the blur without low-rpm objects).
 | `hh_audio_clip` | empty with `hh_audio` | sound file in `003_Audio` if it is not called `<id>_<role>` (OH-6: `OH-6_rotor.wav` for `mainrotor`) |
 | `hh_light_range`, `hh_light_intensity` | light | Unity range and intensity of the light (the scan reports lights without them) |
 | `hh_light_color_mirrored` | light in a mirrored channel | colour of the light on the mirrored side (3 numbers, linear like the light colour), e.g. a red skid light that is green on the right skid |
-| `hh_fx` | empty | game effect placed at the empty: `heatwave` (+Y = flow direction, +Z = up, scale = size), `afterburner` (specification chapter 5.11) |
+| `hh_fx` | empty | game effect placed at the empty: `heatwave` (+Y = flow direction, +Z = up, scale = size), `afterburner`, `smoke` (specification chapter 5.11) |
 | `hh_collider` | empty (display type Cube) | `rotor_strike` (in the rotor collection, below the rotor empty), `fuselage_strike`: trigger box that ends the flight on contact; the manifest gets the edge length as `hh_collider_size` |
 
 A light that moves with an animation (e.g. on a skid) is parented to the animated object or bone (*Parent > Bone*);

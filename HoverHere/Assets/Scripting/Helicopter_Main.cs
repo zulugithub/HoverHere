@@ -776,6 +776,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
     void Booster_Set_Effects(bool on)
     {
+        HoverHere.HelicopterPack.HelicopterPackSlot pack = Active_Helicopter_Pack();
+        if (pack != null)
+            pack.Set_Booster(on);
         Transform booster = Booster_Transform();
         if (booster == null)
             return;
