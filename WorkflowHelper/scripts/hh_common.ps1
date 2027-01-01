@@ -38,6 +38,12 @@ function Get-HHArguments([object[]]$arguments) {
 function Test-HHSwitch([object[]]$arguments, [string]$name) {
     return [bool](@($arguments | Where-Object { $_ -eq $name }).Count)
 }
+# Read-Host without surrounding blanks; stops the script at the end of the input (no endless question loops)
+function Read-HHAnswer([string]$prompt) {
+    $answer = Read-Host $prompt
+    if ($null -eq $answer) { Write-HHError 'no input'; exit 1 }
+    return $answer.Trim()
+}
 
 
 # ##################################################################################

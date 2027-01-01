@@ -182,6 +182,9 @@ class ReleaseApi(cr.GitHub):
                     time.sleep(wait)
                     continue
                 return e.code, answer
+            except OSError as e:  # URLError, timeouts: no connection
+                raise Failure('cannot reach %s (%s): check the internet connection or the proxy (HTTPS_PROXY)'
+                              % (url.split('/repos/')[0], getattr(e, 'reason', e)))
         raise Failure('GitHub keeps refusing %s %s (rate limit): try again later' % (method, url))
 
 

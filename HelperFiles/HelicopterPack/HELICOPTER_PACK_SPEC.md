@@ -862,6 +862,11 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
   3. `python create_releases.py` – dry run: read the planned steps and warnings.
   4. `python create_releases.py --execute` (or `--only AH56_Cheyenne`).
   5. Commit and push `HoverHere/Assets/StreamingAssets/Helicopters/catalog.xml`: the game reads it from GitHub.
+- Launcher: `WorkflowHelper\Publish_Helicopters.bat [<Name>…] [/public] [/reposonly] [/releasesonly] [/yes]` runs
+  `create_repositories.py` and then `create_releases.py`, each first as a dry run and then with `--execute` after a
+  confirmation (`/yes` skips the questions). It first warns about packs older than their sources (`002_3D_Model`,
+  `003_Audio`, `005_Parameter`) and about helicopters that were never exported, uses `HH_GITHUB_OWNER` as `--owner`
+  if set, and finally prints the git commands for the changed `catalog.xml` (it does not commit it).
 - By hand, per helicopter (GitHub web page):
   1. `python create_releases.py --local-only --only <Name>` builds `HoverHere-data\_release_zips\<Name>.zip`.
   2. Open `https://github.com/zulugithub/HoverHere-Heli-<Name>` → *Releases* (right side) → *Create a new release*
@@ -934,6 +939,32 @@ sorted by id, UTF-8 with LF):
   (`HelicopterPackInstaller.Remove`), then the folders are scanned again: a built-in pack of the same id takes over,
   otherwise the slot disappears. The parameter files of the user are kept.
 - The last entry, *Helicopter folders*, shows the download and built-in folders and opens them in the file manager.
+
+### 10.5 Create a new helicopter
+
+- `HelperFiles/HelicopterPack/new_helicopter.py <Id> --base <BaseId> [--name] [--author] [--info] [--data]
+  [--blender] [--game-data] [--dry-run]` (launcher `WorkflowHelper\9_New_Helicopter.bat`, which asks for missing
+  values, afterwards offers the export into the game and opens the new `.blend`) creates
+  `HoverHere-data/HoverHere-Heli-<Id>/` from an existing helicopter.
+- Checks before anything is written: `<Id>` contains only letters, digits, `_` and `-`, is not `common` or `template`
+  and is not used yet (data folder or id of an information file, built-in pack in `StreamingAssets/Helicopters`, entry
+  in `catalog.xml`, downloaded pack in `<persistentDataPath>/Helicopters`). The base needs `002_3D_Model/<BaseId>.blend`.
+- Copied: the standard files of `HoverHere-Heli-TEMPLATE` (`README.md`, `.gitignore`, `001_Documents/SOURCES.md`,
+  `006_Measurements/README.md`), `CREDITS.md` and `LICENSE.txt` of the base (the copied parts keep origin and licence;
+  a licence other than the template's gives a warning to adapt the README licence section), and `002_3D_Model`,
+  `003_Audio`, `005_Parameter` recursively. Files named `<BaseId>_…` or `<BaseId>.<ext>` (case-insensitive) are
+  renamed to `<Id>_…` / `<Id>.<ext>`. Not copied: Blender backups (`*.blend1`, `*_backup_*.blend`, `quit.blend`),
+  `*.psd.7z*`, `unzip_psds.bat` (the PSDs are copied unpacked – run `unzip_psds.bat` of the base first) and the base's
+  information file.
+- Written: a new `005_Parameter/<Id>_information_file.xml` (name, author of the base unless given, today's date,
+  version 1.0, info "Based on <base name>.") and the README header (as `create_repositories.py`).
+- Blender (`--blender`, default `HH_BLENDER`; the launcher finds an installed Blender itself) opens the copied `.blend`
+  in the background and points all images named or stored as `<BaseId>_…` to the renamed files; it keeps relative paths,
+  libraries (e.g. Common) and packed images, keeps the compression of the base file and warns about absolute paths,
+  missing image files and libraries inside the base repository. Only images are renamed; objects and meshes keep
+  their names.
+- On any error the new folder is deleted again. `--dry-run` only prints the steps. The new repository is a local
+  folder; `Publish_Helicopters.bat <Id>` (10.1) creates it on GitHub.
 
 ## 11 Source files and licences
 

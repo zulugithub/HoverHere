@@ -92,9 +92,11 @@ window, says what it does and what is missing, and waits for a key at the end. T
 | build the game (`HoverHere.exe`) | `6_Build_Game.bat` | builds the stand-alone game with Unity in the background into `HoverHere\Build\Win` (chapter 4.5). Close Unity first |
 | rebuild the physics library | `7_Build_Physics_DLL.bat` | only after changing the C++ code or the parameter schema: regenerates the parameter code, builds and tests `hoverhere.dll` and copies it into the project (chapter 9). Close Unity first |
 | find my settings and downloaded helicopters | `8_Open_Game_Data_Folder.bat` | opens the data folder of the game (chapter 6) |
+| create a new helicopter | `9_New_Helicopter.bat` | asks for a name and copies an existing helicopter into `HoverHere-data\HoverHere-Heli-<Name>`: the `.blend`, textures, sounds and parameters renamed to the new name, a new information file. Then it can export it into the game and open it in Blender (chapter 7.5) |
+| publish helicopters on GitHub (maintainer) | `Publish_Helicopters.bat` | pushes the helicopter repositories, creates the releases with the pack zips and updates the download catalog. Shows every change first and asks before it changes anything on GitHub (chapter 7.6) |
 
 **First time, to work on helicopters:** `0` → `2` → `3` → open a `.blend`, change it, export it (chapter 7.4); the
-export copies it into the game.
+export copies it into the game. **A new helicopter:** `9` (chapter 7.5).
 
 **Options.** Run the files from a command prompt to pass options:
 
@@ -109,6 +111,8 @@ cd /d C:\HoverHere-dev\HoverHere\WorkflowHelper
 5_Export_All_Helicopters.bat /nocopy                             export, but don't copy into the game
 6_Build_Game.bat /run                                            build, then start the game
 6_Build_Game.bat D:\HoverHere-Build /development                 development build into another folder
+9_New_Helicopter.bat MyHeli_500 --base Tron5p5 --name "My Heli 500"   new helicopter without questions
+Publish_Helicopters.bat MyHeli_500 /public                       only this helicopter, new repository public
 ```
 
 Every file accepts `/nopause` (no "press a key" at the end, for your own scripts).
@@ -123,7 +127,8 @@ variables* → *Edit environment variables for your account* → *New*):
 | `HH_KTX` | KTX-Software (`ktx.exe` or its folder) | `D:\KTX-Software\bin` |
 | `HH_UNITY` | the Unity editor to use | `D:\Unity\6000.5.6f1\Editor\Unity.exe` |
 | `HH_CMAKE` | CMake (`cmake.exe` or its folder), only for `7_Build_Physics_DLL.bat` | `D:\CMake\bin` |
-| `GITHUB_TOKEN` | a GitHub token, only needed to clone **private** helicopter repositories (or log in once with the GitHub CLI: `gh auth login`) | |
+| `GITHUB_TOKEN` | a GitHub token, only needed to clone **private** helicopter repositories and to publish (or log in once with the GitHub CLI: `gh auth login`) | |
+| `HH_GITHUB_OWNER` | GitHub account of the helicopter repositories (default `zulugithub`) | `myaccount` |
 | `HTTPS_PROXY` | proxy for the GitHub helicopter list, if your network needs one | `http://proxy:8080` |
 
 ---
@@ -423,19 +428,31 @@ cd /d C:\HoverHere-dev\HoverHere\WorkflowHelper
 
 1. **Choose the name (id)**, for example `MyHeli_500`: letters, digits, `_` and `-`. It is used in all file names and
    in the saved settings, so **never change it later**.
-2. **Create the folder** `HoverHere-data\HoverHere-Heli-MyHeli_500`. Copy into it the contents of the template
-   repository [HoverHere-Heli-TEMPLATE](https://github.com/zulugithub/HoverHere-Heli-TEMPLATE): `README.md`,
-   `LICENSE.txt`, `CREDITS.md`, `.gitignore` and the folders `001_Documents` … `006_Measurements`.
-3. **Start from a similar helicopter.** Copy its `.blend` (and its textures) to `002_3D_Model\MyHeli_500.blend`. The
-   file name is the id (case-sensitive). The copy already contains all collections, rotor empties, blur objects, lights
-   and custom properties. Good starting points are the `Logo600SE_V3` for RC helicopters, or a full-size helicopter such
-   as `BO105`.
-4. **Replace the model**, keeping the structure. Rename setup textures to `MyHeli_500_Canopy_<nnn>_<slot>.png` (see
-   the exporter README).
-5. **Sounds:** put them into `003_Audio`, named `MyHeli_500_motor.wav`, `MyHeli_500_mainrotor.wav`,
+2. **Double-click `WorkflowHelper\9_New_Helicopter.bat`.** It asks for the id, the helicopter to start from, the name
+   shown in the game and the author. Good starting points are `Logo600SE_V3` for RC helicopters, or a full-size
+   helicopter such as `BO105`. It then creates `HoverHere-data\HoverHere-Heli-MyHeli_500` with
+   * the standard files of the template repository
+     [HoverHere-Heli-TEMPLATE](https://github.com/zulugithub/HoverHere-Heli-TEMPLATE) (`README.md`, `.gitignore`,
+     `001_Documents`, `006_Measurements`) and the `CREDITS.md` and `LICENSE.txt` of the copied helicopter (the copied
+     parts keep their licence; Bell206, SA342_Gazelle and AH-1W_Super_Cobra are CC BY-NC-SA, adapt the licence
+     section of `README.md` then – the tool warns),
+   * a copy of its `.blend`, textures, sounds and parameter files, all renamed from `<Old>_…` to `MyHeli_500_…`
+     (`002_3D_Model\MyHeli_500.blend`, `MyHeli_500_Canopy_000_A.png`, `MyHeli_500_motor.wav`, …). Blender points the
+     textures of the `.blend` to the renamed files in the background,
+   * a new `005_Parameter\MyHeli_500_information_file.xml` with the name, the author and today's date.
+
+   At the end it offers to export the new helicopter into the game (it looks like the original until you change it)
+   and to open the `.blend` in Blender. If something goes wrong, the new folder is removed again. Photoshop archives
+   (`*.psd.7z`) are not copied: run `unzip_psds.bat` in the original folder first if you need the `.psd` files.
+   *By hand:* create the folder, copy the files listed above and rename them; the `.blend` file name is the id
+   (case-sensitive), then fix the texture paths in Blender (*File → External Data → Report Missing Files*).
+3. **Replace the model**, keeping the structure: the copy already contains all collections, rotor empties, blur
+   objects, lights and custom properties. Setup textures are named `MyHeli_500_Canopy_<nnn>_<slot>.png` (see the
+   exporter README).
+4. **Sounds:** replace them in `003_Audio`, named `MyHeli_500_motor.wav`, `MyHeli_500_mainrotor.wav`,
    `MyHeli_500_tailrotor.wav` (and `_servo`, `_propeller`, `_booster` if needed). `.wav` or `.ogg` both work.
-6. **Parameters** in `005_Parameter`:
-   * `MyHeli_500_information_file.xml`, shown in the helicopter selection:
+5. **Parameters** in `005_Parameter`:
+   * `MyHeli_500_information_file.xml`, shown in the helicopter selection; change the `info` text:
 
      ```xml
      <?xml version="1.0"?>
@@ -448,12 +465,12 @@ cd /d C:\HoverHere-dev\HoverHere\WorkflowHelper
      </stru_selection_content>
      ```
 
-   * `MyHeli_500_parameter_file.xml`: copy it from the helicopter you started from, then adapt it (mass, rotor,
-     motor...). More sets are possible as `MyHeli_500_parameter_file_<variant>.xml`;
-   * `MyHeli_500_preview_image.jpg`: 800 × 450 pixels.
-7. **Licence and credits:** fill in `CREDITS.md` with the origin of every texture, model part and sound that you didn't
-   make yourself. Only use material whose licence allows it.
-8. **Check, export and test** as in 7.4 (steps 3 to 6). Then tune it in the game with the `O` menu.
+   * `MyHeli_500_parameter_file.xml`: copied from the helicopter you started from, adapt it (mass, rotor, motor...).
+     More sets are possible as `MyHeli_500_parameter_file_<variant>.xml`;
+   * `MyHeli_500_preview_image.jpg`: 800 × 450 pixels, replace the copied one.
+6. **Licence and credits:** fill in `CREDITS.md` with the origin of every texture, model part and sound that you didn't
+   make yourself, and remove the lines of parts you replaced. Only use material whose licence allows it.
+7. **Check, export and test** as in 7.4 (steps 3 to 6). Then tune it in the game with the `O` menu.
 
 ### 7.6 Publish a helicopter
 
@@ -465,6 +482,13 @@ Publishing a helicopter takes three steps:
    web page).
 3. Add it to the catalog `HoverHere/Assets/StreamingAssets/Helicopters/catalog.xml`. Every game reads this catalog from
    GitHub and then offers the helicopter for download.
+
+**`WorkflowHelper\Publish_Helicopters.bat`** runs steps 1 to 3 for all helicopters, or only for the ones given as
+arguments (`Publish_Helicopters.bat MyHeli_500`). It first warns about packs that are older than their sources
+(export them again first), then shows a dry run of every step and asks before it changes anything on GitHub. New
+repositories are private unless `/public` is given. At the end it prints the git commands to commit and push the
+changed `catalog.xml`. It needs a GitHub token with write access to the account (`gh auth login` or `GITHUB_TOKEN`);
+for an account other than `zulugithub` set `HH_GITHUB_OWNER`.
 
 Both ways (script and by hand) are described step by step in
 [specification chapter 10.1](HelperFiles/HelicopterPack/HELICOPTER_PACK_SPEC.md#101-releases). Release downloads

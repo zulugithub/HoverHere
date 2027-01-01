@@ -158,6 +158,9 @@ class GitHub:
             except ValueError:
                 data = None
             return e.code, data
+        except OSError as e:  # URLError, timeouts: no connection
+            raise Failure('cannot reach %s (%s): check the internet connection or the proxy (HTTPS_PROXY)'
+                          % (API, getattr(e, 'reason', e)))
 
     def login(self):
         status, data = self.request('GET', '/user')
