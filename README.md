@@ -98,6 +98,29 @@ window, says what it does and what is missing, and waits for a key at the end. T
 **First time, to work on helicopters:** `0` → `2` → `3` → open a `.blend`, change it, export it (chapter 7.4); the
 export copies it into the game. **A new helicopter:** `9` (chapter 7.5).
 
+**Examples (maintainer).** The release tools read the exported pack `004_Pack\<Name>`, so *Copy to Game* is not
+needed for publishing. Replace `AH56_Cheyenne` with your helicopter.
+
+* **I changed a helicopter and only want to save the sources on GitHub:**
+  `Publish_Helicopters.bat AH56_Cheyenne /reposonly`. It packs changed `.psd` files, commits everything and pushes.
+  (By hand: `git add -A`, `git commit -m "…"`, `git push` in `HoverHere-data\HoverHere-Heli-AH56_Cheyenne`; this
+  doesn't pack changed `.psd` files.)
+* **Players should get the changed helicopter (new release):**
+  1. raise `<version>` in `005_Parameter\AH56_Cheyenne_information_file.xml`, for example from `1.0` to `1.1`
+     (the game only offers newer versions),
+  2. export it again in Blender,
+  3. `Publish_Helicopters.bat AH56_Cheyenne`: step 1 pushes the sources, step 2 creates the release `v1.1`, uploads
+     the zip and updates `catalog.xml`,
+  4. commit and push `catalog.xml` in the game repository (the commands are printed at the end). The games then show
+     **Update** for this helicopter.
+* **A finished new helicopter (first public repository and release):** check its information file
+  (`<version>1.0</version>`), parameter file, preview image and `CREDITS.md`, export it, then
+  `Publish_Helicopters.bat RAH66_Comanche /public` (creates the public repository, pushes, creates release `v1.0` and
+  the catalog entry) and commit and push `catalog.xml`.
+
+More in chapter 7.6; [specification chapter 10.1](HelperFiles/HelicopterPack/HELICOPTER_PACK_SPEC.md#101-releases)
+also describes a release made by hand on the GitHub web page.
+
 **Options.** Run the files from a command prompt to pass options:
 
 ```bat

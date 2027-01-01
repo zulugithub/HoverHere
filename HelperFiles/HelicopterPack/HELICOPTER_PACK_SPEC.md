@@ -619,8 +619,8 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
   pack of the same helicopter is replaced; any other non-empty folder is refused.
 - All helicopters at once: `python HelperFiles/HelicopterPack/export_all_packs.py [--data <HoverHere-data>]
   [--blender <blender.exe>] [--only <id>…] [--report] [--textures ktx2|original]` runs `run_hh_pack.py` headless for
-  every `HoverHere-Heli-*` folder (id from `005_Parameter/<id>_information_file.xml`; TEMPLATE, Common and
-  RAH66_Comanche skipped). A Python error, a missing `.blend` or a missing KTX tool counts as failure; the Blender
+  every `HoverHere-Heli-*` folder (id from `005_Parameter/<id>_information_file.xml`; TEMPLATE and Common
+  skipped). A Python error, a missing `.blend` or a missing KTX tool counts as failure; the Blender
   output of each helicopter goes to `004_Pack/export.log`.
 - glTF settings: GLB, +Y up, apply modifiers, custom properties (extras), punctual lights, materials, images in their
   original format, animations as actions merged by action name (per armature, `export_anim_single_armature` off,
@@ -808,7 +808,7 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
   scene models in step 6.
 - `HelperFiles/HelicopterPack/copy_packed_from_HoverHere_data.bat [HoverHere-data folder] [/nopause]` copies all
   exported packs (`HoverHere-Heli-*/004_Pack/<id>/` with `<id>_pack.xml`, except Common, TEMPLATE and the ids in
-  `EXCLUDE_IDS`, currently RAH66_Comanche) into `StreamingAssets/Helicopters/<id>/`. It mirrors each pack folder
+  `EXCLUDE_IDS`, currently none) into `StreamingAssets/Helicopters/<id>/`. It mirrors each pack folder
   (robocopy `/MIR`), so files of an older export are deleted, but it keeps Unity's `.meta` files; exit code 1 on error.
 
 ## 10 Distribution and repositories
@@ -826,8 +826,8 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
 - `HelperFiles/HelicopterPack/create_repositories.py` (Python 3.8+, git ≥ 2.31, 7-Zip) creates and updates these
   repositories from `HoverHere-data`; without `--execute` it only prints what it would do. Per folder it
   - takes the id from `005_Parameter/<id>_information_file.xml` and renames the folder to `HoverHere-Heli-<id>`
-    (e.g. `HoverHere-Heli-Belll222` → `HoverHere-Heli-Bell222`); `TEMPLATE` and `RAH66_Comanche` are skipped
-    (`--exclude`) unless they are named with `--only`, which selects repositories;
+    (e.g. `HoverHere-Heli-Belll222` → `HoverHere-Heli-Bell222`); `TEMPLATE` is skipped
+    (`--exclude`) unless it is named with `--only`, which selects repositories;
   - packs every `.psd` (GitHub rejects files over 100 MB) with 7-Zip Ultra into `<file>.psd.7z`, or into 90 MB volumes
     `<file>.psd.7z.001…` if the archive is larger than 95 MB; only new or changed PSDs are packed again. The `.psd`
     files themselves are git-ignored; `unzip_psds.bat` (generated) unpacks all archives after cloning and never
@@ -853,7 +853,7 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
   entry (10.2). Without `--execute` it only builds the zips and prints what it would do. Private repositories get their
   release but no catalog entry. It waits and retries when GitHub's (secondary) rate limit blocks a request, and waits
   one second between requests that create something. Options: `--only <Name>…` (also processes excluded ids),
-  `--exclude` (default `TEMPLATE RAH66_Comanche`, used without `--only`), `--min-game-version`, `--notes`,
+  `--exclude` (default `TEMPLATE`, used without `--only`), `--min-game-version`, `--notes`,
   `--local-only` (no GitHub access: for releases made by hand it
   builds the zips and writes the catalog entries with the download addresses GitHub gives these files).
 - Script, step by step (PowerShell, in `HelperFiles\HelicopterPack`):

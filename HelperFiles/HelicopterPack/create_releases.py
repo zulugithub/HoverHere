@@ -27,7 +27,7 @@ Usage (Python 3.8+):
 
 The token comes from GITHUB_TOKEN or GH_TOKEN or `gh auth token` (classic token with the scope "repo", or a
 fine-grained token with Contents read/write) and must belong to --owner. Default data folder: HoverHere-data next to
-the HoverHere repository; default exclusions: TEMPLATE, RAH66_Comanche (Common has no pack); ids given with --only are
+the HoverHere repository; default exclusion: TEMPLATE (Common has no pack); ids given with --only are
 processed even if excluded.
 HH_GITHUB_API and HH_GITHUB_UPLOADS override the API and upload base URL (tests).
 """

@@ -25,7 +25,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUN_HH_PACK = os.path.join(HERE, '..', 'Blender', 'io_export_helicopter_pack', 'run_hh_pack.py')
-DEFAULT_EXCLUDE = ['TEMPLATE', 'Common', 'RAH66_Comanche']
+DEFAULT_EXCLUDE = ['TEMPLATE', 'Common']
 NO_KTX = 'textures stay PNG/JPEG'
 
 

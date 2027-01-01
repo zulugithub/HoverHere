@@ -2,8 +2,7 @@
 # Publish_Helicopters.bat (maintainer): GitHub repositories (create_repositories.py) and releases with the download
 # catalog (create_releases.py). Each step runs as a dry run first and asks before it changes anything.
 #
-# Arguments: <id> ...       only these helicopters (default: all, without TEMPLATE and RAH66_Comanche; named ids are
-#                           always processed, e.g. RAH66_Comanche)
+# Arguments: <id> ...       only these helicopters (default: all, without TEMPLATE; named ids are always processed)
 #            /public        new repositories become public (default private; existing ones keep their visibility)
 #            /reposonly     only step 1 (repositories)
 #            /releasesonly  only step 2 (releases and catalog)
@@ -19,7 +18,7 @@ $public = Test-HHSwitch $arguments '/public'
 $yes = Test-HHSwitch $arguments '/yes'
 $doRepos = -not (Test-HHSwitch $arguments '/releasesonly')
 $doReleases = -not (Test-HHSwitch $arguments '/reposonly')
-$excluded = @('TEMPLATE', 'RAH66_Comanche', 'Common')
+$excluded = @('TEMPLATE', 'Common')
 
 Write-HHTitle 'HoverHere - publish helicopters on GitHub (maintainer)'
 

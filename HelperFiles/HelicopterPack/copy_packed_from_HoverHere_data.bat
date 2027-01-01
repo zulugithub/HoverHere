@@ -10,8 +10,8 @@ REM        default: the environment variable HH_DATA, else HoverHere-data next t
 REM ##################################################################################
 setlocal EnableExtensions
 
-REM pack ids that are not copied (unfinished helicopters)
-set "EXCLUDE_IDS=RAH66_Comanche"
+REM pack ids that are not copied (unfinished helicopters), separated by spaces, e.g. set "EXCLUDE_IDS=MyHeli_500"
+set "EXCLUDE_IDS="
 
 for %%I in ("%~dp0..\..") do set "REPO=%%~fI"
 set "SOURCE=%REPO%\..\HoverHere-data"

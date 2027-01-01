@@ -861,7 +861,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Rect rect = new Rect(100, 160, Screen.width - 200, Screen.height - 260);
                 native_status_style.normal.textColor = Color.black;
                 GUI.Label(new Rect(rect.x + 3, rect.y + 3, rect.width, rect.height), native_status_message, native_status_style);
-                native_status_style.normal.textColor = Color.red;
+                native_status_style.normal.textColor = Color.white;
                 GUI.Label(rect, native_status_message, native_status_style);
             }
         }
