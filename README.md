@@ -12,6 +12,10 @@ started from two wishes:
 The main model is the author's RC helicopter, the **Mikado LOGO 600 SE V3**. There are about 20 other helicopters,
 from RC models to full-size helicopters, and several sceneries (photo skymaps with collision objects).
 
+**Just want to fly?** Download the compiled game for Windows here, no Unity or programming needed:
+**<https://c.web.de/@949205153511112756/P_wvdHpRRLWNn-kKtXzr7g>**. Videos of the simulator are on the YouTube channel
+**<https://www.youtube.com/@zuluzulu377>**.
+
 **Contents**
 
 1. [Quick overview](#1-quick-overview)
@@ -50,7 +54,9 @@ preview image). They are made in Blender with the exporter add-on. You do **not*
   repository.
 * The game can **download** these packs itself. To download, hold `H` and pick a greyed-out helicopter.
 
-There is no ready-made download of the game yet, so for now you compile it yourself (chapter 4).
+**Compiled versions** of the game are available for download at
+<https://c.web.de/@949205153511112756/P_wvdHpRRLWNn-kKtXzr7g>. You only need to compile it yourself (chapter 4) if
+you want to change the code or try the newest state of this repository. Videos: <https://www.youtube.com/@zuluzulu377>.
 
 ---
 
@@ -307,6 +313,7 @@ Keys of the game:
 | `V` | VR on / off |
 | `Numpad 5` | re-centre the VR view |
 | `F1` | info panel |
+| `F5` | main rotor model of the LOGO 600 SE V3: blade element model (BEMT, default) / simplified model |
 | `F12` | screenshot (saved in the folder of chapter 6) |
 | `Enter` | pie menu |
 | `W` | welcome panel |
