@@ -198,6 +198,17 @@ These copies are ignored by Git, so they are never committed.
 **c) Drop a pack folder by hand** into `HoverHere\Assets\StreamingAssets\Helicopters\` (built in) or into the download
 folder of chapter 6.
 
+You don't have to restart the game after b) or c): each time the helicopter selection opens (hold `H`), the game
+scans the pack folders again. New helicopters are added to the list, deleted ones disappear and changed ones are
+reloaded.
+
+**Remove a downloaded helicopter:** in the selection, downloaded helicopters have a **Remove** button. Click it, then
+click **Confirm** within 4 seconds. Only the downloaded copy is deleted. If the helicopter is also built in, the game
+uses the built-in version again. Your parameter files are kept. Built-in helicopters have no Remove button.
+
+The last entry of the list, **Helicopter folders**, shows where the helicopters are. Its buttons open the download
+folder and the built-in folder in the Windows Explorer.
+
 ### 4.5 Build a stand-alone game (`.exe`)
 
 **The easy way:** close Unity, then double-click `WorkflowHelper\6_Build_Game.bat`. It builds the game in the
@@ -226,7 +237,7 @@ helicopters of `StreamingAssets` are inside it. `HelperFiles\InnoSetup\InnoSetup
 | Build fails with *IL2CPP* / *C++ compiler* errors | The Visual Studio workload **Desktop development with C++** is missing (Visual Studio Installer → Modify) |
 | `6_Build_Game.bat` fails with a licence error | Start Unity Hub once and sign in, then try again. The background build uses the same Unity licence |
 | Unity says the editor version is different | Use exactly **6000.5.6f1**. Other versions may change or break the project |
-| My re-exported helicopter doesn't change in the game | A downloaded copy with the same or a newer version wins over the built-in one. Delete the downloaded copy (chapter 6) or raise `<version>` in the information file |
+| My re-exported helicopter doesn't change in the game | A downloaded copy with the same or a newer version wins over the built-in one. Remove the downloaded copy (its **Remove** button in the helicopter selection, chapter 4.4) or raise `<version>` in the information file |
 | Sceneries (skymaps) are missing | They are in `HoverHere/Assets/StreamingAssets/Skymaps/`. Check that `git clone` finished without errors |
 
 ---
@@ -288,7 +299,7 @@ The editor and every build share this folder.
 
 | Inside | Content |
 |---|---|
-| `Helicopters\<Name>\` | **downloaded helicopters**. To remove one, delete its folder. Its default parameter files stay in `Resources\SavedHelicopterAndTransmitterParametersets\`; they can be deleted, too |
+| `Helicopters\<Name>\` | **downloaded helicopters**. To remove one, use its **Remove** button in the helicopter selection (chapter 4.4) or delete its folder. Its default parameter files stay in `Resources\SavedHelicopterAndTransmitterParametersets\`; they can be deleted, too |
 | `HelicopterDownloads\` | download cache (catalog, previews, temporary files). Can be deleted at any time |
 | `Resources\SavedHelicopterAndTransmitterParametersets\` | parameter sets saved in the `O` menu, and the default sets of every helicopter |
 | `Resources\SavedSceneriesParametersets\` | scenery parameter sets |
@@ -392,7 +403,8 @@ want to edit them, double-click `unzip_psds.bat` in the helicopter folder, or ru
    `<version>`), the report says so. The exporter never saves your `.blend`, so save it yourself.
 5. Without **Copy to Game**: double-click `WorkflowHelper\4_Copy_Packs_To_Game.bat` (chapter 4.4 b), or copy the
    folder `004_Pack\<Name>` into one of the two folders above yourself.
-6. Start the game (or press Play in the editor). Select the helicopter with `H` and test it.
+6. Start the game (or press Play in the editor). Select the helicopter with `H` and test it. If the game is already
+   running, just open the selection again (hold `H`): the new or changed pack is loaded without a restart.
 
 Physics and effect values are changed **in the game**: open the `O` menu, change the values and fly. To make them the
 helicopter's defaults, copy the values you changed into `005_Parameter\<Name>_parameter_file.xml`. Elements that are

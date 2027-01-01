@@ -125,6 +125,24 @@ namespace HoverHere.HelicopterPack
             }
         }
 
+        /// <summary>
+        /// Deletes downloaded_root/&lt;id&gt; (a downloaded pack). The folder is moved to trash_folder first: if it cannot be moved (a file is
+        /// open), nothing is deleted and the exception is thrown.
+        /// </summary>
+        public static void Remove(string id, string downloaded_root, string trash_folder)
+        {
+            if (string.IsNullOrEmpty(id) || id == "." || id == ".." || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                throw new ArgumentException("invalid helicopter id '" + id + "'");
+            string target = Path.Combine(downloaded_root, id);
+            if (!Directory.Exists(target))
+                return;
+            Directory.CreateDirectory(trash_folder);
+            string old = Path.Combine(trash_folder, id + "_" + DateTime.UtcNow.Ticks);
+            Directory.Move(target, old);
+            try { Directory.Delete(old, true); }
+            catch (Exception) { /* deleted with the next start (Clean) */ }
+        }
+
         /// <summary>Deletes a folder, ignoring errors (staging and trash folders of earlier installs).</summary>
         public static void Clean(string folder)
         {

@@ -435,6 +435,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": no pack folder, its default parameter files are not prepared");
             return;
         }
+        helicopter_pack_stamps[helicopter] = Helicopter_Packs_Stamp(folder);
         HelicopterPackManifest manifest;
         try
         {

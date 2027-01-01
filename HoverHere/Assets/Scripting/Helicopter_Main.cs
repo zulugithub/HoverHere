@@ -1337,6 +1337,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         helicopter_selection_key_delay_flag = false;
 
+        // new, changed and removed helicopter packs (Helicopter_Main_Packs_Manage.cs)
+        Helicopter_Packs_Rescan();
         UI_Update_Helicopter_Or_Scenery_Selection_Panel_UI(Ui_Selection_Type.helicopter, ui_helicopter_selection);
 
         gl_pause_flag = true;

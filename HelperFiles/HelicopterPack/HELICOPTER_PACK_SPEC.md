@@ -923,6 +923,18 @@ sorted by id, UTF-8 with LF):
   update. Staging and trash are cleaned at the next start. Errors are shown as a message and on the button.
 - Downloaded previews of helicopters that are not installed are cached in `HelicopterDownloads/previews/`.
 
+### 10.4 Rescan and remove in the game
+
+- Each time the helicopter selection opens, the pack folders are scanned again (`Helicopter_Main_Packs_Manage.cs`,
+  `Helicopter_Packs_Rescan`). A new pack (copied by the exporter's *Copy to Game* or by hand) gets a slot at the end of
+  the list and its default parameter files. A slot whose pack is gone is removed. A pack whose manifest changed
+  (folder, time or size) gets new default parameter files, and it is loaded again if it is the shown helicopter.
+- A downloaded pack (`<persistentDataPath>/Helicopters/<Name>/`) has a *Remove* button (two clicks within 4 s). The
+  shown helicopter is released, the folder is moved to `HelicopterDownloads/trash/` and deleted
+  (`HelicopterPackInstaller.Remove`), then the folders are scanned again: a built-in pack of the same id takes over,
+  otherwise the slot disappears. The parameter files of the user are kept.
+- The last entry, *Helicopter folders*, shows the download and built-in folders and opens them in the file manager.
+
 ## 11 Source files and licences
 
 - A public `.blend` must not contain packed third-party data (Blender: File → External Data → Report Missing / Unpack).
