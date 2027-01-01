@@ -5,33 +5,33 @@ using HoverHere.HelicopterPack;
 using UnityEngine;
 
 // ##################################################################################
-// Helicopter packs (HELICOPTER_PACK_SPEC.md, chapter 9). With simulation/gameplay/helicopter_packs on, a helicopter of the scene that has a
-// pack shows the pack instead of its scene geometry (HelicopterPackSlot). The pack is loaded asynchronously the first time the helicopter
-// is selected - meanwhile the scene model is shown and the simulation is paused (gl_pause_flag) - and the helicopter is then loaded
-// again, the same way as the helicopter selection does.
-// Only the selected helicopter keeps its pack: selecting another helicopter or turning the switch off releases it.
+// Helicopter packs (HELICOPTER_PACK_SPEC.md, chapter 9). Every helicopter comes from its pack: at start-up each pack (StreamingAssets/
+// Helicopters, downloaded packs) gets an empty slot Helicopters_Available/<id>. The pack is loaded asynchronously when its helicopter is
+// selected - meanwhile nothing is shown and the simulation is paused (gl_pause_flag) - and HelicopterPackSlot builds the hierarchy the
+// scripts use in the slot; the helicopter is then loaded again, the same way as the helicopter selection does.
+// Only the selected helicopter keeps its pack: selecting another helicopter releases it.
 // ##################################################################################
 public partial class Helicopter_Main : Helicopter_TimestepModel
 {
     readonly Dictionary<string, HelicopterPackSlot> helicopter_pack_slots = new Dictionary<string, HelicopterPackSlot>();
     readonly HashSet<string> helicopter_packs_failed = new HashSet<string>();
     string helicopter_pack_loading_id = null;
-    bool helicopter_packs_switch_applied = false;
     bool helicopter_pack_render_stats_checked = false;
+    // the selected helicopter is built (pack applied, objects looked up): false while its pack loads or if no pack can be used
+    bool helicopter_model_ready = false;
+    // shown once the next helicopter is loaded (e.g. why the selected one was replaced)
+    string helicopter_packs_pending_message = null;
 
-    bool Helicopter_Packs_Enabled()
+    // the order of the helicopter selection: the helicopters of the former scene models (their index is the old PlayerPrefs value
+    // active_helicopter_id), then every other pack alphabetically
+    static readonly string[] helicopter_packs_order =
     {
-        return helicopter_ODE != null && helicopter_ODE.par.simulation.gameplay.helicopter_packs.val && native_parameters != null;
-    }
+        "TRex450L_Dominator_6S", "Tron5p5", "Logo600SE_V3", "SikorskyS48", "SikorskyS67", "Bell206", "OH-6", "BO105", "EC135",
+        "SA315b_Lama", "SA342_Gazelle", "AgustaAW109", "Bell222", "AH-1W_Super_Cobra", "RAH66_Comanche", "AH56_Cheyenne", "SikorskyS61", "Bell61",
+    };
+    const string helicopter_packs_default_id = "Logo600SE_V3";
 
-    // the switch as stored by the parameter menu (same key and default as get_stru_simulation_settings_from_player_prefs), for the start-up
-    // before the simulation settings are loaded
-    static bool Helicopter_Packs_Switch_In_Player_Prefs()
-    {
-        return PlayerPrefs.GetInt("__simulation_" + "helicopter_packs", 0) != 0;
-    }
-
-    /// <summary>The pack shown by the selected helicopter, null for a scene model.</summary>
+    /// <summary>The pack shown by the selected helicopter, null while it loads.</summary>
     HelicopterPackSlot Active_Helicopter_Pack()
     {
         return helicopter_name != null && helicopter_pack_slots.TryGetValue(helicopter_name, out HelicopterPackSlot slot) ? slot : null;
@@ -40,28 +40,135 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
-    // called by Load_Helicopter for the selected helicopter after its parameters are loaded, before its objects are looked up
+    // start-up: one empty slot per pack in Helicopters_Available (before the default parameter files are prepared)
     // ##################################################################################
-    void Helicopter_Packs_Prepare_Slot(Transform slot)
+    void Helicopter_Packs_Create_Slots()
     {
-        helicopter_packs_switch_applied = Helicopter_Packs_Enabled();
-        if (!helicopter_packs_switch_applied)
+        Transform root = helicopters_available.transform;
+        if (root.childCount > 0)
         {
-            if (helicopter_pack_slots.Count > 0)
+            // scene models of older versions of Main.unity: every helicopter comes from its pack
+            UnityEngine.Debug.LogWarning("[HelicopterPack] Helicopters_Available contains " + root.childCount + " scene objects; they are not used and removed (every helicopter comes from its pack)");
+            for (int i = root.childCount - 1; i >= 0; i--)
             {
-                Helicopter_Packs_Release(null);
-                native_physics_setup_helicopter = null; // physics with the mechanics files of the scene model again
+                GameObject child = root.GetChild(i).gameObject;
+                child.transform.SetParent(null, false);
+                child.SetActive(false);
+                Destroy(child);
             }
-            return;
         }
 
-        // the packs of the other helicopters (GLB meshes, textures, sounds) are released, their scene models get their geometry back
+        SortedDictionary<string, string> packs = HelicopterPackLocator.Enumerate_Packs();
+        var ids = new List<string>();
+        foreach (string id in helicopter_packs_order)
+        {
+            if (packs.ContainsKey(id))
+                ids.Add(id);
+        }
+        foreach (string id in packs.Keys)
+        {
+            if (!ids.Contains(id))
+                ids.Add(id);
+        }
+        foreach (string id in ids)
+        {
+            var slot = new GameObject(id);
+            slot.transform.SetParent(root, false);
+            slot.SetActive(false);
+        }
+        if (ids.Count == 0)
+            UnityEngine.Debug.LogError("[HelicopterPack] no helicopter pack in " + HelicopterPackLocator.Built_In_Root + " or " + HelicopterPackLocator.Downloaded_Root);
+    }
+
+    // the slot index of the helicopter selected last time: PlayerPrefs active_helicopter_name (older versions: the index active_helicopter_id
+    // of the scene models), else the default helicopter, else the first one
+    int Helicopter_Packs_Saved_Index()
+    {
+        string name = PlayerPrefs.GetString("active_helicopter_name", "");
+        if (string.IsNullOrEmpty(name) && PlayerPrefs.HasKey("active_helicopter_id"))
+        {
+            int old_index = PlayerPrefs.GetInt("active_helicopter_id", 2);
+            name = old_index >= 0 && old_index < helicopter_packs_order.Length ? helicopter_packs_order[old_index] : "";
+            PlayerPrefs.DeleteKey("active_helicopter_id");
+        }
+        int index = Helicopter_Packs_Index_Of(name);
+        if (index < 0)
+            index = Helicopter_Packs_Index_Of(helicopter_packs_default_id);
+        return Mathf.Max(index, 0);
+    }
+
+    int Helicopter_Packs_Index_Of(string id)
+    {
+        Transform slot = string.IsNullOrEmpty(id) ? null : helicopters_available.transform.Find(id);
+        return slot != null ? slot.GetSiblingIndex() : -1;
+    }
+
+    // a slot whose pack has not failed: the requested one, else the default helicopter, else the next one; -1 if every pack failed
+    int Helicopter_Packs_Usable_Index(int requested)
+    {
+        Transform root = helicopters_available.transform;
+        if (root.childCount == 0)
+            return -1;
+        if (!helicopter_packs_failed.Contains(root.GetChild(requested).name))
+            return requested;
+        int fallback = Helicopter_Packs_Index_Of(helicopter_packs_default_id);
+        if (fallback >= 0 && !helicopter_packs_failed.Contains(helicopter_packs_default_id))
+            return fallback;
+        for (int i = 1; i < root.childCount; i++)
+        {
+            int index = (requested + i) % root.childCount;
+            if (!helicopter_packs_failed.Contains(root.GetChild(index).name))
+                return index;
+        }
+        return -1;
+    }
+
+
+
+    // ##################################################################################
+    // called by Load_Helicopter for the selected helicopter after its parameters are loaded, before its objects are looked up.
+    // True: its pack is applied. False: the pack is loading (Helicopter_Packs_Load loads the helicopter again once it is applied).
+    // ##################################################################################
+    bool Helicopter_Packs_Prepare_Slot(Transform slot)
+    {
+        // the packs of the other helicopters (GLB meshes, textures, sounds) are released
         Helicopter_Packs_Release(slot.name);
-        if (helicopter_pack_slots.ContainsKey(slot.name) || helicopter_pack_loading_id != null || helicopter_packs_failed.Contains(slot.name))
-            return;
+        if (helicopter_pack_slots.ContainsKey(slot.name))
+            return true;
+        if (native_parameters == null)
+            return false; // without hoverhere.dll there are no rest poses (the message about the dll is shown)
+        if (helicopter_pack_loading_id != null)
+            return false; // the running load selects the helicopter of the slot when it ends
         string folder = HelicopterPackLocator.Find_Pack_Folder(slot.name);
-        if (folder != null)
-            Helicopter_Packs_Load(slot.name, folder);
+        if (folder == null)
+        {
+            helicopter_packs_failed.Add(slot.name);
+            helicopter_packs_pending_message = "The helicopter pack " + slot.name + " was removed.";
+            Helicopter_Packs_Select_Other(slot.name);
+            return false;
+        }
+        Helicopter_Packs_Load(slot.name, folder);
+        return false;
+    }
+
+    // the pack of helicopter id cannot be used: another helicopter is loaded (Load_Helicopter skips the failed ones)
+    void Helicopter_Packs_Select_Other(string id)
+    {
+        Native_Show_Message(helicopter_packs_pending_message, 10);
+        if (Helicopter_Packs_Usable_Index(active_helicopter_id) < 0)
+        {
+            helicopter_packs_pending_message = null;
+            Native_Show_Message("No helicopter pack can be loaded (see the log). Please reinstall the simulator or download the helicopters again.", 0);
+            return;
+        }
+        // after the current call of Load_Helicopter has returned
+        StartCoroutine(Helicopter_Packs_Reload_Next_Frame());
+    }
+
+    System.Collections.IEnumerator Helicopter_Packs_Reload_Next_Frame()
+    {
+        yield return null;
+        Helicopter_Packs_Reload_Helicopter();
     }
 
     // restores and releases every applied pack except the one of helicopter keep (null: all)
@@ -95,8 +202,14 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         catch (System.Exception e)
         {
             UnityEngine.Debug.LogException(e);
+            if (this == null)
+                return;
             helicopter_packs_failed.Add(id);
-            Native_Show_Message("The helicopter pack " + id + " could not be loaded, the scene model is used: " + e.Message, 10);
+            helicopter_packs_pending_message = "The helicopter pack " + id + " could not be loaded: " + e.Message;
+            if (helicopter_name == id)
+                Helicopter_Packs_Select_Other(id);
+            else
+                Helicopter_Packs_Reload_Helicopter();
             return;
         }
         finally
@@ -111,12 +224,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             pack.Dispose();
             return;
         }
-        if (slot == null || helicopter_name != id || !Helicopter_Packs_Enabled())
+        if (slot == null || helicopter_name != id)
         {
             pack.Dispose();
             Native_Clear_Message();
             // only one pack loads at a time: a helicopter selected meanwhile has not started its pack yet
-            if (Helicopter_Packs_Enabled() && helicopter_name != id)
+            if (helicopter_name != id)
                 Helicopter_Packs_Reload_Helicopter();
             return;
         }
@@ -130,14 +243,20 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             UnityEngine.Debug.LogException(e);
             helicopter_packs_failed.Add(id);
             pack.Dispose();
-            Native_Show_Message("The helicopter pack " + id + " could not be used, the scene model is used: " + e.Message, 10);
+            helicopter_packs_pending_message = "The helicopter pack " + id + " could not be used: " + e.Message;
+            Helicopter_Packs_Select_Other(id);
             return;
         }
         UnityEngine.Debug.Log(HelicopterPackDiagnostics.Load_Report(pack, stopwatch.Elapsed.TotalSeconds - loaded_seconds, stopwatch.Elapsed.TotalSeconds, allocated_before));
+        if (!pack.Manifest.anchors.Exists(a => a.Property("hh_collider") == "fuselage_strike" || a.Property("hh_collider") == "rotor_strike"))
+            UnityEngine.Debug.LogWarning("[HelicopterPack] " + id + ": the pack has no strike boxes (hh_collider), rotor and fuselage strikes are not detected");
         if (HelicopterPackDiagnostics.Check_Materials(pack) > 0)
             Native_Show_Message("Parts of the helicopter pack " + id + " have no usable shader and are shown magenta (see the log).", 10);
+        else if (helicopter_packs_pending_message != null)
+            Native_Show_Message(helicopter_packs_pending_message, 10);
         else
             Native_Clear_Message();
+        helicopter_packs_pending_message = null;
         native_physics_setup_helicopter = null; // physics with the mechanics files of the pack
         Helicopter_Packs_Reload_Helicopter();
     }
@@ -145,6 +264,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // the same sequence as the helicopter selection (H key)
     void Helicopter_Packs_Reload_Helicopter()
     {
+        if (this == null)
+            return;
         bool pause = gl_pause_flag;
         gl_pause_flag = true;
         try
@@ -188,7 +309,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
-    // every frame: the switch was changed in the parameter menu
+    // every frame
     // ##################################################################################
     void Helicopter_Packs_Update()
     {
@@ -198,17 +319,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             if (HelicopterPackRenderStats.Requested())
             {
                 HelicopterPackRenderStats stats = gameObject.AddComponent<HelicopterPackRenderStats>();
-                stats.Describe = () => helicopter_name + (Active_Helicopter_Pack() != null ? " pack" : " scene model") + (UnityEngine.XR.XRSettings.enabled ? ", VR" : "");
+                stats.Describe = () => helicopter_name + (Active_Helicopter_Pack() != null ? " pack" : " loading") + (UnityEngine.XR.XRSettings.enabled ? ", VR" : "");
             }
         }
         if (helicopter_ODE == null || helicopter_pack_loading_id != null)
             return;
-        if (Helicopter_Packs_Enabled() != helicopter_packs_switch_applied)
-        {
-            helicopter_packs_failed.Clear();
-            Helicopter_Packs_Refresh_Default_Parameter_Files();
-            Helicopter_Packs_Reload_Helicopter(); // Load_Helicopter applies or restores the packs
-        }
         Helicopter_Packs_Apply_Audio_Settings();
     }
 
@@ -361,28 +476,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         return true;
     }
 
-    // the switch was changed: the default parameter files of the helicopters that have a pack come from the pack or from Resources again
-    void Helicopter_Packs_Refresh_Default_Parameter_Files()
-    {
-        string fullpath_default_full_parameter_xml_file = Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, "default_parameter.xml");
-        if (native_parameters == null || !File.Exists(fullpath_default_full_parameter_xml_file))
-            return;
-        Object[] text_assets = null;
-        foreach (Transform each_helicopter in helicopters_available.transform)
-        {
-            if (HelicopterPackLocator.Find_Pack_Folder(each_helicopter.name) == null)
-                continue;
-            if (text_assets == null)
-                text_assets = Resources.LoadAll("", typeof(TextAsset));
-            Prepare_Default_Parameter_Files(each_helicopter.name, fullpath_default_full_parameter_xml_file, text_assets, Helicopter_Packs_Enabled());
-        }
-    }
-
     // called after a helicopter parameter set is loaded: the geometry of the shown pack wins over the set (also over a saved set of the user)
     void Helicopter_Packs_Apply_Geometry_Parameter()
     {
         HelicopterPackSlot slot = Active_Helicopter_Pack();
-        if (slot != null && Helicopter_Packs_Enabled())
+        if (slot != null)
             Helicopter_Packs_Load_Geometry_Parameter(slot.Pack, native_parameters);
     }
 

@@ -564,7 +564,7 @@ namespace HoverHere.HelicopterPack
         // Sounds of the pack (audio/<id>_<role>.wav|ogg, HELICOPTER_PACK_SPEC.md chapter 5.3). The scripts look the sources up by name below the
         // slot; motor and servos (with mechanics) without null check, so these are always created. Place: hh_audio empty (several: their
         // middle), else Empty_Motor, the rotor position, the servo arm. Pitch and volume come from the scripts, the 3D settings from the
-        // helicopter parameters. Without sounds in the pack the scene model's sources stay. The booster sounds (Airwolf) go below a new
+        // helicopter parameters. A pack without a motor (or servo) sound gets a silent source. The booster sounds (Airwolf) go below a new
         // node Booster, where Helicopter_Main looks for them; they only play while the booster is on.
         // ##################################################################################
         private static readonly (string role, string object_name, int priority)[] audio_roles =
@@ -598,8 +598,6 @@ namespace HoverHere.HelicopterPack
         private void Setup_Audio(HelicopterPackRestPoses rest)
         {
             Transform booster = Setup_Booster_Node();
-            if (Pack.Audio_Clip_Count == 0)
-                return;
 
             var scene_sources = new List<(Transform node, int index)>();
             for (int i = 0; i < Slot.childCount; i++)

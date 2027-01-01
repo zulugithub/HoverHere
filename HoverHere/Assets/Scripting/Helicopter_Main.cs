@@ -588,7 +588,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         if (native_physics != null && native_physics.Faulted)
             return;
 
-        if (update_called_cntr < 2 || helicopter_name == "none")
+        if (update_called_cntr < 2 || helicopter_name == "none" || !helicopter_model_ready)
             return;
 
         if (native_physics != null && native_physics.NeedsRebuild)
@@ -1810,7 +1810,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         //UnitySelectMonitor = PlayerPrefs.GetInt("UnitySelectMonitor", 0);
 
         version_number = PlayerPrefs.GetString("version_number", "0");  // triggers first_start_flag
-        active_helicopter_id = PlayerPrefs.GetInt("active_helicopter_id", 2);
         active_scenery_id = PlayerPrefs.GetInt("active_scenery_id", 4);
         ui_informations_overlay_visibility_state = PlayerPrefs.GetInt("ui_informations_overlay_visibility_state", 0)!=0;
         ui_informations_overlay.transform.gameObject.SetActive(ui_informations_overlay_visibility_state);
@@ -1968,10 +1967,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // We want to load and prepare several additional pre-setup files for each helicopter. We need the names of additional files. These all are stored (if available) in "text_assets" and are filtered later.
         UnityEngine.Object[] text_assets = Resources.LoadAll("", typeof(TextAsset));
 
-        // the switch simulation/gameplay/helicopter_packs is read from the PlayerPrefs here, the simulation settings are loaded with the helicopter
-        bool default_parameter_files_from_packs = Helicopter_Packs_Switch_In_Player_Prefs();
+        // every helicopter comes from its pack: one slot per pack, then the helicopter selected last time
+        Helicopter_Packs_Create_Slots();
+        active_helicopter_id = Helicopter_Packs_Saved_Index();
         foreach (Transform each_helicopter in helicopters_available.transform)
-            Prepare_Default_Parameter_Files(each_helicopter.name, fullpath_default_full_parameter_xml_file, text_assets, default_parameter_files_from_packs);
+            Prepare_Default_Parameter_Files(each_helicopter.name, fullpath_default_full_parameter_xml_file, text_assets, true);
         // clean up
         //File.Delete(fullpath_default_full_parameter_xml_file);
         // ##################################################################################
@@ -2324,212 +2324,192 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
     void Load_Helicopter(ref int helicopter_id)
     {
+        // scene objects that do not belong to a helicopter
+        ambient_audio_source = GameObject.Find("Ambient Sound").gameObject.GetComponent<AudioSource>();
+        transmitter_audio_source = GameObject.Find("Pilot/Transmitter Sound").gameObject.GetComponent<AudioSource>();
+        commentator_audio_source = GameObject.Find("Commentator/Commentator Sound").gameObject.GetComponent<AudioSource>();
+        crash_audio_source = helicopters_available.GetComponent<AudioSource>();
+
         // ##################################################################################
-        // clamp helicopter id to number of availabe helicopters 
+        // clamp helicopter id to number of availabe helicopters (slots of the helicopter packs), skip packs that failed
         // ##################################################################################
-        active_helicopter_id = (active_helicopter_id < 0) ? helicopters_available.transform.childCount - 1 : (active_helicopter_id > helicopters_available.transform.childCount - 1) ? 0 : active_helicopter_id;
+        helicopter_model_ready = false;
+        int helicopter_count = helicopters_available.transform.childCount;
+        if (helicopter_count == 0)
+        {
+            Native_Show_Message("No helicopter found. Please reinstall the simulator or download the helicopters again.", 0);
+            return;
+        }
+        active_helicopter_id = (active_helicopter_id < 0) ? helicopter_count - 1 : (active_helicopter_id > helicopter_count - 1) ? 0 : active_helicopter_id;
+        int usable_id = Helicopter_Packs_Usable_Index(active_helicopter_id);
+        if (usable_id < 0)
+            return; // the message is shown by Helicopter_Packs_Select_Other
+        active_helicopter_id = usable_id;
 
 
         // ##################################################################################
         // find and activate selected helicopter and read its parameter
         // ##################################################################################
-        int helicopter_count = 0;
+        Transform selected_helicopter = helicopters_available.transform.GetChild(active_helicopter_id);
         foreach (Transform each_helicopter in helicopters_available.transform)
+            each_helicopter.gameObject.SetActive(each_helicopter == selected_helicopter);
+        helicopter_name = selected_helicopter.name;
+        PlayerPrefs.SetString("active_helicopter_name", helicopter_name);
+
+        // get parameter xml-file name
+        ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename = PlayerPrefs.GetString("SavedSetting____" + helicopter_name + "____actual_selected_xml_filename", null);
+        if (string.IsNullOrEmpty(ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename) ||
+            !File.Exists(folder_saved_parameter_for_transmitter_and_helicopter + ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename))
         {
-            if (helicopter_count == helicopter_id)
-            {
-                // activate the selected helicopter
-                each_helicopter.gameObject.SetActive(true);
-
-                helicopter_name = each_helicopter.name;
-
-                // get parameter xml-file name
-                ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename = PlayerPrefs.GetString("SavedSetting____" + helicopter_name + "____actual_selected_xml_filename", null);
-                if (string.IsNullOrEmpty(ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename) ||
-                    !File.Exists(folder_saved_parameter_for_transmitter_and_helicopter + ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename))
-                {
-                    ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename = helicopter_name + "_default_parameter.xml";
-                    //PlayerPrefs.SetString("ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename", ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename);
-                    PlayerPrefs.SetString("SavedSetting____" + helicopter_name + "____actual_selected_xml_filename", ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename);
-                }
-
-                // load its parameter
-                string filename = folder_saved_parameter_for_transmitter_and_helicopter + ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename;
-                IO_Load_Transmitter_And_Helicopter_Parameter(filename);
-
-                // load governor rpm setting and change governor target rpm variable
-                int selected_bank_id = PlayerPrefs.GetInt("SavedSetting____" + helicopter_name + "____selected_bank_id", 2);
-                if (selected_bank_id == 1)
-                {
-                    helicopter_ODE.flight_bank = 0;
-                }
-                if (selected_bank_id == 2)
-                {
-                    helicopter_ODE.flight_bank = 1;
-                }
-                if (selected_bank_id == 3)
-                {
-                    helicopter_ODE.flight_bank = 2;
-                }
-                // setup pilot with transmitter animation
-                var temp = GameObject.Find("Pilot/Pilot");
-                if (temp != null) animator_pilot_with_transmitter = temp.gameObject.GetComponent<Animator>(); else animator_pilot_with_transmitter = null;
-
-                // setup wheel animation (animator can be owerwritten in Load_Helicopter_Different_Setups()-function, if setup specific gear or skids are available)
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Wheels/" + helicopter_name + "_Gear_Or_Skid_Animation_Left");
-                if (temp != null) animator_wheels_left = temp.gameObject.GetComponent<Animator>(); else animator_wheels_left = null;
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Wheels/" + helicopter_name + "_Gear_Or_Skid_Animation_Right");
-                if (temp != null) animator_wheels_right = temp.gameObject.GetComponent<Animator>(); else animator_wheels_right = null;
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Wheels/" + helicopter_name + "_Gear_Or_Support_Animation_Steering_Center");
-                if (temp != null) animator_wheels_steering_center = temp.gameObject.GetComponent<Animator>(); else animator_wheels_steering_center = null;
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Wheels/" + helicopter_name + "_Gear_Or_Support_Animation_Steering_Left");
-                if (temp != null) animator_wheels_steering_left = temp.gameObject.GetComponent<Animator>(); else animator_wheels_steering_left = null;
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Wheels/" + helicopter_name + "_Gear_Or_Support_Animation_Steering_Right");
-                if (temp != null) animator_wheels_steering_right = temp.gameObject.GetComponent<Animator>(); else animator_wheels_steering_right = null;
-
-                // setup pilot in helicopter animation
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Pilot/" + helicopter_name + "_Pilot_Animation");
-                if (temp != null) animator_pilot = temp.gameObject.GetComponent<Animator>(); else animator_pilot = null;
-
-                // setup doors animation
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Doors/" + helicopter_name + "_Doors_Animation");
-                if (temp != null)
-                {
-                    animator_doors = temp.gameObject.GetComponent<Animator>();
-                    doors_status = Doors_Status_Variants.closed;
-                    doors_status_002 = Doors_Status_Variants.closed;
-                }
-                else animator_doors = null;
-
-                // setup air brake / speed brake animation
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Speed_Brake/" + helicopter_name + "_Speed_Brake_Animation");
-                if (temp != null) animator_speed_brake = temp.gameObject.GetComponent<Animator>(); else animator_speed_brake = null;
-
-
-
-                // enable wheel brake and speed brake, if helicopter has landing-gears to avoid rolling after startup
-                if (native_parameters != null && (native_parameters.Values.helicopter.collision.positions_left_type == 1 ||
-                   native_parameters.Values.helicopter.collision.positions_right_type == 1)) // 0:skids 1:gear 
-                {
-                    // enable wheel brake
-                    if (helicopter_ODE.par.simulation.gameplay.wheel_brake_on_after_heli_change.val)
-                    {
-                        helicopter_ODE.Wheel_Brake_Enable();
-                        wheel_brake_status = Wheel_Brake_Status_Variants.enabled;
-                        commentator_audio_source = GameObject.Find("Commentator/Commentator Sound").gameObject.GetComponent<AudioSource>();
-                        Commentator_Play_Audio(Application.streamingAssetsPath + "/Audio/female_voice_parking_brake_applied.wav");
-
-                        // enable air brake (on Sikorsky S67-wings)
-                        if (animator_speed_brake != null)
-                        {
-                            animator_speed_brake.SetTrigger("Speed_Brake_Status");
-                            speed_brake_status = Animator_Speed_Brake_Status_Variants.opened;
-                        }
-                    }
-                }
-                else
-                {
-                    // disable wheel brake
-                    helicopter_ODE.Wheel_Brake_Disable();
-                    wheel_brake_status = Wheel_Brake_Status_Variants.disabled;
-                    //commentator_audio_source = GameObject.Find("Commentator/Commentator Sound").gameObject.GetComponent<AudioSource>();
-                    //Commentator_Play_Audio(Application.streamingAssetsPath + "/Audio/female_voice_parking_brake_released.wav");
-
-                    // disable air brake (on Sikorsky S67-wings)
-                    if (animator_speed_brake != null)
-                    {
-                        animator_speed_brake.ResetTrigger("Speed_Brake_Status");
-                        speed_brake_status = Animator_Speed_Brake_Status_Variants.closed;
-                    }
-                }
-
-
-
-                // load vortex_ring_state particles
-                temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/VortexRing");
-                if (temp != null) helicopter_vortex_ring_state_particles_gameobject = temp.gameObject; else helicopter_vortex_ring_state_particles_gameobject = null;
-
-
-                // helicopter pack instead of the scene geometry (switch simulation/gameplay/helicopter_packs)
-                Helicopter_Packs_Prepare_Slot(each_helicopter);
-
-
-
-
-                // mainrotor mechanics 
-                // if calculation method is "simplified" then also no "mainrotor mechanics" calculation is needed
-                // if calculation method is "BEMT" then "mainrotor mechanics" calculation is needed but
-                //                     if 3D geometry is available, then update the parts position
-                //                     else do only the calculation for the BEMT method. (default kinematic model is the LOGO600SE-V3 mechanics)
-                if (helicopter_name == "Logo600SE_V3")
-                { 
-                    mainrotor_simplified0_or_BEMT1 = PlayerPrefs.GetInt("SavedSetting____" + helicopter_name + "____mainrotor_simplified0_or_BEMT1", 1); // only Logo600SE_V3 has sofar all settings/geomeries for BEMT calculatins
-                }
-                else
-                { 
-                    mainrotor_simplified0_or_BEMT1 = PlayerPrefs.GetInt("SavedSetting____" + helicopter_name + "____mainrotor_simplified0_or_BEMT1", 0);
-                }
-                // setup the 3D geometry --> initalize its position 
-                Helicopter_Mainrotor_Mechanics = new Helicopter_Mainrotor_Mechanics.Helicopter_Mainrotor_Mechanics();
-                Transform Mainrotor_Mechanics_Model = helicopters_available.transform.Find(helicopter_name).gameObject.transform.Find("Mainrotor_Mechanics_Model");
-                if (Mainrotor_Mechanics_Model != null && native_parameters != null)
-                {
-                    Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available = true;
-                    Mainrotor_Mechanics_Model.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.mainrotor.posLH.ToVector3());
-                    Mainrotor_Mechanics_Model.transform.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(native_parameters.Values.helicopter.mainrotor.oriLH.ToVector3()));
-                }
-                else
-                {
-                    Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available = false;
-                }
-                // initialize kinematics parameter and 3D geometry (if 3D geometry is available)
-                Helicopter_Mainrotor_Mechanics.Initialize(helicopter_name, "Mainrotor", Mainrotor_Mechanics_Model, Helicopter_Packs_Mechanics_File("mainrotor_mechanics"));
-
-
-                // tailrotor mechanics
-                // setup the 3D geometry --> initalize its position 
-                Helicopter_Tailrotor_Mechanics = new Helicopter_Tailrotor_Mechanics.Helicopter_Tailrotor_Mechanics();
-                Transform Tailrotor_Mechanics_Model = helicopters_available.transform.Find(helicopter_name).gameObject.transform.Find("Tailrotor_Mechanics_Model");
-                if (Tailrotor_Mechanics_Model != null && native_parameters != null)
-                {
-                    Helicopter_Tailrotor_Mechanics.rotor_3d_mechanics_geometry_available = true;
-                    Tailrotor_Mechanics_Model.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.tailrotor.posLH.ToVector3());
-                    Tailrotor_Mechanics_Model.transform.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(native_parameters.Values.helicopter.tailrotor.oriLH.ToVector3()));
-                }
-                else
-                {
-                    Helicopter_Tailrotor_Mechanics.rotor_3d_mechanics_geometry_available = false;
-                }
-                // initialize kinematics parameter and 3D geometry (if 3D geometry is available)
-                Helicopter_Tailrotor_Mechanics.Initialize(helicopter_name, "Tailrotor", Tailrotor_Mechanics_Model, Helicopter_Packs_Mechanics_File("tailrotor_mechanics"));
-
-
-
-                // update ui
-                UI_Update();
-            }
-            else
-            {
-                // deactivate the other helicopters
-                each_helicopter.gameObject.SetActive(false);
-            }
-            helicopter_count++;
+            ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename = helicopter_name + "_default_parameter.xml";
+            //PlayerPrefs.SetString("ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename", ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename);
+            PlayerPrefs.SetString("SavedSetting____" + helicopter_name + "____actual_selected_xml_filename", ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename);
         }
+
+        // load its parameter
+        string filename = folder_saved_parameter_for_transmitter_and_helicopter + ui_dropdown_actual_selected_transmitter_and_helicopter_xml_filename;
+        IO_Load_Transmitter_And_Helicopter_Parameter(filename);
+
+        // load governor rpm setting and change governor target rpm variable
+        int selected_bank_id = PlayerPrefs.GetInt("SavedSetting____" + helicopter_name + "____selected_bank_id", 2);
+        if (selected_bank_id == 1)
+        {
+            helicopter_ODE.flight_bank = 0;
+        }
+        if (selected_bank_id == 2)
+        {
+            helicopter_ODE.flight_bank = 1;
+        }
+        if (selected_bank_id == 3)
+        {
+            helicopter_ODE.flight_bank = 2;
+        }
+        // setup pilot with transmitter animation
+        var temp = GameObject.Find("Pilot/Pilot");
+        if (temp != null) animator_pilot_with_transmitter = temp.gameObject.GetComponent<Animator>(); else animator_pilot_with_transmitter = null;
+
+        // the animators of gear, pilot, doors and speed brake come from the pack's animation channels (Helicopter_Packs_Bind_Animators)
+        animator_wheels_left = null;
+        animator_wheels_right = null;
+        animator_wheels_steering_center = null;
+        animator_wheels_steering_left = null;
+        animator_wheels_steering_right = null;
+        animator_pilot = null;
+        animator_doors = null;
+        animator_speed_brake = null;
+        doors_status = Doors_Status_Variants.closed;
+        doors_status_002 = Doors_Status_Variants.closed;
+
+        // the pack of the helicopter is loaded the first time it is selected (simulation paused, nothing shown): Helicopter_Packs_Load
+        // calls Load_Helicopter again once the pack is applied
+        if (!Helicopter_Packs_Prepare_Slot(selected_helicopter))
+        {
+            UI_Update();
+            return;
+        }
+
+        // enable wheel brake and speed brake, if helicopter has landing-gears to avoid rolling after startup
+        if (native_parameters != null && (native_parameters.Values.helicopter.collision.positions_left_type == 1 ||
+           native_parameters.Values.helicopter.collision.positions_right_type == 1)) // 0:skids 1:gear 
+        {
+            // enable wheel brake
+            if (helicopter_ODE.par.simulation.gameplay.wheel_brake_on_after_heli_change.val)
+            {
+                helicopter_ODE.Wheel_Brake_Enable();
+                wheel_brake_status = Wheel_Brake_Status_Variants.enabled;
+                commentator_audio_source = GameObject.Find("Commentator/Commentator Sound").gameObject.GetComponent<AudioSource>();
+                Commentator_Play_Audio(Application.streamingAssetsPath + "/Audio/female_voice_parking_brake_applied.wav");
+
+                // enable air brake (on Sikorsky S67-wings; Helicopter_Packs_Bind_Animators gives the status to the pack's animator)
+                speed_brake_status = Animator_Speed_Brake_Status_Variants.opened;
+                if (animator_speed_brake != null)
+                    animator_speed_brake.SetTrigger("Speed_Brake_Status");
+            }
+        }
+        else
+        {
+            // disable wheel brake
+            helicopter_ODE.Wheel_Brake_Disable();
+            wheel_brake_status = Wheel_Brake_Status_Variants.disabled;
+            //commentator_audio_source = GameObject.Find("Commentator/Commentator Sound").gameObject.GetComponent<AudioSource>();
+            //Commentator_Play_Audio(Application.streamingAssetsPath + "/Audio/female_voice_parking_brake_released.wav");
+
+            // disable air brake (on Sikorsky S67-wings)
+            speed_brake_status = Animator_Speed_Brake_Status_Variants.closed;
+            if (animator_speed_brake != null)
+                animator_speed_brake.ResetTrigger("Speed_Brake_Status");
+        }
+
+
+
+        // load vortex_ring_state particles
+        temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/VortexRing");
+        if (temp != null) helicopter_vortex_ring_state_particles_gameobject = temp.gameObject; else helicopter_vortex_ring_state_particles_gameobject = null;
+
+
+
+
+        // mainrotor mechanics 
+        // if calculation method is "simplified" then also no "mainrotor mechanics" calculation is needed
+        // if calculation method is "BEMT" then "mainrotor mechanics" calculation is needed but
+        //                     if 3D geometry is available, then update the parts position
+        //                     else do only the calculation for the BEMT method. (default kinematic model is the LOGO600SE-V3 mechanics)
+        if (helicopter_name == "Logo600SE_V3")
+        { 
+            mainrotor_simplified0_or_BEMT1 = PlayerPrefs.GetInt("SavedSetting____" + helicopter_name + "____mainrotor_simplified0_or_BEMT1", 1); // only Logo600SE_V3 has sofar all settings/geomeries for BEMT calculatins
+        }
+        else
+        { 
+            mainrotor_simplified0_or_BEMT1 = PlayerPrefs.GetInt("SavedSetting____" + helicopter_name + "____mainrotor_simplified0_or_BEMT1", 0);
+        }
+        // setup the 3D geometry --> initalize its position 
+        Helicopter_Mainrotor_Mechanics = new Helicopter_Mainrotor_Mechanics.Helicopter_Mainrotor_Mechanics();
+        Transform Mainrotor_Mechanics_Model = helicopters_available.transform.Find(helicopter_name).gameObject.transform.Find("Mainrotor_Mechanics_Model");
+        if (Mainrotor_Mechanics_Model != null && native_parameters != null)
+        {
+            Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available = true;
+            Mainrotor_Mechanics_Model.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.mainrotor.posLH.ToVector3());
+            Mainrotor_Mechanics_Model.transform.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(native_parameters.Values.helicopter.mainrotor.oriLH.ToVector3()));
+        }
+        else
+        {
+            Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available = false;
+        }
+        // initialize kinematics parameter and 3D geometry (if 3D geometry is available)
+        Helicopter_Mainrotor_Mechanics.Initialize(helicopter_name, "Mainrotor", Mainrotor_Mechanics_Model, Helicopter_Packs_Mechanics_File("mainrotor_mechanics"));
+
+
+        // tailrotor mechanics
+        // setup the 3D geometry --> initalize its position 
+        Helicopter_Tailrotor_Mechanics = new Helicopter_Tailrotor_Mechanics.Helicopter_Tailrotor_Mechanics();
+        Transform Tailrotor_Mechanics_Model = helicopters_available.transform.Find(helicopter_name).gameObject.transform.Find("Tailrotor_Mechanics_Model");
+        if (Tailrotor_Mechanics_Model != null && native_parameters != null)
+        {
+            Helicopter_Tailrotor_Mechanics.rotor_3d_mechanics_geometry_available = true;
+            Tailrotor_Mechanics_Model.transform.localPosition = Helper.ConvertRightHandedToLeftHandedVector(native_parameters.Values.helicopter.tailrotor.posLH.ToVector3());
+            Tailrotor_Mechanics_Model.transform.localRotation = Helper.ConvertRightHandedToLeftHandedQuaternion(Helper.S123toQuat(native_parameters.Values.helicopter.tailrotor.oriLH.ToVector3()));
+        }
+        else
+        {
+            Helicopter_Tailrotor_Mechanics.rotor_3d_mechanics_geometry_available = false;
+        }
+        // initialize kinematics parameter and 3D geometry (if 3D geometry is available)
+        Helicopter_Tailrotor_Mechanics.Initialize(helicopter_name, "Tailrotor", Tailrotor_Mechanics_Model, Helicopter_Packs_Mechanics_File("tailrotor_mechanics"));
+
+
+
+        // update ui
+        UI_Update();
+
         // ##################################################################################
 
 
 
 
         // ##################################################################################
-        // get model data
+        // get model data (the hierarchy HelicopterPackSlot built in the slot)
         // ##################################################################################
-        ambient_audio_source = GameObject.Find("Ambient Sound").gameObject.GetComponent<AudioSource>();
-        transmitter_audio_source = GameObject.Find("Pilot/Transmitter Sound").gameObject.GetComponent<AudioSource>();
-        commentator_audio_source = GameObject.Find("Commentator/Commentator Sound").gameObject.GetComponent<AudioSource>();
-        crash_audio_source = GameObject.Find("Helicopters_Available").gameObject.GetComponent<AudioSource>();
-
-
-        GameObject Helicopter_Selected = helicopters_available.transform.Find(helicopter_name).gameObject;
+        GameObject Helicopter_Selected = selected_helicopter.gameObject;
         Booster_Find_Audio_Sources(Helicopter_Selected.transform);
 
 
@@ -2539,8 +2519,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         else
             rotor_disk_complexity = helicopter_ODE.par_temp.simulation.graphic_quality_VR.rotor_disk_complexity_VR.val;
 
-        helicopter_object = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.GetChild(0).gameObject;
-        Init_Rotor_Objects(helicopter_id);
+        // a pack without fuselage geometry: the slot itself
+        Transform helicopter_model = Helicopter_Selected.transform.Find("Helicopter_Model");
+        helicopter_object = helicopter_model != null && helicopter_model.childCount > 0 ? helicopter_model.GetChild(0).gameObject : Helicopter_Selected;
+        Init_Rotor_Objects(active_helicopter_id);
 
 
         // list of materials 
@@ -2577,12 +2559,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             }
         }
 
-        audio_source_motor = Helicopter_Selected.transform.Find("Audio Source Motor").gameObject.GetComponent<AudioSource>();
+        // HelicopterPackSlot always creates the motor source and, with mechanics, the servo sources
+        audio_source_motor = Helicopter_Selected.transform.Find("Audio Source Motor").GetComponent<AudioSource>();
 
         if (Helicopter_Mainrotor_Mechanics.rotor_3d_mechanics_geometry_available == true)
         {
             for (int i=0; i<4; i++)
-                audio_source_servo[i] = Helicopter_Selected.transform.Find("Audio Source Servo " + i.ToString() ).gameObject.GetComponent<AudioSource>();
+                audio_source_servo[i] = Helicopter_Selected.transform.Find("Audio Source Servo " + i.ToString()).GetComponent<AudioSource>();
         }
         else
         {
@@ -2629,26 +2612,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
         // ##################################################################################
-        // dactivate heat blur effect - GrabPass in "Custom/GlassStainedBumpDistort" seams not to work in "single pass instenced" VR
-        // ##################################################################################
-        //UnityEngine.Debug.Log("XRSettings.stereoRenderingMode: " + XRSettings.stereoRenderingMode);
-        //if (XRSettings.enabled && XRSettings.stereoRenderingMode == XRSettings.StereoRenderingMode.SinglePassInstanced)
-        //{
-        Transform go;
-        go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System");
-        if (go != null) go.gameObject.SetActive(!XRSettings.enabled);
-        go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System (1)");
-        if (go != null) go.gameObject.SetActive(!XRSettings.enabled);
-        go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System Left");
-        if (go != null) go.gameObject.SetActive(!XRSettings.enabled);
-        go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System Right");
-        if (go != null) go.gameObject.SetActive(!XRSettings.enabled);
-        // ##################################################################################
-
-
-
-
-        // ##################################################################################
         // brushless motor rotation
         // ##################################################################################
         if (Helicopter_Selected.transform.Find("Motor_Model") != null)
@@ -2662,17 +2625,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             maingear_to_rotate = null;
         // ##################################################################################
 
-
-
-
-        // ##################################################################################
-        // save helicopter_id under playeprefs 
-        // ##################################################################################
-        PlayerPrefs.SetInt("active_helicopter_id", active_helicopter_id);
-        // ##################################################################################
-
-
-        //helicopters_available.gameObject.SetActive(false);
+        helicopter_model_ready = true;
     }
     #endregion
 
@@ -3377,7 +3330,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                         //}
                     }
 
-                    if (UnityEngine.InputSystem.Keyboard.current.tKey.wasPressedThisFrame)
+                    if (UnityEngine.InputSystem.Keyboard.current.tKey.wasPressedThisFrame && helicopter_model_ready)
                     {
                         if (UnityEngine.InputSystem.Keyboard.current.leftShiftKey.isPressed || UnityEngine.InputSystem.Keyboard.current.rightShiftKey.isPressed)
                             helicopter_canopy_material_ID--;
@@ -3649,6 +3602,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // ##################################################################################
         pilot.SetActive(helicopter_ODE.par_temp.simulation.gameplay.show_pilot.val);
         // ##################################################################################
+
+
+
+
+        // the rest works with the objects of the helicopter: not while its pack loads (or if no pack can be loaded)
+        if (!helicopter_model_ready)
+            return;
 
 
 
@@ -5267,23 +5227,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                     canva_rt.localPosition = Quaternion.Euler(0, helicopter_ODE.par.scenery.xr.canvas_rotation.vect3.y, 0) * helicopter_ODE.par.scenery.xr.canvas_position.vect3;
                     canva_rt.localRotation = Quaternion.Euler(helicopter_ODE.par.scenery.xr.canvas_rotation.vect3);
 
-
-
-                    //dactivate heat blur effect -GrabPass in "Custom/GlassStainedBumpDistort" seams not to work in "single pass instenced" VR
-                    // hat blur appears in xr-not correct, therefore as workaround deactivate it. TODO fix heatblur in VR
-                    Transform go;
-                    GameObject Helicopter_Selected = helicopters_available.transform.Find(helicopter_name).gameObject;
-                    go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System");
-                    if (go != null) go.gameObject.SetActive(false);
-                    go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System (1)");
-                    if (go != null) go.gameObject.SetActive(false);
-                    go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System Left");
-                    if (go != null) go.gameObject.SetActive(false);
-                    go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System Right");
-                    if (go != null) go.gameObject.SetActive(false);
-
-
-
+                    // the heat blur of the packs is hidden in VR by HelicopterPackEffect
                 }
                 else
                 {
@@ -5361,20 +5305,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         ui_helicopter_selection_panel.transform.Find("List Panel").transform.Find("Scroll View").GetComponent<ScrollRect>().scrollSensitivity = 1500;
         ui_scenery_selection_panel.transform.Find("List Panel").transform.Find("Scroll View").GetComponent<ScrollRect>().scrollSensitivity = 1500;
         ui_info_panel.transform.Find("SrollRect").GetComponent<ScrollRect>().scrollSensitivity = 1500;
-
-        //activate heat blur effect -GrabPass in "Custom/GlassStainedBumpDistort" seams not to work in "single pass instenced" VR
-        // hat blur appears in xr-not correct, therefore as workaround deactivate it.--> here activate it again.  TODO fix heatblur in VR
-        Transform go;
-        GameObject Helicopter_Selected = helicopters_available.transform.Find(helicopter_name).gameObject;
-        go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System");
-        if (go != null) go.gameObject.SetActive(true);
-        go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System (1)");
-        if (go != null) go.gameObject.SetActive(true);
-        go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System Left");
-        if (go != null) go.gameObject.SetActive(true);
-        go = Helicopter_Selected.transform.Find("Helicopter_Model").gameObject.transform.Find("Particle System Right");
-        if (go != null) go.gameObject.SetActive(true);
-
     }
     // ##################################################################################
 

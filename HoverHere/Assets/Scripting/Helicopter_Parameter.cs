@@ -215,7 +215,6 @@ namespace Parameter
         public stru_float delay_after_reset { get; set; } // [sec] deactivate user input duration after reset  
         public stru_bool wheel_brake_on_after_heli_change { get; set; } // 
         public stru_bool limit_mouse_to_game { get; set; } // 
-        public stru_bool helicopter_packs { get; set; }
 
         public stru_gameplay()
         {
@@ -224,7 +223,6 @@ namespace Parameter
             delay_after_reset = new stru_float();
             wheel_brake_on_after_heli_change = new stru_bool();
             limit_mouse_to_game = new stru_bool();
-            helicopter_packs = new stru_bool();
 
 
             show_pilot.val = true;
@@ -258,12 +256,6 @@ namespace Parameter
             limit_mouse_to_game.comment = "";
             limit_mouse_to_game.unit = "-";
             limit_mouse_to_game.save_under_player_prefs = true;
-
-            helicopter_packs.val = false;
-            helicopter_packs.hint = "Show helicopters from their packs (StreamingAssets/Helicopters, downloaded packs) instead of the scene models (development, step 3 of the helicopter packs).";
-            helicopter_packs.comment = "";
-            helicopter_packs.unit = "-";
-            helicopter_packs.save_under_player_prefs = true;
 
         }
     }
@@ -522,7 +514,6 @@ namespace Parameter
             this.gameplay.delay_after_reset.val = PlayerPrefs.GetFloat("__simulation_" + "delay_after_reset", this.gameplay.delay_after_reset.val);
             this.gameplay.wheel_brake_on_after_heli_change.val = (PlayerPrefs.GetInt("__simulation_" + "wheel_brake_on_after_heli_change", this.gameplay.wheel_brake_on_after_heli_change.val == false ? 0 : 1)) == 0 ? false : true;
             this.gameplay.limit_mouse_to_game.val = (PlayerPrefs.GetInt("__simulation_" + "limit_mouse_to_game", this.gameplay.limit_mouse_to_game.val == false ? 0 : 1)) == 0 ? false : true;
-            this.gameplay.helicopter_packs.val = (PlayerPrefs.GetInt("__simulation_" + "helicopter_packs", this.gameplay.helicopter_packs.val == false ? 0 : 1)) == 0 ? false : true;
 
             this.graphic_settings.rotor_disk_complexity.val = (PlayerPrefs.GetInt("__simulation_" + "rotor_disk_complexity", this.graphic_settings.rotor_disk_complexity.val == false ? 0 : 1)) == 0 ? false : true;
             this.graphic_settings.rotor_disk_transparency.val = PlayerPrefs.GetFloat("__simulation_" + "rotor_disk_transparency", this.graphic_settings.rotor_disk_transparency.val);
