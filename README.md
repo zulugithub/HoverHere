@@ -1,104 +1,517 @@
+# HoverHere, a Free RC Helicopter Simulator
 
+![HoverHere](HoverHere/Assets/Images/SikorskyS61_3.jpg "HoverHere")
 
-# Hover Here, a Free RC Helicopter Simulator
+HoverHere is a free, open-source simulator for radio-controlled model helicopters, with optional VR. You can use it
+to train, and because the code is open you can see how the flight dynamics of a helicopter are modelled. The project
+started from two wishes:
 
-![Alt text](https://github.com/zulugithub/HoverHere/blob/master/HoverHere/Assets/Images/SikorskyS61_3.jpg?raw=true "Title")
+* curiosity about how the controller of an RC helicopter works;
+* a flight model that feels less artificial and "clean" than the one in other games.
 
-## Introduction
+The main model is the author's RC helicopter, the **Mikado LOGO 600 SE V3**. There are about 20 other helicopters,
+from RC models to full-size helicopters, and several sceneries (photo skymaps with collision objects).
 
-This Unity project is a simulator of RC controlled model helicopter. It is intended to be used for training purposes but also should give the interested reader through the open source code the insight how the helicopter dynamics can be modeled. Indeed the motivation for developing this project was the 
+**Contents**
 
-* curiosity about how the controller of a RC-helicopter works 
-* and in a far future create a more realistic flight model with a less artificial/clean flight dynamics behavior then available games offer.
+1. [Quick overview](#1-quick-overview)
+2. [Required software](#2-required-software)
+3. [Compile and run the game, step by step](#3-compile-and-run-the-game-step-by-step)
+4. [Controls](#4-controls)
+5. [Where the game stores its files](#5-where-the-game-stores-its-files)
+6. [Modify or create a helicopter](#6-modify-or-create-a-helicopter)
+7. [Sceneries](#7-sceneries)
+8. [The physics library (C++)](#8-the-physics-library-c)
+9. [How it works](#9-how-it-works)
+10. [VR mode](#10-vr-mode)
+11. [Contributing](#11-contributing)
+12. [Credits](#12-credits)
+13. [License](#13-license)
 
-In focus is the authors RC helicopter LOGO 600 SE V3. It is possible to use several other helicopter models and to load different environments (Skymaps with collision objects). The environments are stored in the `\HoverHere\Assets\StreamingAssets\Skymaps\` folder and can always be changed. Helicopters are runtime packs (glTF model, parameters, textures, sounds) exported from Blender with the add-on in `HelperFiles\Blender\io_export_helicopter_pack\`; the format is described in `HelperFiles\HelicopterPack\HELICOPTER_PACK_SPEC.md`. Building a new helicopter does not require Unity.
+---
 
-**Due to limited space on git this repository contains only the LOGO 600 SE V3 pack (`\HoverHere\Assets\StreamingAssets\Helicopters\Logo600SE_V3\`). Further helicopter packs are placed into `StreamingAssets\Helicopters\` (built-in) or `Application.persistentDataPath\Helicopters\` (downloaded); the game lists every pack it finds there. The hierarchy object `Helicopters_Available` in `Main.unity` stays empty, its slots are created at start-up.**
+## 1 Quick overview
 
-## Physical Theories 
+| Folder | What is in it |
+|---|---|
+| [`HoverHere/`](HoverHere) | the Unity project (this is what you open in Unity). Main scene: `Assets/Scenes/Main.unity` |
+| [`HoverHerePhysics/`](HoverHerePhysics/README.md) | the flight physics as a C++ library (`hoverhere.dll`); a built copy is already in the Unity project |
+| [`HelperFiles/`](HelperFiles) | tools: Blender add-ons, helicopter pack tools and specification, scenery workflow |
 
-The physics related code is mostly oriented on following documents:
+**Helicopters are "packs"**: folders that the game loads when it runs (a 3D model, parameters, textures, sounds,
+preview image). They are made in Blender with the exporter add-on. You do **not** need Unity to make a helicopter.
+
+* Only the **LOGO 600 SE V3** pack is in this repository (`HoverHere/Assets/StreamingAssets/Helicopters/Logo600SE_V3/`).
+  GitHub limits the size of a repository, so the other helicopters are kept elsewhere.
+* Each of the other helicopters has its own repository, `https://github.com/zulugithub/HoverHere-Heli-<Name>`. Each of
+  these repositories holds the Blender sources. The finished pack of a helicopter is attached to a *release* of its
+  repository.
+* The game can **download** these packs itself. To download, hold `H` and pick a greyed-out helicopter.
+
+There is no ready-made download of the game yet, so for now you compile it yourself (chapter 3).
+
+---
+
+## 2 Required software
+
+Windows 10/11, 64 bit. Linux and macOS are not supported.
+
+| Software | Version | Needed for | Download |
+|---|---|---|---|
+| **Git** | any recent | getting the code. Install it *before* you open the project, because Unity also needs it to fetch two packages | <https://git-scm.com/downloads/win> |
+| **Unity Hub** | latest | installing Unity and opening the project | <https://unity.com/download> |
+| **Unity Editor** | **6000.5.6f1** (exactly this version), with the module **Windows Build Support (IL2CPP)** | running and building the game | through Unity Hub (see 3.2) |
+| **Visual Studio 2026 Community** | workload **Desktop development with C++** (optional: *Game development with Unity*) | building a stand-alone game (the project uses the IL2CPP backend, which needs the C++ compiler); rebuilding the physics DLL; editing C# code | <https://visualstudio.microsoft.com/downloads/> |
+| **Blender** | 5.3.1 | only for making or changing helicopters | <https://www.blender.org/download/> |
+| **KTX-Software** | 4.3 or newer | only for making helicopters (compressed textures, strongly recommended) | <https://github.com/KhronosGroup/KTX-Software/releases> (`KTX-Software-<version>-Windows-x64.exe`) |
+| **Python** | 3.9 or newer (tick *Add python.exe to PATH*) | only for the helper scripts (exporting all helicopters, releases, physics parameter generator) | <https://www.python.org/downloads/> |
+| **7-Zip** | any | only to unpack the `.psd.7z` texture sources of a helicopter repository | <https://www.7-zip.org/> |
+| **CMake** | 3.25 or newer | only for rebuilding the physics DLL (Visual Studio's C++ workload already contains it) | <https://cmake.org/download/> |
+
+You only need the first four lines to play the game in the Unity editor and to build it.
+
+---
+
+## 3 Compile and run the game, step by step
+
+### 3.1 Get the code
+
+1. Create a short working folder, for example `C:\HoverHere-dev` (short paths avoid trouble with Windows' 260-character
+   limit).
+2. Open a command prompt (Windows key, type `cmd`, Enter) and type:
+
+   ```bat
+   cd /d C:\HoverHere-dev
+   git clone https://github.com/zulugithub/HoverHere.git
+   ```
+
+   The download takes a few minutes. Afterwards you have `C:\HoverHere-dev\HoverHere\`. The Unity project is the
+   folder **inside** it: `C:\HoverHere-dev\HoverHere\HoverHere\` (the one that contains `Assets`, `Packages` and
+   `ProjectSettings`).
+
+Later, to get the newest version, run `git pull` inside `C:\HoverHere-dev\HoverHere`.
+
+### 3.2 Install Unity and open the project
+
+1. Install and start **Unity Hub**. Sign in with a (free) Unity account and activate a *Personal* licence when it asks.
+2. In Unity Hub: **Projects** → **Add** (arrow next to it) → **Add project from disk** → select
+   `C:\HoverHere-dev\HoverHere\HoverHere` → **Add Project**.
+3. The project appears in the list with a warning that editor version **6000.5.6f1** is missing. Click the warning or
+   **Install Editor Version**. In the module list, tick:
+   * **Windows Build Support (IL2CPP)**;
+   * **Microsoft Visual Studio Community**, if you have no Visual Studio yet. Then, in the *Visual Studio Installer*,
+     also tick the workload **Desktop development with C++**.
+4. When the editor is installed, click the project in Unity Hub. **The first start takes a long time** (10 to 30
+   minutes), because Unity imports every asset and builds the `Library` folder. This happens only once.
+
+   If Unity asks about **Safe Mode**, choose *Ignore*. The cause is usually a package that could not be downloaded
+   (Git is missing, or there is no internet connection). Fix the cause, then reopen the project.
+
+### 3.3 Run the game in the editor
+
+1. In the **Project** window (bottom), open the folder `Assets/Scenes` and double-click **`Main.unity`**.
+2. Press the **Play** button (▶, top middle). The game starts in the *Game* view.
+3. On the first start a welcome panel and the transmitter calibration appear. Follow the texts. Without a transmitter,
+   gamepad or joystick the **keyboard is the transmitter** (see chapter 4).
+4. Press **Play** again to stop.
+
+The physics runs in the native library `hoverhere.dll`. A built copy is part of the repository
+(`HoverHere/Assets/Plugins/x86_64/`), so you do not need to compile any C++ for this.
+
+### 3.4 Get more helicopters
+
+At first you only have the LOGO 600 SE V3. There are three ways to get more helicopters:
+
+**a) Download them in the game (easiest).** Hold `H` to open the helicopter selection. Helicopters you don't have yet
+are shown greyed out at the end of the list with **Download (size)**. Click one to install it, or click **Download all**
+at the top of the list. Installed helicopters get **Update to X** when a newer version has been published. Downloaded
+helicopters are stored outside the project (chapter 5), so the editor and every build you make can use them.
+
+**b) Copy the finished packs into the project** (if you have the helicopter repositories and their exported packs,
+see chapter 6):
+
+```bat
+C:\HoverHere-dev\HoverHere\HelperFiles\HelicopterPack\copy_packed_from_HoverHere_data.bat
+```
+
+The script copies every `HoverHere-data\HoverHere-Heli-<Name>\004_Pack\<Name>\` into
+`HoverHere\Assets\StreamingAssets\Helicopters\<Name>\`. Packs there are *built in*: they become part of every build.
+These copies are ignored by Git, so they are never committed.
+
+**c) Drop a pack folder by hand** into `HoverHere\Assets\StreamingAssets\Helicopters\` (built in) or into the download
+folder of chapter 5.
+
+### 3.5 Build a stand-alone game (`.exe`)
+
+1. In Unity: **File** → **Build Profiles**.
+2. Select **Windows** on the left. If it isn't active, click **Switch Platform**. Check that `Scenes/Main` is in the
+   scene list and ticked.
+3. Click **Build** and choose an empty folder, for example `C:\HoverHere-dev\HoverHere\HoverHere\Builds\HoverHere`.
+   The folders `Build` and `Builds` inside the Unity project are ignored by Git.
+4. Wait. An IL2CPP build takes several minutes (about 5 minutes on a fast PC with all helicopters).
+5. Start `HoverHere.exe` in that folder. To give the game to someone, copy the **whole** build folder. The built-in
+   helicopters of `StreamingAssets` are inside it.
+
+### 3.6 If something goes wrong
+
+| Problem | Solution |
+|---|---|
+| Red message in the game: physics library missing or from another schema | `hoverhere.dll` is missing or doesn't match the C# code. Run `git pull` and make sure `HoverHere/Assets/Plugins/x86_64/hoverhere.dll` exists. If you changed the C++ code, rebuild it (chapter 8) |
+| Package errors on the first start (*UnityGLTF*, *unity-mcp*) | Git was not installed or not on `PATH` when Unity started. Install Git, restart Unity Hub and Unity |
+| Build fails with *IL2CPP* / *C++ compiler* errors | The Visual Studio workload **Desktop development with C++** is missing (Visual Studio Installer → Modify) |
+| Unity says the editor version is different | Use exactly **6000.5.6f1**. Other versions may change or break the project |
+| My re-exported helicopter doesn't change in the game | A downloaded copy with the same or a newer version wins over the built-in one. Delete the downloaded copy (chapter 5) or raise `<version>` in the information file |
+| Sceneries (skymaps) are missing | They are in `HoverHere/Assets/StreamingAssets/Skymaps/`. Check that `git clone` finished without errors |
+
+---
+
+## 4 Controls
+
+Use an RC transmitter connected by USB (or through a USB dongle), a gamepad or a joystick. Calibrate it first with
+`C`. If none is connected, the keyboard acts as the transmitter:
+
+| Keyboard transmitter | |
+|---|---|
+| `E` / `D` | collective up / down (stays where you leave it, like a throttle stick) |
+| `S` / `F` | yaw (tail) left / right |
+| `Numpad 8` / `5` / `4` / `6` | cyclic: nose down / up, roll left / right |
+| `Shift` | full deflection (otherwise half) |
+| `M` | motor on / off |
+
+Keys of the game:
+
+| Key | Function |
+|---|---|
+| `H` short / long | next helicopter (with `Shift`: previous) / helicopter selection, including downloads |
+| `S` short / long | next scenery (with `Shift`: previous) / scenery selection (not while the keyboard is the transmitter) |
+| `T` | next setup or paint scheme (with `Shift`: previous) |
+| `M` | motor on / off |
+| `R` | reset the helicopter to its start position |
+| `1` `2` `3` | flight bank 1, 2, 3 |
+| `O` | parameter menu (physics, controller, graphics, sound...) |
+| `C` | transmitter calibration (`Space` goes to the next step) |
+| `J` | switch the input device |
+| `P` | pause |
+| `L` | position lights: off / blinking / on |
+| `G` | raise / lower the landing gear |
+| `B` | wheel brake (and speed brake) |
+| `A` short / long | open / close doors (first / second group) |
+| `↑` / `↓` / `←` or `→` | pusher propeller forward / reverse / off (AH-56 Cheyenne); booster on (`↑`) / off (`←` or `→`) (Bell 222 "Airwolf") |
+| `I` | information overlay on / off |
+| `D` | debug panels (not while the keyboard is the transmitter) |
+| `V` | VR on / off |
+| `Numpad 5` | re-centre the VR view |
+| `F1` | info panel |
+| `F12` | screenshot (saved in the folder of chapter 5) |
+| `Enter` | pie menu |
+| `W` | welcome panel |
+| `Esc` | close menus / quit dialog |
+
+---
+
+## 5 Where the game stores its files
+
+All user data goes to Unity's *persistentDataPath*:
+
+```
+%USERPROFILE%\AppData\LocalLow\HoverHere\HoverHere\
+```
+
+(paste this into the address bar of the Windows Explorer). The editor and every build share this folder.
+
+| Inside | Content |
+|---|---|
+| `Helicopters\<Name>\` | **downloaded helicopters**. To remove one, delete its folder. Its default parameter files stay in `Resources\SavedHelicopterAndTransmitterParametersets\`; they can be deleted, too |
+| `HelicopterDownloads\` | download cache (catalog, previews, temporary files). Can be deleted at any time |
+| `Resources\SavedHelicopterAndTransmitterParametersets\` | parameter sets saved in the `O` menu, and the default sets of every helicopter |
+| `Resources\SavedSceneriesParametersets\` | scenery parameter sets |
+| `screenshot_*.png` | screenshots (`F12`) |
+
+Settings such as the selected helicopter are stored in the Windows registry (`HKEY_CURRENT_USER\Software\HoverHere\HoverHere`
+for a build, `HKEY_CURRENT_USER\Software\Unity\UnityEditor\HoverHere\HoverHere` for the editor).
+
+If a helicopter exists both as built-in pack and as download, the game uses the one with the newer version (the
+downloaded one if the versions are equal).
+
+---
+
+## 6 Modify or create a helicopter
+
+### 6.1 How it works
+
+```
+HoverHere-Heli-<Name>\002_3D_Model\<Name>.blend      (Blender model, textures, tagged collections and empties)
+HoverHere-Heli-<Name>\003_Audio\                     (sounds)
+HoverHere-Heli-<Name>\005_Parameter\                 (information file, physics parameters, preview image)
+            │
+            │  Blender add-on "HoverHere Pack" → Check Helicopter → Export HoverHere Pack
+            ▼
+HoverHere-Heli-<Name>\004_Pack\<Name>\               (the pack: .glb, manifest, parameters, textures, sounds)
+            │
+            │  copy_packed_from_HoverHere_data.bat, or a GitHub release + download in the game
+            ▼
+the game loads it at run time, no Unity work needed
+```
+
+The rules (collection names, custom properties `hh_*`, setups, lights, effects, sounds, mechanics) are described in:
+
+* [Exporter README](HelperFiles/Blender/io_export_helicopter_pack/README.md): install, buttons, textures, expected folders;
+* [Helicopter pack specification](HelperFiles/HelicopterPack/HELICOPTER_PACK_SPEC.md): everything in detail
+  (chapter 5: Blender conventions, chapter 7: parameters, chapter 10: repositories and releases).
+
+### 6.2 Set up the helicopter folders (once)
+
+The helicopter repositories are cloned **side by side** into a folder `HoverHere-data` **next to** the game repository.
+The `.blend` files link shared parts from `HoverHere-Heli-Common` by relative path, and the copy script looks for
+`HoverHere-data` there:
+
+```
+C:\HoverHere-dev\
+  HoverHere\                       the game (this repository)
+  HoverHere-data\
+    HoverHere-Heli-Common\         shared parts (e.g. the receiver), always needed
+    HoverHere-Heli-BO105\
+    HoverHere-Heli-Logo600SE_V3\
+    ...
+```
+
+```bat
+mkdir C:\HoverHere-dev\HoverHere-data
+cd /d C:\HoverHere-dev\HoverHere-data
+git clone https://github.com/zulugithub/HoverHere-Heli-Common.git
+git clone https://github.com/zulugithub/HoverHere-Heli-BO105.git
+```
+
+Texture sources in Photoshop format are stored packed (`*.psd.7z`, because GitHub refuses files over 100 MB). If you
+want to edit them, double-click `unzip_psds.bat` in the helicopter folder (needs 7-Zip). It never overwrites existing
+`.psd` files.
+
+### 6.3 Install the Blender exporter (once, and again after each update)
+
+1. Make a zip file of the folder `HoverHere\HelperFiles\Blender\io_export_helicopter_pack`: right-click the folder →
+   *Send to* → *Compressed (zipped) folder*.
+2. Blender: **Edit** → **Preferences** → **Add-ons** → arrow at the top right → **Install from Disk** → select the zip
+   file. Tick the add-on if it isn't enabled.
+3. Install **KTX-Software**. The exporter finds it in `C:\Program Files\KTX-Software\bin`. Without it the textures are
+   written as PNG/JPEG: that works, but it uses much more video memory.
+4. In the 3D viewport press `N`. The sidebar now has a tab **HoverHere**, which also shows whether KTX was found.
+
+### 6.4 Modify an existing helicopter
+
+1. Open `HoverHere-data\HoverHere-Heli-<Name>\002_3D_Model\<Name>.blend` in Blender.
+2. Make your changes. New parts must be in the right `*_EXPORT` collection, or they are not exported (specification
+   chapter 5.1). For example, body parts go into `FUSELAGE_EXPORT` and main rotor parts into `MAINROTOR_EXPORT`.
+3. Sidebar **HoverHere** → **Check Helicopter**. The report is printed to the system console (**Window** →
+   **Toggle System Console**). Fix every *error*; read the *warnings*.
+4. **Export HoverHere Pack**. The pack is written to `HoverHere-Heli-<Name>\004_Pack\<Name>\`. The exporter never saves
+   your `.blend`, so save it yourself.
+5. Bring the pack into the game: run `copy_packed_from_HoverHere_data.bat` (chapter 3.4 b), or copy the folder
+   `004_Pack\<Name>` into `%USERPROFILE%\AppData\LocalLow\HoverHere\HoverHere\Helicopters\`. The second way also works
+   with an already built game, without rebuilding.
+6. Start the game (or press Play in the editor). Select the helicopter with `H` and test it.
+
+Physics and effect values are changed **in the game**: open the `O` menu, change the values and fly. To make them the
+helicopter's defaults, copy the values you changed into `005_Parameter\<Name>_parameter_file.xml`. Elements that are
+missing there keep their default values. Then export again.
+
+To export all helicopters in one go (headless Blender, takes a while):
+
+```bat
+cd /d C:\HoverHere-dev\HoverHere\HelperFiles\HelicopterPack
+python export_all_packs.py
+python export_all_packs.py --only BO105 Bell222
+```
+
+### 6.5 Create a new helicopter
+
+1. **Choose the name (id)**, for example `MyHeli_500`: letters, digits, `_` and `-`. It is used in all file names and
+   in the saved settings, so **never change it later**.
+2. **Create the folder** `HoverHere-data\HoverHere-Heli-MyHeli_500`. Copy into it the contents of the template
+   repository [HoverHere-Heli-TEMPLATE](https://github.com/zulugithub/HoverHere-Heli-TEMPLATE): `README.md`,
+   `LICENSE.txt`, `CREDITS.md`, `.gitignore` and the folders `001_Documents` … `006_Measurements`.
+3. **Start from a similar helicopter.** Copy its `.blend` (and its textures) to `002_3D_Model\MyHeli_500.blend`. The
+   file name is the id (case-sensitive). The copy already contains all collections, rotor empties, blur objects, lights
+   and custom properties. Good starting points are the `Logo600SE_V3` for RC helicopters, or a full-size helicopter such
+   as `BO105`.
+4. **Replace the model**, keeping the structure. Rename setup textures to `MyHeli_500_Canopy_<nnn>_<slot>.png` (see
+   the exporter README).
+5. **Sounds:** put them into `003_Audio`, named `MyHeli_500_motor.wav`, `MyHeli_500_mainrotor.wav`,
+   `MyHeli_500_tailrotor.wav` (and `_servo`, `_propeller`, `_booster` if needed). `.wav` or `.ogg` both work.
+6. **Parameters** in `005_Parameter`:
+   * `MyHeli_500_information_file.xml`, shown in the helicopter selection:
+
+     ```xml
+     <?xml version="1.0"?>
+     <stru_selection_content>
+       <name>My Heli 500</name>
+       <author>your name</author>
+       <date>01.01.2027</date>
+       <version>1.0</version>
+       <info>A short description.</info>
+     </stru_selection_content>
+     ```
+
+   * `MyHeli_500_parameter_file.xml`: copy it from the helicopter you started from, then adapt it (mass, rotor,
+     motor...). More sets are possible as `MyHeli_500_parameter_file_<variant>.xml`;
+   * `MyHeli_500_preview_image.jpg`: 800 × 450 pixels.
+7. **Licence and credits:** fill in `CREDITS.md` with the origin of every texture, model part and sound that you didn't
+   make yourself. Only use material whose licence allows it.
+8. **Check, export and test** as in 6.4 (steps 3 to 6). Then tune it in the game with the `O` menu.
+
+### 6.6 Publish a helicopter
+
+Publishing a helicopter takes three steps:
+
+1. Push the helicopter repository to GitHub (`HelperFiles/HelicopterPack/create_repositories.py` creates and updates
+   these repositories).
+2. Attach the pack as a zip to a **release** (`HelperFiles/HelicopterPack/create_releases.py`, or by hand on the GitHub
+   web page).
+3. Add it to the catalog `HoverHere/Assets/StreamingAssets/Helicopters/catalog.xml`. Every game reads this catalog from
+   GitHub and then offers the helicopter for download.
+
+Both ways (script and by hand) are described step by step in
+[specification chapter 10.1](HelperFiles/HelicopterPack/HELICOPTER_PACK_SPEC.md#101-releases). Release downloads
+only work for **public** repositories.
+
+---
+
+## 7 Sceneries
+
+Sceneries are folders in `HoverHere/Assets/StreamingAssets/Skymaps/`. Each folder holds a skymap, a preview, an
+information file, a parameter file and the collision meshes:
+
+* `collision_landing_object.obj`: the ground the skids or wheels touch;
+* `collision_object.obj` (optional): obstacles; a blade strike resets the helicopter.
+
+You can change or add sceneries at any time. To make a new one, see
+[scenery_creation_workflow.md](HelperFiles/SceneryShooting/scenery_creation_workflow.md) and the Blender add-ons in
+`HelperFiles/Blender/io_export_skymap` and `HelperFiles/Blender/io_import_export_heli_x_skymap`.
+
+---
+
+## 8 The physics library (C++)
+
+The flight physics is a C++20 library, `hoverhere.dll`. Its source is in
+[HoverHerePhysics](HoverHerePhysics/README.md), and a built Windows x64 copy is committed at
+`HoverHere/Assets/Plugins/x86_64/hoverhere.dll`. It needs no extra runtime. **Rebuild it only if you change the C++
+code or the parameter schema** `HoverHerePhysics/schema/parameters.yaml`:
+
+1. Install Visual Studio 2026 with **Desktop development with C++** and, for schema changes, Python with PyYAML
+   (`py -3 -m pip install pyyaml`).
+2. After changing `parameters.yaml`, regenerate the C++/C# code:
+   `cd HoverHerePhysics` → `py -3 schema/tools/generate_params.py generate`.
+3. **Close Unity** (it locks the loaded DLL). Then run `HoverHerePhysics\build_msvc_release.bat`. It builds, runs the
+   tests and copies the DLL into the Unity project. If the build folder doesn't exist yet, first run
+   `cmake --workflow --preset msvc` in `HoverHerePhysics`.
+4. Commit the new `hoverhere.dll` together with the code change. Otherwise a fresh clone runs with an outdated library.
+
+Details, other compilers (GCC/Clang with MSYS2) and the tests are in the
+[physics README](HoverHerePhysics/README.md#build-and-test).
+
+---
+
+## 9 How it works
+
+### Physical theories
+
+The physics is mostly based on these documents:
 
 **Helicopter**
 
-* [Unmanned Rotorcraft Systems](https://www.springer.com/de/book/9780857296344) - Chapter 6: Flight Dynamics Modeling
-* [Autonomous Aerobatic Maneuvering of Miniature Helicopters](https://core.ac.uk/download/pdf/4385472.pdf) -  Chapter 3.4: Component forces and moments
-* [Modelling and control of a hexarotor UAV](http://liu.diva-portal.org/smash/get/diva2:821251/FULLTEXT01.pdf) - Chapter 4.2: States, ...  Chapter 4.5: The complete non-linear dynamic mode
-* [Study of helicopterroll control effectiveness criteria](https://ntrs.nasa.gov/archive/nasa/casi.ntrs.nasa.gov/19870015897.pdf) 
+* [Unmanned Rotorcraft Systems](https://www.springer.com/de/book/9780857296344), chapter 6: Flight Dynamics Modeling
+* [Autonomous Aerobatic Maneuvering of Miniature Helicopters](https://core.ac.uk/download/pdf/4385472.pdf), chapter 3.4: Component forces and moments
+* [Modelling and control of a hexarotor UAV](http://liu.diva-portal.org/smash/get/diva2:821251/FULLTEXT01.pdf), chapter 4.2: States, … chapter 4.5: The complete non-linear dynamic model
+* [Study of helicopter roll control effectiveness criteria](https://ntrs.nasa.gov/archive/nasa/casi.ntrs.nasa.gov/19870015897.pdf)
 
-**Brushless Motor**
+**Brushless motor**
 
-* [Modeling of DC Motor](http://ocw.nctu.edu.tw/course/dssi032/DSSI_2.pdf)  - Equation 2-14
+* [Modeling of DC Motor](http://ocw.nctu.edu.tw/course/dssi032/DSSI_2.pdf), equation 2-14
 
 **Unity**
 
-* [Solving ODEs in Unity](https://joinerda.github.io/Solving-ODEs-in-Unity/) 
+* [Solving ODEs in Unity](https://joinerda.github.io/Solving-ODEs-in-Unity/)
 
+### Calculation kernel
 
-## Game Details
+The core of the code is the set of ordinary differential equations (ODEs) of a rigid body (see the
+[physics README](HoverHerePhysics/README.md)). Using quaternions for the orientation gives thirteen first-order ODEs.
+More equations come from:
 
-All parameter are stored in a large structure. The user can modify these and store copies in Unity's "Application.persistentDataPath". The parameter menu is built automatically from the parameter structure. That means changing the structure in c# does not require manual updating the UI.
+* the main rotor flapping;
+* the rotating parts (brushless motor, shafts and blades);
+* the flybarless, gyro and governor controllers.
 
-Collisions are detected between the blades and the 3D collision object 'collision_object.obj' and they lead to resetting the model to the initial conditions. Therefore the built in routines from Unity are used. The detection runs with the frame rate.
+In total there are more than 30 coupled ODEs. They are solved with an explicit Runge–Kutta method, which keeps the
+quaternion norm close enough to one. The kernel runs in its own thread at a high update rate.
 
+The rigid body equations are fairly simple. The hard parts are describing the flight dynamics well enough for a
+real-time application, and finding the right model parameters.
 
-## Code Details
+The physics uses a **right-handed** coordinate system, whereas Unity uses a left-handed one. Every transfer between
+the two needs care.
 
-The main coordinate system is a right-handed system, in contrast to Unity's left handed coordinate system. This makes transformations, and caution while using Unity's methods necessary.  
+### Collisions
 
-Following calculations are done in a separate thread with a high update frequency:
+* **Landing:** a contact detection routine checks the skids or wheels (points) against the triangles of
+  `collision_landing_object.obj` and computes the contact forces and torques. Axis-aligned bounding boxes (AABB) speed
+  up the search. Every contact point has a second point close to it, so that the helicopter can't fall through gaps in
+  a concave mesh.
+* **Blade strikes:** a collision between the blades and `collision_object.obj` resets the helicopter. This uses Unity's
+  built-in physics and runs at the frame rate.
 
-### Calculation Kernel 
+### Parameters
 
-The core of the code are the ordinary differential equations (ODE) of a rigid body, see [Phyiscs Readme](HoverHerePhysics/README.md). The use of quaternions for the orientations result in thirteen first order ODEs. Additional differential equations arise from the main rotor flapping dynamics, the dynamics of the rotating parts (brushless motor, shafts and blades) and from the control routines of the flybareless-, gyro and governor controllers. This results in sum in over 30 ODEs.
+All parameters are in one large structure, defined once in `HoverHerePhysics/schema/parameters.yaml`. C++ and C# code
+is generated from it. The in-game parameter menu (`O`) builds itself from this structure, so a new parameter needs no
+UI work. Settings that aren't physics (graphics, sound, rotor blur) are in `Helicopter_Parameter.cs`. You can save
+parameter sets under your own names (chapter 5).
 
-This coupled ordinary differential equations are solved with an explicit Runge�Kutta method which preserves the quaternion unit norm sufficiently.
+---
 
-While the rigid body dynamics equations are relative simple, the main difficulty is to describe the flightdynamics adequate in a realtime application.
+## 10 VR mode
 
-Another challenge is to find the correct model parameter.
+Press `V` to switch VR on or off (OpenXR). It was tested with a Pimax 8K (RTX 3080 Ti) at 90 Hz:
 
-A simple contact detection routine detects collision between the landing skids (represented as points) and a 3D collision object 'collision_landing_object.obj' (represented as triangles). It is used to calculate the contact forces and torques during landing. Axis-aligned bounding boxes (AABB) are utilized to speed up the calculation. To avoid rare 'falling throug gaps problem' in the concave mesh every collision point has a copy close to it.
+* PiTool: native 90 Hz, fixed foveated rendering maximum, smart smoothing on, vertical sync off
+* OpenComposite runtime (OpenXR): set to OpenComposite
+* PimaxXR runtime v0.4.4: default settings
+* OpenXR Toolkit 1.3.2: default settings
+* In-game OpenXR Toolkit menu (v1.3.2): turbo mode (experimental) on
+* In-game parameters, *Simulation → Graphic Quality VR*: `rotor_disk_complexity` off, `quality_setting_VR` Very High
 
-## Building and Contributing
+---
 
-This is the author's first Unity project, therefore thre is no claim to having found in every detail of the code the best solution. 
+## 11 Contributing
 
-* Therefore critical reviews are welcome. 
-* Also contributions to model the aerodynamics and air dynamics 
-* sensor and flybareless controller detailing
-* or in UI design are welcome.
+This is the author's first Unity project, so not every detail of the code is the best possible solution. Welcome
+contributions include:
 
-To build this game you need at least a free version of Unity (https://store.unity.com/download). 
-After downloading and installing Unity and the latest files from this repository you can open Unity Hub and browse for the project files. Opening the project the first time takes a while. Then you have to go to "File" -> "Open Scene" -> select "Scenes"-folder -> select "Main.unity" -> klick Open. To run the game in the Unity editor klick the "play" button in the top middle of the screen.
+* critical reviews;
+* better models of the aerodynamics;
+* more detailed sensor and flybarless controller models;
+* UI design;
+* new helicopters and sceneries (chapters 6 and 7).
 
-The latest release uses Unity 6000.5.6f1 / URP
+Please open an issue or a pull request on GitHub.
 
-The physics runs in a native library, `hoverhere.dll` (C++20, source in [HoverHerePhysics](HoverHerePhysics/README.md)). The built Windows x64 library is part of the repository (`HoverHere/Assets/Plugins/x86_64/hoverhere.dll`, no extra runtime needed), so opening the project and pressing play works without building anything. You only have to rebuild it after a change of the C++ code or of the parameter schema (`HoverHerePhysics/schema/parameters.yaml`); see the [Physics Readme](HoverHerePhysics/README.md#build-and-test). Close Unity before copying a new DLL, the Editor keeps the loaded one locked. If the DLL is missing or was built from another schema, the game shows a red error message and the physics does not run. Linux and macOS are not supported yet.
+---
 
-## VR Mode
+## 12 Credits
 
-Tested with Pimax 8K (RTX 3080 Ti) at 90Hz 
-* PiTool: Native 90Hz, Fixed Foveated Rendering Maximum, Smarth Smoothing On, Vertical Sync Off
-* OpenComposite Runtime (OpenXR): set to OpenComposite
-* PimaxXR RUNTIME v0.4.4: default settings
-* OpenXRToolkit 1.3.2: Default settings
-* In Game OpenXR Toolit Menu (v1.3.2): Turbo mode (Experimantal) On
-* In Game Parameter Simulation Graphic Quality VR: rotor_disk_complexity off, quality_setting_VR Very High
- 
-## Credits
+Some of the code is based on sources found on the internet. See the links in the source code.
 
-Some of the code is based on different sources from the internet recherches. Please reffer to the links given in the soure code.
-
-The pilot figure "Claudia" of the full-scale helicopters is made with [MakeHuman](http://www.makehumancommunity.org) (CC0).
-Her jeans (`punkduck_female_tight_jeans`, [node 391](http://www.makehumancommunity.org/node/391)) and boots
+The pilot figure "Claudia" of the full-size helicopters was made with [MakeHuman](http://www.makehumancommunity.org)
+(CC0). Her jeans (`punkduck_female_tight_jeans`, [node 391](http://www.makehumancommunity.org/node/391)) and boots
 (`punkduck_riding_boots`, [node 1566](http://www.makehumancommunity.org/node/1566)) are by punkduck, her earrings
 (`elvs_twisty_hoops1`, [node 1442](http://www.makehumancommunity.org/node/1442)) by Elvaerwyn, all licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each helicopter pack lists its third-party items in its `CREDITS.md`.
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each helicopter pack lists its third-party items in its
+`CREDITS.md`.
 
-## License
+---
 
-This software is licensed under the GPLv3 license. A copy of the license can
-be found in `LICENSE.txt`
+## 13 License
 
+The game is licensed under the GNU General Public License v3 (GPLv3). See [`HoverHere/LICENSE`](HoverHere/LICENSE).
 
+The helicopter repositories (3D models, textures, sounds, parameter files) have their own licence, usually
+CC BY-NC 4.0; see the `LICENSE.txt` and `CREDITS.md` of each helicopter.
