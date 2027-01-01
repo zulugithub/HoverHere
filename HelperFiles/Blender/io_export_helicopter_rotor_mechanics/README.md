@@ -5,7 +5,13 @@
 
 This files export helicopter mainrotor and tailrotor 3d geometry files from Blender to "Hover Here, a Free RC Helicopter Simulator". 
 
-## Path setup
+## Status
+
+The helicopter pack exporter (`HelperFiles/Blender/io_export_helicopter_pack/`, module `hh_mechanics.py`) replaced
+these scripts: it writes the kinematics XML into the pack, OBJ parts are no longer needed. The target folders below
+(`Assets/Helicopters_Available/...`) were removed with the scene helicopter models; the scripts are kept for reference.
+
+## Path setup (historical)
 
 Path of blender file and unity project has to be placed relative to each other as follows:
 

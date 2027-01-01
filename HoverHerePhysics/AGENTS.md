@@ -29,7 +29,7 @@ ctest --test-dir build -C Release --output-on-failure
 4. **Thread Safety:** In Unity async mode, the physics loop runs on a separate thread (`start_thread()` with lock-free triple buffers for inputs/outputs). Never call Unity main-thread-only APIs (`Transform`, `GameObject`, `Debug.Log` inside tight loops) from the physics thread.
 5. **Parameters (single source of truth):** every physics parameter is one leaf of `schema/parameters.yaml` (unit, default, bounds, documentation). Add or change parameters there and run `py -3 schema/tools/generate_params.py generate`: it writes the C++ structs and descriptor tables, `ModelParams.g.cs` and `ModelParamsMeta.g.cs` (into the Unity project). Never edit generated files. The parameter UI is built from the metadata table (`ModelParamsMeta`) and `NativeParameterSet`; do not duplicate UI elements or hand written parameter classes for physics parameters. Parameters that are no physics (camera, lighting, audio, ...) stay in `Helicopter_Parameter.cs`.
 6. **Collision & Environments:** Skymaps and collision meshes (`collision_object.obj` for blade resets, `collision_landing_object.obj` for skid ground contact) live under `HoverHere/Assets/StreamingAssets/Skymaps/`.
-7. **Helicopter Models:** Only the `Logo600SE_V3` model is included in the public repo due to Git size limits. Do not break scene references when `Helicopters_Available` contains only `Logo600SE_V3`.
+7. **Helicopter Models:** Only the `Logo600SE_V3` pack (`HoverHere/Assets/StreamingAssets/Helicopters/Logo600SE_V3/`) is in the public repo due to Git size limits; the tests and tools read its parameter and mechanics files. Other local packs are optional (git-ignored) and only give warnings in the golden tests.
 
 
 ## C API & C# Binding Rules

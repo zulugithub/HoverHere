@@ -1,11 +1,14 @@
 # HoverHere Helicopter Pack – Specification
 
-Status: **draft 0.5 for review** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
-switch (chapter 5.7), the Blender exporter (chapter 8, KTX2 textures) and the first parts of the Unity loader (chapter 9:
-loading, compatibility hierarchy, switch, rotor blur, lights, audio, strike boxes, setups with canopy textures,
+Status: **0.6** (decisions of 2026-12-19 included, chapter 13) – implemented so far: the material
+switch (chapter 5.7), the Blender exporter (chapter 8, KTX2 textures) and the Unity loader (chapter 9:
+loading, compatibility hierarchy, rotor blur, lights, audio, strike boxes, setups with canopy textures,
 animations with mirrored channels, parameters from the pack, player build checks, KTX2 textures, release of unselected
 packs, effects); the lights, strike boxes, effects, sounds and transition speeds of the scene models of Logo600SE_V3 and
-OH-6 are transferred into their `.blend` files (step 2d, 2026-12-21).
+OH-6 are transferred into their `.blend` files (step 2d, 2026-12-21). Since step 6 (2027-01-01) every helicopter comes
+from its pack: `Main.unity` has no helicopter models any more and the old path (scene models, `Resources` files, the
+`helicopter_packs` switch, OBJ/FBX exports, the old exporter `io_export_helicopter`) is removed. Open: releases,
+`catalog.xml` and the download in the game (step 5).
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -64,15 +67,16 @@ Logo600SE_V3/
 
 Name, author, version, date and info of the manifest come from `005_Parameter/<id>_information_file.xml` (today's
 information file of the game), with its optional `homepagelink` and `downloadlink`. The game's helicopter selection
-shows this information and the preview of the pack (downloaded before built-in, `HelicopterPackLocator`), whatever
-the `helicopter_packs` switch; only a helicopter without a pack uses the scene model's `Resources` files.
+reads this information file and the preview image directly from the pack folder (downloaded before built-in,
+`HelicopterPackLocator`; `Helicopter_Packs_Selection_Info`), so no editor asset is needed for the selection.
 
 - `<Name>` is the helicopter id used today (`helicopter_name`, PlayerPrefs keys like
   `SavedSetting____Logo600SE_V3____...`). It must never change.
 - The id is the file name of the `.blend` without extension, case-sensitive: `Logo600SE_V3.blend` → `Logo600SE_V3`,
   `OH-6.blend` → `OH-6`. The scene custom property `hh_name` overrides it, if ever needed.
 - Built-in packs live in `StreamingAssets/Helicopters/<Name>/`, downloaded packs in
-  `<persistentDataPath>/Helicopters/<Name>/`.
+  `<persistentDataPath>/Helicopters/<Name>/`. Only `StreamingAssets/Helicopters/Logo600SE_V3/` is part of the game
+  repository; the other folders there are git-ignored copies (`copy_packed_from_HoverHere_data.bat`, chapter 9).
 
 ## 4 Coordinate frames (verified)
 
@@ -158,9 +162,11 @@ profile `BezierCircle_Wire` has no geometry of its own and stays an empty).
 
 ### 5.2 Compatibility hierarchy
 
-In the first step the loader (`HelicopterPackSlot`) puts the pack into the slot of the scene helicopter
-(`Helicopters_Available/<Name>`) with the GameObject names the current scripts search for (table 5.1), so that
-`Helicopter_Main`, `Helicopter_Rotor` and the mechanics scripts keep working unchanged:
+At start-up the game creates one empty, inactive slot `Helicopters_Available/<Name>` per pack found
+(`Helicopter_Packs_Create_Slots`; the selection order keeps the former scene order, further packs follow
+alphabetically). The loader (`HelicopterPackSlot`) builds the pack into the slot of the selected helicopter with the
+GameObject names the current scripts search for (table 5.1), so that `Helicopter_Main`, `Helicopter_Rotor` and the
+mechanics scripts keep working unchanged:
 
 | Node | Content |
 |---|---|
@@ -170,9 +176,10 @@ In the first step the loader (`HelicopterPackSlot`) puts the pack into the slot 
 | `<Rotor>_Mechanics_Model/<Name>_<Rotor>_<Part>` | one node per mechanics part, named after the mesh child of its axes empty: `MR_<Part>` → `<Name>_Mainrotor_<Part>`, `TR_<Part>` → `<Name>_Tailrotor_<Part>` (e.g. `MR_Servoarm_B0A0` → `Logo600SE_V3_Mainrotor_Servoarm_B0A0`, the name `Helicopter_Mainrotor_Mechanics.cs` looks for) |
 | `<Rotor>_Mechanics_Model/<Name>_<Rotor>_Mechanics_Fixed`, `…_Mechanics_Rotating` | the `fixed` / `rotating` parts of the mechanics group |
 
-- The containers of the scene model (`Mainrotor_Model`, …) are kept with their components (rotor trigger boxes,
-  audio sources, …); their old children move into the inactive node `Scene_Model_Replaced_By_Pack` and return in
-  their old order when the switch is turned off (chapter 9). Missing containers are created.
+- The containers (`Mainrotor_Model`, …) are created in the empty slot. (Until step 6 the slot was the scene model:
+  its containers were kept with their components and their old children waited in the inactive node
+  `Scene_Model_Replaced_By_Pack`; `HelicopterPackSlot` still handles existing containers that way. The mentions of
+  the scene model in this chapter and in chapter 9 describe that time and the comparisons made with it.)
 - The pack nodes keep their place: they are re-parented while their container is in its rest pose (rotors and
   mechanics at `posLH`/`oriLH` of the parameters, motor at its fixed 180° about z, main gear at the main rotor
   orientation); the scripts move the containers from that pose.
@@ -398,9 +405,9 @@ it retracts, and why the pilot can push the stick forward and the pedal at the s
 - Verified with `Logo600SE_V3.blend`: the computed frames equal the stored `*_Empty_Axes_*` empties (0.0000 mm,
   0.0000°); the main rotor XML equals the output of the old script on the same file (positions/lengths within
   4.4e-7 m, rotation matrices within 2.3e-5, the remainder is float32 rounding of the old script); the tail rotor XML
-  equals the committed `Logo600SE_V3_tailrotor_mechanics.xml` (within 4e-7). The committed
-  `Logo600SE_V3_mainrotor_mechanics.xml` is outdated for servo 3 (0.6° arm orientation, 0.03 mm), the next export
-  replaces it.
+  equals the committed `Logo600SE_V3_tailrotor_mechanics.xml` (within 4e-7). The formerly committed
+  `Logo600SE_V3_mainrotor_mechanics.xml` was outdated for servo 3 (0.6° arm orientation, 0.03 mm); since step 6 the
+  repository has the exported file of the Logo600SE_V3 pack (the `HoverHerePhysics` tests read it).
 - The export itself is read-only. "Update Mechanics Frames" (add-on button) writes the computed frames into the
   `*_Empty_Axes_*` empties; the scan warns when they differ from the points.
 - The mechanics nodes are placed below `Mainrotor_Mechanics_Model` / `Tailrotor_Mechanics_Model` at their place in the
@@ -466,7 +473,7 @@ missing prefab a loader warning.
   so the smoke stays behind in flight; the disabled light and embers of the scene prefab are left out). Unit empty:
   SikorskyS48 0.1 m, Bell61 0.2 m (one empty per exhaust).
 
-The vortex ring state particles are dropped (the code in `Helicopter_Main.cs` is removed in a later step).
+The vortex ring state particles are dropped (their code in `Helicopter_Main.cs` is removed since step 6).
 
 ## 6 Manifest
 
@@ -547,10 +554,10 @@ separated by spaces:
 
 - Load order: schema defaults → `<Name>_parameter_file.xml` (hand-tuned, default set of the manifest) → the set the
   user selected (if any) → `<Name>_geometry_parameter.xml` (generated, wins for geometry keys).
-- Loader: with the switch on, the default sets of the parameter menu (`<Name>_default_parameter.xml` and, for every
-  further parameter file of the manifest, `<Name>_default_parameter_<variant>`, the same names - without extension -
-  as made from `Resources` so far) are merged from the pack's parameter files over the full `default_parameter.xml`,
-  at start-up and whenever the switch changes; switched off they come from `Resources` again. While the pack is shown,
+- Loader: the default sets of the parameter menu (`<Name>_default_parameter.xml` and, for every further parameter file
+  of the manifest, `<Name>_default_parameter_<variant>`, the same names - without extension - as made from `Resources`
+  before step 6) are merged from the pack's parameter files over the full `default_parameter.xml` at start-up
+  (`Helicopter_Packs_Prepare_Default_Parameter_Files`; a helicopter without pack folder gets none). While the pack is shown,
   the geometry file is laid over every helicopter parameter set that is loaded (start-up, `H` key, dropdown), and the
   rest poses of the compatibility hierarchy (5.2) are computed from it: a saved set with an outdated `posLH` neither
   moves the rotors nor shifts the pack's nodes against their containers.
@@ -582,8 +589,7 @@ separated by spaces:
 - 3D sound settings are no physics either: `audio_sources/motor`, `mainrotor`, `tailrotor`, `propeller`, `servo`
   (min/max distance, spatial blend, spread) in `Helicopter_Parameter.cs`, defaults = the Logo600SE_V3 scene values,
   stored in `<Name>_parameter_file.xml` and tunable in the in-game menu. They are applied to the audio sources of a pack
-  every frame; the scene helicopters keep their inspector values until they are converted (e.g. the scale helicopters:
-  motor 10–50 m, spread 165°). OH-6 has them in its parameter file since step 2d (motor 10–50 m, spatial blend 0.995,
+  every frame. OH-6 has them in its parameter file since step 2d (motor 10–50 m, spatial blend 0.995,
   spread 165°; main rotor 10–50 m, spatial blend 0.99, spread 0). Pitch and volume stay computed by the scripts.
 
 ## 8 Exporter (Blender)
@@ -592,8 +598,9 @@ Add-on `HelperFiles/Blender/io_export_helicopter_pack/` (version 0.6.2: licence 
 of `LICENSE.txt`; 0.6.1: `homepagelink` / `downloadlink`; 0.6.0: setup roughness/metallic maps packed into one
 `roughness_metallic` texture, booster effects/sounds, `smoke`; 0.5.0: effects `hh_fx`, `hh_light_color_mirrored`,
 channels merged by shared objects with parts, base pose keys; 0.4.0: KTX2 textures; 0.3.0: low-rpm tag collections,
-transition speeds `hh_speed` / `hh_speed_reverse`; usage in its `README.md`); the old exporters stay until the new path
-has reached parity.
+transition speeds `hh_speed` / `hh_speed_reverse`; usage in its `README.md`). The old exporter
+`HelperFiles/Blender/io_export_helicopter` (OBJ/FBX for the scene models) is removed since step 6; the standalone
+mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for reference.
 
 | File | Content |
 |---|---|
@@ -714,30 +721,28 @@ has reached parity.
   the shown helicopter (scene model or pack, VR or not) - for the measurements on the VR PC; batches and draw calls
   are only counted by development players.
 - The physics thread only receives numbers (parameters, positions); no Unity object is passed to it.
-- Editor import of `.glb` assets: UnityGLTF (editor importer of the scene helicopters) makes itself an override-only
-  importer as soon as glTFast is installed, and glTFast would take over every `.glb` (new importer, new sub-asset ids,
-  broken scene references). The Standalone scripting defines `GLTFAST_FORCE_DEFAULT_IMPORTER_OFF` and
+- Editor import of `.glb` assets: UnityGLTF (editor importer of the former scene helicopters) makes itself an
+  override-only importer as soon as glTFast is installed, and glTFast would take over every `.glb` (new importer, new
+  sub-asset ids, broken references). The Standalone scripting defines `GLTFAST_FORCE_DEFAULT_IMPORTER_OFF` and
   `UNITYGLTF_FORCE_DEFAULT_IMPORTER_ON` keep UnityGLTF the default importer; the runtime loader is not affected. Packs
   in `StreamingAssets` are not imported (`DefaultImporter`).
-- Switch `simulation/gameplay/helicopter_packs` (parameter menu, saved in the PlayerPrefs, default off) while the old
-  path exists. On: when a helicopter that has a pack (`HelicopterPackLocator`: downloaded before `StreamingAssets`)
-  is loaded, its pack is loaded asynchronously (the scene model is shown meanwhile and the simulation is paused; one
-  pack loads at a time, a helicopter selected meanwhile is loaded again afterwards), put into the compatibility
-  hierarchy (5.2) and the helicopter is loaded again, the same sequence as the helicopter selection (`H` key). A pack
-  that cannot be loaded or applied is reported and the scene model is used until the switch is changed. Only the
-  selected helicopter keeps its pack: selecting another helicopter gives the previous one its scene geometry back and
-  releases its pack (meshes, materials, textures, sounds); selecting it again loads the pack again (tested by
-  releasing the Logo's pack as for another selection: no pack texture left, the scene model complete, the pack back
-  after the next load). Off: the scene models get their geometry back and the packs are released. The switch also
-  works at runtime.
-- Mechanics: with a pack, the mechanics scripts and the native physics read the kinematics XML of the pack (manifest
-  `mechanics` of the group) instead of `Resources/<Name>_*_mechanics`. The native physics is set up again after a
-  pack is applied or restored; this resets the motor state like a helicopter change. Until the first kinematics the
-  parts keep their pose (pack: the Blender rest pose) instead of the empty pose buffers (all parts at the rotor
-  origin); mechanics objects created by a load get the current kinematics when they are attached, not only with the
-  next physics step. Recorded per frame (switch off/on, reloads of scene model and pack): no frame with a part at
-  the origin; the scene model's parts, stored at the origin in `Main.unity`, can still show it in the first frames
-  after the game starts, before the physics exists.
+- Selection (since step 6; until then a switch `simulation/gameplay/helicopter_packs` chose between scene model and
+  pack): when a helicopter is selected, its pack is loaded asynchronously into its empty slot (nothing is shown
+  meanwhile and the simulation is paused; one pack loads at a time, a helicopter selected meanwhile is loaded
+  afterwards), the compatibility hierarchy (5.2) is built and the helicopter is loaded again, the same sequence as the
+  helicopter selection (`H` key). A pack that cannot be loaded or applied is reported and marked as failed; the default
+  helicopter (Logo600SE_V3), else the next usable one, is loaded instead. Only the selected helicopter keeps its pack:
+  selecting another helicopter releases the previous pack (meshes, materials, textures, sounds; `HelicopterPackSlot.Restore`);
+  selecting it again loads the pack again. The last selection is saved as `active_helicopter_name` in the PlayerPrefs
+  (the index `active_helicopter_id` of older versions is converted once). Tested 2027-01-01 with the 17 packs of the
+  Step-4 batch: each loads (0.4–3.8 s in the editor) and switches all its setups, one slot active at a time.
+- Mechanics: the mechanics scripts and the native physics read the kinematics XML of the pack (manifest `mechanics`
+  of the group); without one the default kinematics `Resources/HelicopterPack/Default_*rotor_mechanics` (Logo600SE_V3)
+  is used. The native physics is set up again after a pack is applied; this resets the motor state like a helicopter
+  change. Until the first kinematics the parts keep their pose (the Blender rest pose) instead of the empty pose
+  buffers (all parts at the rotor origin); mechanics objects created by a load get the current kinematics when they
+  are attached, not only with the next physics step. Recorded per frame (reloads of scene model and pack, before
+  step 6): no frame with a part at the origin.
 - Setups: the `T` key cycles through the setups of the manifest and shows their objects
   (`LoadedHelicopterPack.Show_Setup`, through `HelicopterPackSlot.Apply_Setup` together with the textures, 5.4); no
   setup prefab of the scene model is instantiated. Tested with Logo600SE_V3, recorded per frame: 002 → 003 (other
@@ -794,10 +799,10 @@ has reached parity.
 - Code: `Assets/Scripting/HelicopterPack/` (`HelicopterPackManifest`, `HelicopterPackLocator`, `HelicopterPackLoader`,
   `HelicopterPackSlot`, `HelicopterPackChannel`, `HelicopterAnimator`, `HelicopterPackEffect`,
   `HelicopterPackDiagnostics`, `Helicopter_Main_Packs` – the pack part of `Helicopter_Main`), effect prefabs in
-  `Assets/Resources/HelicopterPack/Effects/`, development menu
-  *HoverHere > Helicopter Packs* (copy a pack from `HoverHere-data` into the git-ignored `StreamingAssets/Helicopters/`,
-  load it next to the scene model in Play Mode, V1 report, V3 report incl. blur meshes and the objects the scene
-  model hides, glTFast variant materials).
+  `Assets/Resources/HelicopterPack/Effects/` (with the heatwave material and textures), development menu
+  *HoverHere > Helicopter Packs* (copy the Logo600SE_V3 pack from `HoverHere-data` into `StreamingAssets/Helicopters/`,
+  glTFast variant materials). The V1/V3 reports and the "load next to the scene model" command were removed with the
+  scene models in step 6.
 - `HelperFiles/HelicopterPack/copy_packed_from_HoverHere_data.bat [HoverHere-data folder] [/nopause]` copies all
   exported packs (`HoverHere-Heli-*/004_Pack/<id>/` with `<id>_pack.xml`, except Common, TEMPLATE and the ids in
   `EXCLUDE_IDS`, currently RAH66_Comanche) into `StreamingAssets/Helicopters/<id>/`. It mirrors each pack folder
@@ -844,10 +849,11 @@ has reached parity.
 - All paths in a `.blend` are relative; textures lie next to the `.blend` (`//<file>`). `Logo600SE_V3.blend` and
   `NexusXR.blend` were converted on 2026-12-19 (absolute `D:\…`, `F:\…`, `C:\Temp\…` paths and paths leaving the
   repository replaced by `//<file>`; backups `LOGO600SE_V3_backup_20261219.blend`, `NexusXR_backup_20261219.blend`).
-  Still missing next to `Logo600SE_V3.blend`: the unused `Logo600SE_V3_Fuselage_AO.png`, the setup 004 canopy
-  texture `Logo600SE_V3_Canopy_004_A.png` (exists in the Unity project) and `Logo600SE_V3_Fuselage_003.png` (Unity
-  `Resources/Logo600SE_V3_Setup_003/Textures`: the scene's retractable skid of setup 003 uses it - yellow struts -,
-  in the `.blend` the skid has the common material `Fuselage.001`, so the pack shows white struts). Several Logo600SE_V3 textures are stand-ins
+  Still missing next to `Logo600SE_V3.blend` (state of this PC): the unused `Logo600SE_V3_Fuselage_AO.png`, the setup 004 canopy
+  texture `Logo600SE_V3_Canopy_004_A.png` and `Logo600SE_V3_Fuselage_003.png` (the former scene's retractable skid of
+  setup 003 used it - yellow struts -, in the `.blend` the skid has the common material `Fuselage.001`, so the pack
+  shows white struts). Both exist in the git history of the game repository before step 6 (commit `c9da18c` removed
+  `HoverHere/Assets/Helicopters_Available/Logo600SE_V3/Resources/Logo600SE_V3_Setup_003|004/Textures/`). Several Logo600SE_V3 textures are stand-ins
   copied from the Unity project until the originals arrive. `OH-6.blend`: none of its textures lie next to the file
   yet, and the rotor disk images still point into the old Unity project (`//..\..\Git\…`).
 - `NexusXR.blend` still references the images `HP0157.0114-GRY*` (from a former folder `Meshy_AI`, probably
@@ -885,7 +891,7 @@ has reached parity.
 | Q5 | Licence for own models, textures and sounds in the packs | CC BY-NC 4.0 (the game code stays GPLv3; packs are separate data); CC BY-NC-SA 4.0 for helicopters based on ShareAlike models (chapter 11) |
 | Q6 | `Armature_WELLE` (17 bones, in no collection) | not needed, ignored (chapter 5.1) |
 | Q7 | OH-6 tail rotor: `OH-6.blend` gives z = −0.06574, `OH-6_parameter_file.xml` has −0.062 (3.7 mm) | open |
-| Q8 | Logo600SE_V3 servo 3: the `.blend` differs from the committed `…_mainrotor_mechanics.xml` (0.6°) - is the `.blend` right? | open |
+| Q8 | Logo600SE_V3 servo 3: the `.blend` differs from the committed `…_mainrotor_mechanics.xml` (0.6°) - is the `.blend` right? | the game and the `HoverHerePhysics` tests use the export from the `.blend` since step 6 (2027-01-01); confirmation by the author open |
 | Q10 | Helper objects (`Controller_*` in Logo600SE_V3) end up in the pack: exporter rule or Blender? | Blender: only collection membership decides, no visibility rule in the exporter (5.1); remove them from the `*_EXPORT` collections |
 | Q11 | OH-6 pilot shifted after the export (the glTF exporter puts bones that a clip does not key into their rest pose): fix in the `.blend` or in the exporter? | exporter: temporary base pose keys (5.6), the `.blend` stays as it is (2026-12-21) |
 | Q12 | Lights on animated skids, effects such as the heatwave | lights parented to the skid bone, mirrored with the channel, `hh_light_color_mirrored` for the other side (5.3); effects are game prefabs placed at `hh_fx` empties (5.11) (2026-12-21) |
@@ -911,13 +917,16 @@ Logo600SE_V3 ones are (probably copied), so the pack uses the defaults (5.3) ins
    strike boxes, effects, sounds and transition speeds into the `.blend` files (step 2d) – **done 2026-12-21** for
    Logo600SE_V3 and OH-6 (add-on 0.5.0, V12).
 3. Unity loader next to the current path (switch in the settings), Logo600SE_V3 compared visually and in flight –
-   **in progress**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio, strike
+   **done**: loading (V1), compatibility hierarchy, switch, mechanics (V3), rotor blur, lights, audio, strike
    boxes, setups with canopy textures (V2), animations with mirrored channels (V4, V9), the parameters of the pack
-   (chapter 7), the player build checks (V8, V10, V11), KTX2 textures and the release of unselected packs done
-   (chapter 9); next: the flight/VR test.
-4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter (pilot, doors; lights, strike
-   boxes, heatwave and sound since step 2d).
-5. Repositories, releases, catalog, first-start download.
-6. Remove the old path (scene objects, `Resources` setups, OBJ/FBX exports, old exporters). The helicopter selection
-   already reads the packs (chapter 3, 9); still missing: helicopters without a scene child (empty slot until the
-   pack is applied, `Load_Helicopter` needs `Helicopter_Model` and `Audio Source Motor` before that).
+   (chapter 7), the player build checks (V8, V10, V11), KTX2 textures and the release of unselected packs
+   (chapter 9); flight/VR test by the user 2026-12-20.
+4. Parity: setups, animations, lights, audio, blur, mechanics; OH-6 as second helicopter, then the batch –
+   **done 2026-12-31** for 17 helicopters (all except RAH66_Comanche, unfinished): booster/afterburner, smoke,
+   roughness/metallic setup maps, blur tuning parameters, pause while a pack loads, selection from the packs.
+5. Repositories, releases, catalog, first-start download – repositories **created 2027-01-01**
+   (`create_repositories.py`); releases, `catalog.xml` and the download in the game are next.
+6. Remove the old path – **done 2027-01-01**: empty slots created at start-up (6b), no `Resources` fallbacks and no
+   switch (6c), `Helicopters_Available` empty in `Main.unity` (6d), the scene models, missiles and the old exporter
+   `io_export_helicopter` removed from the repository, the Logo600SE_V3 pack tracked, `HoverHerePhysics` tests and
+   tools read it (6e).

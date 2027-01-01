@@ -21,7 +21,7 @@
 
 4. **Collision \& Environments:** Skymaps and collision meshes (`collision\_object.obj` for blade resets, `collision\_landing\_object.obj` with AABB + dual-point skid contact detection) live under `HoverHere/Assets/StreamingAssets/Skymaps/`.
 
-5. **Helicopter Models:** Only the `Logo600SE\_V3` model is included in the public repo due to Git size limits. Do not break scene references when `Helicopters\_Available` contains only `Logo600SE\_V3`.
+5. **Helicopter Models:** Helicopters are runtime packs (`HelperFiles/HelicopterPack/HELICOPTER\_PACK\_SPEC.md`). Only the `Logo600SE\_V3` pack (`HoverHere/Assets/StreamingAssets/Helicopters/Logo600SE\_V3/`) is in the repo due to Git size limits; other packs are git-ignored local copies or downloads. `Helicopters\_Available` in `Main.unity` stays empty, its slots are created at runtime - do not add scene helicopter models or `Resources` fallbacks.
 
 ## Formatting \& Tooling
 

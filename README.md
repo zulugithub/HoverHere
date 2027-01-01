@@ -11,9 +11,9 @@ This Unity project is a simulator of RC controlled model helicopter. It is inten
 * curiosity about how the controller of a RC-helicopter works 
 * and in a far future create a more realistic flight model with a less artificial/clean flight dynamics behavior then available games offer.
 
-In focus is the authors RC helicopter LOGO 600 SE V3. It is possible to use several other helicopter models and to load different environments (Skymaps with collision objects). The environments are stored in the `\HoverHere\Assets\StreamingAssets\Skymaps\` folder and can always be changed. Building new helicopter models requires in the actual code version Unity to be installed. 
+In focus is the authors RC helicopter LOGO 600 SE V3. It is possible to use several other helicopter models and to load different environments (Skymaps with collision objects). The environments are stored in the `\HoverHere\Assets\StreamingAssets\Skymaps\` folder and can always be changed. Helicopters are runtime packs (glTF model, parameters, textures, sounds) exported from Blender with the add-on in `HelperFiles\Blender\io_export_helicopter_pack\`; the format is described in `HelperFiles\HelicopterPack\HELICOPTER_PACK_SPEC.md`. Building a new helicopter does not require Unity.
 
-**This repository contains due to limited space on git only the LOGO600 SE V3 helicopter model. All other model settings has to be deleted manually in Unity. See in Unity --> Hirarchy --> Helicopters_Available --> delete all models except Logo600SE_V3.**
+**Due to limited space on git this repository contains only the LOGO 600 SE V3 pack (`\HoverHere\Assets\StreamingAssets\Helicopters\Logo600SE_V3\`). Further helicopter packs are placed into `StreamingAssets\Helicopters\` (built-in) or `Application.persistentDataPath\Helicopters\` (downloaded); the game lists every pack it finds there. The hierarchy object `Helicopters_Available` in `Main.unity` stays empty, its slots are created at start-up.**
 
 ## Physical Theories 
 
