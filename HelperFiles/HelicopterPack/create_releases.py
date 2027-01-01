@@ -27,7 +27,8 @@ Usage (Python 3.8+):
 
 The token comes from GITHUB_TOKEN or GH_TOKEN or `gh auth token` (classic token with the scope "repo", or a
 fine-grained token with Contents read/write) and must belong to --owner. Default data folder: HoverHere-data next to
-the HoverHere repository; default exclusions: TEMPLATE, RAH66_Comanche (Common has no pack).
+the HoverHere repository; default exclusions: TEMPLATE, RAH66_Comanche (Common has no pack); ids given with --only are
+processed even if excluded.
 HH_GITHUB_API and HH_GITHUB_UPLOADS override the API and upload base URL (tests).
 """
 import argparse
@@ -369,9 +370,11 @@ class Runner:
                 print('No GitHub token: the dry run does not read the releases on GitHub.')
         folders = sorted(f for f in os.listdir(data)
                          if f.startswith(cr.PREFIX) and os.path.isdir(os.path.join(data, f)))
+        only = {i.lower() for i in self.o.only}
+        exclude = {i.lower() for i in self.o.exclude}
         for folder in folders:
             repo = cr.Repo(data, folder)
-            if repo.common or repo.id in self.o.exclude or (self.o.only and repo.id not in self.o.only):
+            if repo.common or (only and repo.id.lower() not in only) or (not only and repo.id.lower() in exclude):
                 continue
             print('\n%s (%s)' % (repo.id, folder))
             try:
@@ -415,9 +418,10 @@ def parse(argv):
     p.add_argument('--data', default=os.path.join(here, '..', '..', '..', 'HoverHere-data'),
                    help='folder with the HoverHere-Heli-* folders (default: HoverHere-data next to the repository)')
     p.add_argument('--owner', default=cr.OWNER, help='GitHub account (default %(default)s)')
-    p.add_argument('--only', nargs='+', default=[], metavar='ID', help='process only these ids (e.g. AH56_Cheyenne)')
+    p.add_argument('--only', nargs='+', default=[], metavar='ID',
+                   help='process only these ids (e.g. AH56_Cheyenne); they are processed even if excluded')
     p.add_argument('--exclude', nargs='+', default=cr.DEFAULT_EXCLUDE, metavar='ID',
-                   help='ids to skip (default: %s)' % ' '.join(cr.DEFAULT_EXCLUDE))
+                   help='ids to skip when --only is not given (default: %s)' % ' '.join(cr.DEFAULT_EXCLUDE))
     p.add_argument('--out', default=None, help='folder for the zips (default: <data>/_release_zips)')
     p.add_argument('--catalog', default=os.path.join(here, '..', '..', 'HoverHere', 'Assets', 'StreamingAssets',
                                                      'Helicopters', 'catalog.xml'),

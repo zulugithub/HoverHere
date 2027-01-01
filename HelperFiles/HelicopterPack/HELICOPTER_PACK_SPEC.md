@@ -827,7 +827,7 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
   repositories from `HoverHere-data`; without `--execute` it only prints what it would do. Per folder it
   - takes the id from `005_Parameter/<id>_information_file.xml` and renames the folder to `HoverHere-Heli-<id>`
     (e.g. `HoverHere-Heli-Belll222` → `HoverHere-Heli-Bell222`); `TEMPLATE` and `RAH66_Comanche` are skipped
-    (`--exclude`), `--only` selects repositories;
+    (`--exclude`) unless they are named with `--only`, which selects repositories;
   - packs every `.psd` (GitHub rejects files over 100 MB) with 7-Zip Ultra into `<file>.psd.7z`, or into 90 MB volumes
     `<file>.psd.7z.001…` if the archive is larger than 95 MB; only new or changed PSDs are packed again. The `.psd`
     files themselves are git-ignored; `unzip_psds.bat` (generated) unpacks all archives after cloning and never
@@ -852,8 +852,9 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
   content are kept; a different file of the same name is refused, `--replace` overwrites it) and writes the catalog
   entry (10.2). Without `--execute` it only builds the zips and prints what it would do. Private repositories get their
   release but no catalog entry. It waits and retries when GitHub's (secondary) rate limit blocks a request, and waits
-  one second between requests that create something. Options: `--only <Name>…`, `--exclude` (default `TEMPLATE
-  RAH66_Comanche`), `--min-game-version`, `--notes`, `--local-only` (no GitHub access: for releases made by hand it
+  one second between requests that create something. Options: `--only <Name>…` (also processes excluded ids),
+  `--exclude` (default `TEMPLATE RAH66_Comanche`, used without `--only`), `--min-game-version`, `--notes`,
+  `--local-only` (no GitHub access: for releases made by hand it
   builds the zips and writes the catalog entries with the download addresses GitHub gives these files).
 - Script, step by step (PowerShell, in `HelperFiles\HelicopterPack`):
   1. Export the packs (Blender exporter or `export_all_packs.py`); check `<version>` in the information files.

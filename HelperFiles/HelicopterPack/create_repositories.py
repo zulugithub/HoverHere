@@ -26,7 +26,8 @@ Usage (Python 3.8+, git, 7-Zip):
     python create_repositories.py --execute --public Logo600SE_V3
     python create_repositories.py --execute --local-only       local steps only (no GitHub, no token)
 
-Default data folder: HoverHere-data next to the HoverHere repository; default exclusions: TEMPLATE, RAH66_Comanche.
+Default data folder: HoverHere-data next to the HoverHere repository; default exclusions: TEMPLATE, RAH66_Comanche
+(ids given with --only are processed even if excluded).
 HH_GITHUB_API and HH_GIT_REMOTE_BASE override the API and remote base URL (tests).
 """
 
@@ -522,7 +523,7 @@ class Runner:
                 continue
             repo = Repo(data, name)
             keys = {repo.id.lower(), repo.suffix.lower()}
-            if keys & exclude or (only and not keys & only):
+            if (only and not keys & only) or (not only and keys & exclude):
                 continue
             repos.append(repo)
         print('%s: %d repositories in %s, owner %s%s' % ('EXECUTE' if not self.dry else 'DRY RUN', len(repos), data,
@@ -558,9 +559,10 @@ def parse(argv):
     p.add_argument('--data', default=os.path.join(here, '..', '..', '..', 'HoverHere-data'),
                    help='folder with the HoverHere-Heli-* folders (default: HoverHere-data next to the repository)')
     p.add_argument('--owner', default=OWNER, help='GitHub account (default %(default)s)')
-    p.add_argument('--only', nargs='+', default=[], metavar='ID', help='process only these ids (e.g. Bell222 Common)')
+    p.add_argument('--only', nargs='+', default=[], metavar='ID',
+                   help='process only these ids (e.g. Bell222 Common); they are processed even if excluded')
     p.add_argument('--exclude', nargs='+', default=DEFAULT_EXCLUDE, metavar='ID',
-                   help='ids to skip (default: %s)' % ' '.join(DEFAULT_EXCLUDE))
+                   help='ids to skip when --only is not given (default: %s)' % ' '.join(DEFAULT_EXCLUDE))
     p.add_argument('--public', nargs='+', default=[], metavar='ID',
                    help='create these repositories public ("all" for every one); default private')
     p.add_argument('--local-only', action='store_true', help='no GitHub access: rename, pack, commit only')

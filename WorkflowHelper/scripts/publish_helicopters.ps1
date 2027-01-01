@@ -2,7 +2,8 @@
 # Publish_Helicopters.bat (maintainer): GitHub repositories (create_repositories.py) and releases with the download
 # catalog (create_releases.py). Each step runs as a dry run first and asks before it changes anything.
 #
-# Arguments: <id> ...       only these helicopters (default: all, without TEMPLATE and RAH66_Comanche)
+# Arguments: <id> ...       only these helicopters (default: all, without TEMPLATE and RAH66_Comanche; named ids are
+#                           always processed, e.g. RAH66_Comanche)
 #            /public        new repositories become public (default private; existing ones keep their visibility)
 #            /reposonly     only step 1 (repositories)
 #            /releasesonly  only step 2 (releases and catalog)
@@ -82,7 +83,7 @@ if ($doReleases) {
     foreach ($folder in @(Get-ChildItem -LiteralPath $data -Directory -Filter 'HoverHere-Heli-*')) {
         $info = @(Get-ChildItem -LiteralPath (Join-Path $folder.FullName '005_Parameter') -Filter '*_information_file.xml' -ErrorAction SilentlyContinue)
         $id = if ($info.Count -eq 1) { $info[0].Name -replace '_information_file\.xml$', '' } else { $folder.Name.Substring(15) }
-        if ($excluded -contains $id) { continue }
+        if (($ids -and $id -ieq 'Common') -or (-not $ids -and $excluded -contains $id)) { continue }
         if ($ids -and -not ($ids | Where-Object { $_ -ieq $id })) { continue }
         $pack = Join-Path $folder.FullName "004_Pack\$id\${id}_pack.xml"
         if (-not (Test-Path -LiteralPath $pack)) {
