@@ -6,7 +6,7 @@ REM Every pack folder is mirrored: files of an older export that the new export 
 REM sounds, ...) are deleted. Unity's .meta files in the destination are kept.
 REM
 REM Usage: copy_packed_from_HoverHere_data.bat [HoverHere-data folder] [/nopause]
-REM        default: HoverHere-data next to the repository folder
+REM        default: the environment variable HH_DATA, else HoverHere-data next to the repository folder
 REM ##################################################################################
 setlocal EnableExtensions
 
@@ -15,6 +15,7 @@ set "EXCLUDE_IDS=RAH66_Comanche"
 
 for %%I in ("%~dp0..\..") do set "REPO=%%~fI"
 set "SOURCE=%REPO%\..\HoverHere-data"
+if defined HH_DATA set "SOURCE=%HH_DATA%"
 set "DEST=%REPO%\HoverHere\Assets\StreamingAssets\Helicopters"
 set "PAUSE_AT_END=1"
 

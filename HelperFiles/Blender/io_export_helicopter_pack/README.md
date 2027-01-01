@@ -8,7 +8,9 @@ Tested with Blender 5.3.1. The `.blend` file is never saved by the exporter.
 
 ## Install
 
-Zip the folder `io_export_helicopter_pack` and install it with *Edit > Preferences > Add-ons > Install from Disk*.
+Double-click `WorkflowHelper\3_Install_Or_Update_Blender_Addon.bat` in the game repository (close Blender first): it
+copies the add-on into Blender, enables it and saves the preferences. By hand: zip the folder `io_export_helicopter_pack`
+and install it with *Edit > Preferences > Add-ons > Install from Disk*.
 Blender copies the add-on into its user folder (Windows: `%APPDATA%\Blender Foundation\Blender\<version>\scripts\addons`),
 so after an update of the repository install it again (the version is shown in the add-on list and in the
 `<generator>` line of every manifest).
