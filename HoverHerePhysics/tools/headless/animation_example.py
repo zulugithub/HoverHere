@@ -6,7 +6,7 @@ Usage:
     python animation_example.py states.csv bemt_grid.csv
 
 Example:
-    ./build/msvc/bin/Release/hoverhere_headless_test.exe run vrs_descent --heli ../HoverHere/Assets/Helicopters_Available/Logo600SE_V3/Resources/Logo600SE_V3_parameter_file.xml --out out
+    ./build/msvc/bin/Release/hoverhere_headless_test.exe run vrs_descent --heli ../HoverHere/Assets/StreamingAssets/Helicopters/Logo600SE_V3/Logo600SE_V3_parameter_file.xml --out out
     py -3 tools/headless/animation_example.py out/vrs_descent_states.csv out/vrs_descent_bemt_grid.csv 
 
 Optional:

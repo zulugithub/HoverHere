@@ -24,7 +24,7 @@ constexpr Real kDeg = kPi / 180;
 
 fs::path logo_resources()
 {
-    return fs::path(HOVERHERE_UNITY_ASSETS_DIR) / "Helicopters_Available" / "Logo600SE_V3" / "Resources";
+    return fs::path(HOVERHERE_UNITY_ASSETS_DIR) / "StreamingAssets" / "Helicopters" / "Logo600SE_V3";
 }
 
 // The rotor mechanics of the Logo 600 as exported from Blender; empty when the Unity assets are not checked out.

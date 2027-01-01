@@ -10,7 +10,7 @@ if "%MANEUVER%"=="" (
 if "%MANEUVER%"=="" set MANEUVER=hover
 
 set EXE=build\msvc\bin\Release\hoverhere_headless_test.exe
-set HELI=..\HoverHere\Assets\Helicopters_Available\Logo600SE_V3\Resources\Logo600SE_V3_parameter_file.xml
+set HELI=..\HoverHere\Assets\StreamingAssets\Helicopters\Logo600SE_V3\Logo600SE_V3_parameter_file.xml
 
 if not exist "%EXE%" (
     echo ERROR: %EXE% not found. Please run build_headless.bat first.

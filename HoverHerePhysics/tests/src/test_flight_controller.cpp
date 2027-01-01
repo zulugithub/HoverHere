@@ -37,7 +37,7 @@ const hoverhere::params::ModelParamsSI& default_params()
 
 fs::path logo_resources()
 {
-    return fs::path(HOVERHERE_UNITY_ASSETS_DIR) / "Helicopters_Available" / "Logo600SE_V3" / "Resources";
+    return fs::path(HOVERHERE_UNITY_ASSETS_DIR) / "StreamingAssets" / "Helicopters" / "Logo600SE_V3";
 }
 
 const std::optional<hoverhere::params::mechanics::MainrotorMechanics>& main_mechanics()

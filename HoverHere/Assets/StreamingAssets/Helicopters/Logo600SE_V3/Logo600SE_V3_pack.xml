@@ -1,0 +1,270 @@
+<?xml version="1.0"?>
+<stru_helicopter_pack format_version="1">
+  <id>Logo600SE_V3</id>
+  <name>Mikado Logo 600 V3 (6S)</name>
+  <author>zulu</author>
+  <version>2.0</version>
+  <date>31.01.2020</date>
+  <info>Updated 01.09.2021. The LOGO 600 SE is a special version of the LOGO 600 series with a longer tail boom. Here with a 6S setup.</info>
+  <license>CC-BY-NC-4.0</license>
+  <generator>HoverHere pack exporter 0.5.0, Blender 5.3.1, 2026-12-30, textures PNG/JPEG</generator>
+  <source>Logo600SE_V3.blend</source>
+  <scale>1.0</scale>
+  <parameter_schema_version>1</parameter_schema_version>
+  <model>Logo600SE_V3.glb</model>
+  <preview>Logo600SE_V3_preview_image.jpg</preview>
+  <parameter_files>
+    <file default="true">Logo600SE_V3_parameter_file.xml</file>
+    <file>Logo600SE_V3_parameter_file_12S_Setup.xml</file>
+  </parameter_files>
+  <geometry_parameter>Logo600SE_V3_geometry_parameter.xml</geometry_parameter>
+  <groups>
+    <group role="fuselage" collection="FUSELAGE_EXPORT">
+      <root>Empty_Hull</root>
+      <root>Logo600SE_V3.003</root>
+      <root>Logo600SE_V3.004</root>
+      <root>Logo600SE_V3.005</root>
+      <root>Logo600SE_V3.006</root>
+      <root>Logo600SE_V3.007</root>
+      <root>Logo600SE_V3.008</root>
+      <root>Logo600SE_V3.009</root>
+      <root>Heckrohr</root>
+      <root>Cylinder</root>
+      <root>LOGO600SE - Fuehrung Servostange Heck-1</root>
+      <root>Logo600SE_V3.012</root>
+      <root>Logo600SE_V3.001</root>
+      <root>Logo600SE_V3.011</root>
+      <root>Cylinder.001</root>
+      <root>Logo600SE_V3.013</root>
+      <root>Logo600SE_V3.002</root>
+      <root>Strike_Box_Fuselage</root>
+      <root>LOGO600SE - Motor Scorpion HKIII 4035 560 Kv-1.001</root>
+      <root>BezierCurve</root>
+      <root>Connector</root>
+      <root>BezierCurve.001</root>
+      <root>BezierCurve.002</root>
+      <root>BezierCurve.003</root>
+      <root>BezierCurve.004</root>
+      <root>BezierCurve.005</root>
+      <root>BezierCurve.006</root>
+      <root>BezierCurve.007</root>
+      <root>BezierCurve.008</root>
+      <root>BezierCurve.009</root>
+      <root>BezierCurve.010</root>
+      <root>antenna_protection_belt</root>
+      <root>Empty_accu_belt</root>
+      <root>LOGO600SE - Buegel Vorne-1</root>
+      <root>Fin_rear_small</root>
+      <root>cylinder</root>
+      <root>tail_cylinder</root>
+      <root>tail_mounting</root>
+      <root>LOGO600SE - Halterung hebel Heckrotor-1</root>
+      <root>BezierCurve.011</root>
+      <root>BezierCurve.012</root>
+      <root>BezierCurve.013</root>
+      <root>BezierCurve.014</root>
+      <root>BezierCurve.015</root>
+      <root>BezierCurve.016</root>
+      <root>BezierCurve.017</root>
+      <root>BezierCurve.018</root>
+      <root>Hobbywing</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1</root>
+      <root>LOGO600SE - Kabel-1</root>
+      <root>Nexus_XR_BezierCurve_Antenna.000</root>
+      <root>Nexus_XR_BezierCurve_Antenna.001</root>
+      <root>Collection</root>
+      <root>BezierCircle_Wire</root>
+      <root>BezierCurve_Servo.004</root>
+      <root>LOGO600SE - Rumpf-1</root>
+      <root>Cylinder.003</root>
+    </group>
+    <group role="motor" collection="MOTOR_EXPORT" origin="Empty_Motor">
+      <root>Empty_Motor</root>
+    </group>
+    <group role="maingear" collection="MAINGEAR_EXPORT" origin="Empty_Maingear">
+      <root>Empty_Maingear</root>
+    </group>
+    <group role="mainrotor" collection="MAINROTOR_EXPORT" origin="Empty_Mainrotor">
+      <root>Empty_Mainrotor</root>
+    </group>
+    <group role="mainrotor_blur" collection="MAINROTOR_BLUR_EXPORT" origin="Empty_Mainrotor_Blur">
+      <root>Empty_Mainrotor_Blur</root>
+      <low_rpm>MR_Blade0</low_rpm>
+      <low_rpm>MR_Blade1</low_rpm>
+      <low_rpm>MR_Rod_E0D0</low_rpm>
+      <low_rpm>MR_Rod_E1D1</low_rpm>
+      <low_rpm>MR_Swashplate_Driver_F0G0</low_rpm>
+      <low_rpm>MR_Swashplate_Driver_F1G1</low_rpm>
+      <low_rpm>MR_Swashplate_Driver_G0H0</low_rpm>
+      <low_rpm>MR_Swashplate_Driver_G1H1</low_rpm>
+      <low_rpm>MR_Ball</low_rpm>
+      <low_rpm>MR_Mairotor_Mechanics_001 - Blattlagerwelle-1</low_rpm>
+      <low_rpm>MR_Swashpalte_Rotating</low_rpm>
+    </group>
+    <group role="tailrotor" collection="TAILROTOR_EXPORT" origin="Empty_Tailrotor">
+      <root>Empty_Tailrotor</root>
+    </group>
+    <group role="tailrotor_blur" collection="TAILROTOR_BLUR_EXPORT" origin="Empty_Tailrotor_Blur">
+      <root>Empty_Tailrotor_Blur</root>
+      <low_rpm>TR_Blade0</low_rpm>
+      <low_rpm>TR_Blade1</low_rpm>
+      <low_rpm>TR_Pitch_Plate_J</low_rpm>
+      <low_rpm>TR_Hinge_H0G0</low_rpm>
+      <low_rpm>TR_Hinge_H1G1</low_rpm>
+    </group>
+    <group role="mainrotor_mechanics" collection="MAINROTOR_MECHANICS_EXPORT+MAINROTOR_MECHANICS_EXPORT_OBJECTS" origin="MR_Empty_O" mechanics="Logo600SE_V3_mainrotor_mechanics.xml">
+      <root>MR_Empty_Axes_A2</root>
+      <root>MR_Empty_Axes_B2</root>
+      <root>MR_Empty_Axes_B1</root>
+      <root>MR_Empty_Axes_B0</root>
+      <root>MR_Empty_Axes_D0</root>
+      <root>MR_Empty_Axes_D1</root>
+      <root>MR_Empty_Axes_Blade0</root>
+      <root>MR_Empty_Axes_Blade1</root>
+      <root>MR_Empty_Axes_Swashplate_Stationary</root>
+      <root>MR_Empty_Axes_Swashplate_Rotating</root>
+      <root>MR_Empty_Axes_A1</root>
+      <root>MR_Empty_Axes_A0</root>
+      <root>MR_Empty_Axes_Ball</root>
+      <root>MR_Empty_Axes_F0</root>
+      <root>MR_Empty_Axes_F1</root>
+      <root>MR_Empty_Axes_G0</root>
+      <root>MR_Empty_Axes_G1</root>
+      <root>MR_Mairotor_Mechanics_001 - Verdrehsicherung_Taumelschiebe-1</root>
+      <root>MR_Mairotor_Mechanics_001 - Servo_SAVOEX_SB_2271SG-3.004</root>
+      <root>MR_Mairotor_Mechanics_001 - Servo_SAVOEX_SB_2271SG-3.002</root>
+      <root>MR_Mairotor_Mechanics_001 - Servo_SAVOEX_SB_2271SG-3.003</root>
+      <root>MR_Mairotor_Mechanics_001 - Blattlagerwelle-1</root>
+      <root>MR_Mairotor_Mechanics_001 - Hauptrotorwelle-1</root>
+      <root>MR_Mairotor_Mechanics_001 - Rotorkopflager-1</root>
+      <root>MR_Mairotor_Mechanics_001 - Verdrehsicherung_001-1</root>
+      <root>MR_Empty_O</root>
+      <root>MR_Mairotor_Mechanics_001 - Disc</root>
+      <root>MR_Mairotor_Mechanics_001 - Riemenrad</root>
+      <fixed>MR_Mairotor_Mechanics_001 - Verdrehsicherung_Taumelschiebe-1</fixed>
+      <fixed>MR_Mairotor_Mechanics_001 - Servo_SAVOEX_SB_2271SG-3.004</fixed>
+      <fixed>MR_Mairotor_Mechanics_001 - Servo_SAVOEX_SB_2271SG-3.002</fixed>
+      <fixed>MR_Mairotor_Mechanics_001 - Servo_SAVOEX_SB_2271SG-3.003</fixed>
+      <rotating>MR_Mairotor_Mechanics_001 - Blattlagerwelle-1</rotating>
+      <rotating>MR_Mairotor_Mechanics_001 - Hauptrotorwelle-1</rotating>
+      <rotating>MR_Mairotor_Mechanics_001 - Rotorkopflager-1</rotating>
+      <rotating>MR_Mairotor_Mechanics_001 - Verdrehsicherung_001-1</rotating>
+      <rotating>MR_Empty_O</rotating>
+      <rotating>MR_Mairotor_Mechanics_001 - Disc</rotating>
+      <rotating>MR_Mairotor_Mechanics_001 - Riemenrad</rotating>
+    </group>
+    <group role="tailrotor_mechanics" collection="TAILROTOR_MECHANICS_EXPORT+TAILROTOR_MECHANICS_EXPORT_OBJECTS" origin="TR_Empty_O" mechanics="Logo600SE_V3_tailrotor_mechanics.xml">
+      <root>TR_Empty_Axes_D</root>
+      <root>TR_Empty_Axes_A</root>
+      <root>TR_Empty_Axes_B</root>
+      <root>TR_Empty_Axes_J</root>
+      <root>TR_Empty_Axes_K</root>
+      <root>TR_Empty_Axes_G0</root>
+      <root>TR_Empty_Axes_G1</root>
+      <root>TR_Empty_Axes_Blade0</root>
+      <root>TR_Empty_Axes_Blade1</root>
+      <root>TR_Empty_O</root>
+      <root>TR_Servo_SAVOEX_SB_2271SG</root>
+      <root>TR_Hub</root>
+      <fixed>TR_Servo_SAVOEX_SB_2271SG</fixed>
+      <rotating>TR_Hub</rotating>
+    </group>
+  </groups>
+  <canopy_materials>
+    <material slot="A">Canopy_A</material>
+  </canopy_materials>
+  <setups>
+    <setup id="000" collection="SETUP_000_EXPORT">
+      <root>Canopy</root>
+      <root>Canopy_Interior</root>
+      <root>Canopy_Gummi</root>
+      <root>antenna_protection</root>
+      <root>Fin_small</root>
+      <root>LOGO600SE - Kugelgelenk Gross-1</root>
+      <root>Fin_rear_large</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1.001</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1.002</root>
+      <root>LOGO600SE - Kabel-1.001</root>
+      <root>Cylinder.002</root>
+      <channel>gear_left_1</channel>
+      <channel>gear_right_1</channel>
+      <texture slot="A" map="color">setups/000/Logo600SE_V3_Canopy_000_A.png</texture>
+    </setup>
+    <setup id="001" collection="SETUP_001_EXPORT">
+      <root>Canopy</root>
+      <root>Canopy_Interior</root>
+      <root>Canopy_Gummi</root>
+      <root>antenna_protection</root>
+      <root>Fin_small</root>
+      <root>LOGO600SE - Kugelgelenk Gross-1</root>
+      <root>Fin_rear_large</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1.001</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1.002</root>
+      <root>LOGO600SE - Kabel-1.001</root>
+      <root>Cylinder.002</root>
+      <channel>gear_left_1</channel>
+      <channel>gear_right_1</channel>
+      <texture slot="A" map="color">setups/001/Logo600SE_V3_Canopy_001_A.png</texture>
+    </setup>
+    <setup id="002" collection="SETUP_002_EXPORT">
+      <root>Canopy</root>
+      <root>Canopy_Interior</root>
+      <root>Canopy_Gummi</root>
+      <root>antenna_protection</root>
+      <root>Fin_small</root>
+      <root>LOGO600SE - Kugelgelenk Gross-1</root>
+      <root>Fin_rear_large</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1.001</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1.002</root>
+      <root>LOGO600SE - Kabel-1.001</root>
+      <root>Cylinder.002</root>
+      <channel>gear_left_1</channel>
+      <channel>gear_right_1</channel>
+      <texture slot="A" map="color">setups/002/Logo600SE_V3_Canopy_002_A.png</texture>
+    </setup>
+    <setup id="003" collection="SETUP_003_EXPORT">
+      <root>Heckverkleidung</root>
+      <root>Canopy_Interior</root>
+      <root>Canopy_Gummi</root>
+      <root>Canopy_NEW</root>
+      <root>Fin_rear_large.001</root>
+      <root>Cylinder.004</root>
+      <channel>gear_left_2</channel>
+      <channel>gear_right_2</channel>
+      <texture slot="A" map="color">setups/003/Logo600SE_V3_Canopy_003_A.png</texture>
+      <texture slot="B" map="color">setups/003/Logo600SE_V3_Canopy_003_B.png</texture>
+    </setup>
+    <setup id="004" collection="SETUP_004_EXPORT">
+      <root>Fin_rear_large</root>
+      <root>Fin_small</root>
+      <root>LOGO600SE - Kugelgelenk Gross-1</root>
+      <root>antenna_protection</root>
+      <root>LOGO600SE - Kabel-1.001</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1.001</root>
+      <root>LOGO600SE - HOBBYWING Platinum 100A V3-1.002</root>
+      <root>Cylinder.002</root>
+      <channel>gear_left_1</channel>
+      <channel>gear_right_1</channel>
+    </setup>
+  </setups>
+  <channels>
+    <channel id="gear_left_1" role="gear_left" setups="000 001 002 004" collections="SKIDS_LEFT_SETUP_000_EXPORT+SKIDS_LEFT_SETUP_001_EXPORT+SKIDS_LEFT_SETUP_002_EXPORT+SKIDS_LEFT_SETUP_004_EXPORT">
+      <root>Setup_001_Armature_Skid_Left</root>
+      <clip animation="Setup_001_Armature_Skid_Left_Deflection" kind="deflection" input="Wheel_Deflection" mode="driven" layer="0" blend="override" />
+    </channel>
+    <channel id="gear_left_2" role="gear_left" setups="003" collections="SKIDS_LEFT_SETUP_003_EXPORT">
+      <root>Setup_003_Armature_Skid_Left_Retractable</root>
+      <root>Logo600SE_V3_Setup_000_Armature_Skid_Left.001</root>
+      <clip animation="Setup_003_Armature_Skid_Left_Transition" kind="transition" input="Wheel_Status" mode="toggle" layer="0" blend="override" speed="3" speed_reverse="3" />
+      <clip animation="Setup_003_Armature_Skid_Left_Deflection" kind="deflection" input="Wheel_Deflection" mode="driven" layer="1" blend="additive" />
+    </channel>
+    <channel id="gear_right_1" role="gear_right" setups="000 001 002 004" mirror_of="gear_left_1" mirror_plane="blender_xz" />
+    <channel id="gear_right_2" role="gear_right" setups="003" mirror_of="gear_left_2" mirror_plane="blender_xz" />
+  </channels>
+  <anchors>
+    <anchor node="Strike_Box_Fuselage" hh_collider="fuselage_strike" hh_collider_size="1.0" />
+    <anchor node="Strike_Box_Mainrotor" hh_collider="rotor_strike" hh_collider_size="1.0" />
+    <anchor node="Strike_Box_Tailrotor" hh_collider="rotor_strike" hh_collider_size="1.0" />
+  </anchors>
+  <lights />
+</stru_helicopter_pack>

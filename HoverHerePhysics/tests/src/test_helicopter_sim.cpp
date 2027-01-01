@@ -23,7 +23,7 @@ namespace {
 
 fs::path logo_resources()
 {
-    return fs::path(HOVERHERE_UNITY_ASSETS_DIR) / "Helicopters_Available" / "Logo600SE_V3" / "Resources";
+    return fs::path(HOVERHERE_UNITY_ASSETS_DIR) / "StreamingAssets" / "Helicopters" / "Logo600SE_V3";
 }
 
 std::optional<SimSetup> logo_setup(const bool with_mechanics = true)

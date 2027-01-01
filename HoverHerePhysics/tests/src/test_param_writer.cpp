@@ -334,7 +334,7 @@ TEST_CASE("every shipped parameter file survives load, write and load")
 {
     const fs::path assets = HOVERHERE_UNITY_ASSETS_DIR;
     std::vector<std::pair<fs::path, ParamDocument>> files;
-    for (const auto& [root, document] : {std::pair{assets / "Helicopters_Available", ParamDocument::Heli},
+    for (const auto& [root, document] : {std::pair{assets / "StreamingAssets" / "Helicopters", ParamDocument::Heli},
                                          std::pair{assets / "StreamingAssets" / "Skymaps", ParamDocument::Scenery}}) {
         if (!fs::exists(root)) {
             continue;

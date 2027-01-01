@@ -11,7 +11,7 @@ if(HOVERHERE_BUILD_TESTS)
     add_test(NAME smoke COMMAND hoverhere_headless_test --smoke)
 
     # short maneuver run with a real helicopter of the Unity project (skipped when the project assets are not there)
-    set(_logo_resources "${PROJECT_SOURCE_DIR}/../HoverHere/Assets/Helicopters_Available/Logo600SE_V3/Resources")
+    set(_logo_resources "${PROJECT_SOURCE_DIR}/../HoverHere/Assets/StreamingAssets/Helicopters/Logo600SE_V3")
     if(EXISTS "${_logo_resources}/Logo600SE_V3_parameter_file.xml")
         add_test(NAME headless_hover
             COMMAND hoverhere_headless_test run hover --heli "${_logo_resources}/Logo600SE_V3_parameter_file.xml"

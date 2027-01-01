@@ -1,0 +1,178 @@
+<?xml version="1.0"?>
+<stru_mainrotor_mechanics xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <blades_count>2</blades_count>
+  <r_KO_O>
+   <x>-2.161743140050021e-08</x>
+   <y>-0.08499599248170853</y>
+   <z>3.516542790293897e-08</z>
+  </r_KO_O>
+<limb_stationary>
+<!-- ############## STATIONARY LIMB 0 ############## -->
+ <stru_limb_stationary>
+ <parameter>
+  <A_OLAi>  <!-- row-major order -->
+   <float>-5.095284336675832e-07</float>
+   <float>9.034906156557554e-10</float>
+   <float>0.9999999403953552</float>
+   <float>0.9999952912330627</float>
+   <float>-0.003031521337106824</float>
+   <float>5.960457656328799e-07</float>
+   <float>0.0030316077172756195</float>
+   <float>0.9999952912330627</float>
+   <float>8.742078705381573e-08</float>
+  </A_OLAi>
+  <r_AiO_O>
+   <x>-0.032700274139642715</x>
+   <y>-0.14163686335086823</y>
+   <z>-0.016999948769807816</z>
+  </r_AiO_O>
+  <r_BiAi_LAi>
+   <x>-3.793031860821472e-12</x>
+   <y>0.017000000923871994</y>
+   <z>2.681966861928231e-07</z>
+  </r_BiAi_LAi>
+  <r_CiK_LK>
+   <x>-0.03587917983531952</x>
+   <y>-7.670495451040979e-17</y>
+   <z>-2.531965470620179e-10</z>
+  </r_CiK_LK>
+  <l_BiAi>0.017000000768162816</l_BiAi>
+  <l_CiBi>0.05678149389206801</l_CiBi>
+ </parameter>
+ </stru_limb_stationary>
+<!-- ############## STATIONARY LIMB 1 ############## -->
+ <stru_limb_stationary>
+ <parameter>
+  <A_OLAi>  <!-- row-major order -->
+   <float>8.029379387153313e-05</float>
+   <float>0.5000092387199402</float>
+   <float>-0.8660200238227844</float>
+   <float>0.9999999403953552</float>
+   <float>-0.00015798051026649773</float>
+   <float>1.4033662409929093e-06</float>
+   <float>-0.0001361626636935398</float>
+   <float>-0.8660200238227844</float>
+   <float>-0.5000091791152954</float>
+  </A_OLAi>
+  <r_AiO_O>
+   <x>0.008855405263602734</x>
+   <y>-0.14163684844970703</y>
+   <z>0.04966074973344803</z>
+  </r_AiO_O>
+  <r_BiAi_LAi>
+   <x>4.853859536524396e-10</x>
+   <y>0.01699976436793804</y>
+   <z>-4.4145104993731366e-07</z>
+  </r_BiAi_LAi>
+  <r_CiK_LK>
+   <x>0.017939550802111626</x>
+   <y>1.2862248865985748e-07</y>
+   <z>0.031072214245796204</z>
+  </r_CiK_LK>
+  <l_BiAi>0.016999763836902736</l_BiAi>
+  <l_CiBi>0.05677849454490477</l_CiBi>
+ </parameter>
+ </stru_limb_stationary>
+<!-- ############## STATIONARY LIMB 2 ############## -->
+ <stru_limb_stationary>
+ <parameter>
+  <A_OLAi>  <!-- row-major order -->
+   <float>1.043978045345284e-05</float>
+   <float>0.49860435724258423</float>
+   <float>0.8668296933174133</float>
+   <float>1.0</float>
+   <float>-2.0789888367289677e-05</float>
+   <float>-9.36066157919413e-08</float>
+   <float>1.7970402041100897e-05</float>
+   <float>0.8668296933174133</float>
+   <float>-0.4986043870449066</float>
+  </A_OLAi>
+  <r_AiO_O>
+   <x>0.008906932547688484</x>
+   <y>-0.14163687825202942</y>
+   <z>-0.049627240747213364</z>
+  </r_AiO_O>
+  <r_BiAi_LAi>
+   <x>-5.315712314768462e-10</x>
+   <y>0.0169475506991148</y>
+   <z>-1.396993742908137e-09</z>
+  </r_BiAi_LAi>
+  <r_CiK_LK>
+   <x>0.017939550802111626</x>
+   <y>7.25431661408038e-08</y>
+   <z>-0.031072210520505905</z>
+  </r_CiK_LK>
+  <l_BiAi>0.01694755091338104</l_BiAi>
+  <l_CiBi>0.056775981502806314</l_CiBi>
+ </parameter>
+ </stru_limb_stationary>
+</limb_stationary>
+<!-- ############## -->
+<limb_rotating>
+<!-- ############## ROTATING LIMB 0 ############## -->
+ <stru_limb_rotating>
+ <parameter>
+  <r_DiJ_LJ>
+   <x>6.126753578428179e-05</x>
+   <y>8.925103145429603e-08</y>
+   <z>0.02407902106642723</z>
+  </r_DiJ_LJ>
+  <r_EiO_O>
+   <x>0.000349974085111171</x>
+   <y>-2.04109813495279e-08</y>
+   <z>0.031000014394521713</z>
+  </r_EiO_O>
+  <l_DiJ>0.024079100990996177</l_DiJ>
+  <l_EiDi>0.08527768910645069</l_EiDi>
+  <l_EiO>0.031001992080611347</l_EiO>
+ </parameter>
+ </stru_limb_rotating>
+<!-- ############## ROTATING LIMB 1 ############## -->
+ <stru_limb_rotating>
+ <parameter>
+  <r_DiJ_LJ>
+   <x>-6.126813968876377e-05</x>
+   <y>5.976056627332582e-08</y>
+   <z>-0.02407902479171753</z>
+  </r_DiJ_LJ>
+  <r_EiO_O>
+   <x>-0.0003500204475130886</x>
+   <y>-5.4094812185212504e-08</y>
+   <z>-0.030999984592199326</z>
+  </r_EiO_O>
+  <l_DiJ>0.024079104618508432</l_DiJ>
+  <l_EiDi>0.08527768789921186</l_EiDi>
+  <l_EiO>0.031001962563128663</l_EiO>
+ </parameter>
+ </stru_limb_rotating>
+</limb_rotating>
+<!-- ############## -->
+<driver_rotating>
+<!-- ############## ROTATING SWAHPLATE DRIVE 0 ############## -->
+ <stru_driver_rotating>
+ <parameter>
+  <r_FiO_O>
+   <x>-0.007950745522975922</x>
+   <y>-0.06274587661027908</y>
+   <z>1.9008631113592855e-08</z>
+  </r_FiO_O>
+  <l_GiFi>0.02550490652675202</l_GiFi>
+  <l_HiGi>0.021498690230209064</l_HiGi>
+  <l_HiJ>0.019679099369320666</l_HiJ>
+ </parameter>
+ </stru_driver_rotating>
+<!-- ############## ROTATING SWAHPLATE DRIVE 1 ############## -->
+ <stru_driver_rotating>
+ <parameter>
+  <r_FiO_O>
+   <x>0.007950704544782639</x>
+   <y>-0.06274589151144028</y>
+   <z>1.9008634666306534e-08</z>
+  </r_FiO_O>
+  <l_GiFi>0.02550490995007315</l_GiFi>
+  <l_HiGi>0.02149865341548508</l_HiGi>
+  <l_HiJ>0.01967910306605124</l_HiJ>
+ </parameter>
+ </stru_driver_rotating>
+</driver_rotating>
+</stru_mainrotor_mechanics>
