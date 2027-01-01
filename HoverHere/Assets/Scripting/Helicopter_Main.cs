@@ -1667,6 +1667,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         active_helicopter_id = Helicopter_Packs_Saved_Index();
         foreach (Transform each_helicopter in helicopters_available.transform)
             Helicopter_Packs_Prepare_Default_Parameter_Files(each_helicopter.name, fullpath_default_full_parameter_xml_file);
+        // downloadable helicopters: local catalog now, the catalog on GitHub in the background
+        Helicopter_Packs_Catalog_Start();
         // clean up
         //File.Delete(fullpath_default_full_parameter_xml_file);
         // ##################################################################################

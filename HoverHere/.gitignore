@@ -28,11 +28,14 @@ Build/*
 !/[Aa]ssets/**/*.meta
 
 # Built-in helicopter packs: copied from HoverHere-data/HoverHere-Heli-<id>/004_Pack with
-# HelperFiles/HelicopterPack/copy_packed_from_HoverHere_data.bat. Only Logo600SE_V3 is part of the repository;
-# the other helicopters are downloaded packs (HELICOPTER_PACK_SPEC.md, chapter 3)
+# HelperFiles/HelicopterPack/copy_packed_from_HoverHere_data.bat. Only Logo600SE_V3 and the download catalog
+# catalog.xml (create_releases.py) are part of the repository; the other helicopters are downloaded packs
+# (HELICOPTER_PACK_SPEC.md, chapters 3 and 10)
 /Assets/StreamingAssets/Helicopters/*
 !/Assets/StreamingAssets/Helicopters/Logo600SE_V3/
 !/Assets/StreamingAssets/Helicopters/Logo600SE_V3.meta
+!/Assets/StreamingAssets/Helicopters/catalog.xml
+!/Assets/StreamingAssets/Helicopters/catalog.xml.meta
 
 # Uncomment this line if you wish to ignore the asset store tools plugin
 # /[Aa]ssets/AssetStoreTools*

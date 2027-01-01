@@ -229,6 +229,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             int selection_id = 0;
             SortedDictionary<string, string> packs = HoverHere.HelicopterPack.HelicopterPackLocator.Enumerate_Packs();
 
+            // downloadable helicopters of the catalog (Helicopter_Main_Packs_Download.cs)
+            Helicopter_Packs_Catalog_Add_Download_All_Entry(ui_selection);
+
             foreach (Transform each_helicopter in helicopters_available.transform)
             {
                 string selection_name = each_helicopter.name;
@@ -251,9 +254,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
                     // setup instanced prefab (settings and listeners)
                     Setup_Selection_Element_Instance(ref prefab_instance, ui_Selection_Type, selection_id, selection_name, helicopter_selection_content, null, preview);
+                    Helicopter_Packs_Catalog_Setup_Update_Button(prefab_instance, selection_name, pack_folder);
                 }
                 selection_id++;
             }
+            Helicopter_Packs_Catalog_Add_Entries(ui_selection);
 
             // resize rect-transform area now to fit all UI-prefabs into
             ui_selection.ui_scroll_view_content.GetComponent<RectTransform>().sizeDelta = new Vector2(0, helicopter__prefabs_vertical_position_on_scroll_view_ui + 20);

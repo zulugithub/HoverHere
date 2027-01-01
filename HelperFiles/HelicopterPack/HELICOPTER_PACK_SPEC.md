@@ -7,8 +7,8 @@ animations with mirrored channels, parameters from the pack, player build checks
 packs, effects); the lights, strike boxes, effects, sounds and transition speeds of the scene models of Logo600SE_V3 and
 OH-6 are transferred into their `.blend` files (step 2d, 2026-12-21). Since step 6 (2027-01-01) every helicopter comes
 from its pack: `Main.unity` has no helicopter models any more and the old path (scene models, `Resources` files, the
-`helicopter_packs` switch, OBJ/FBX exports, the old exporter `io_export_helicopter`) is removed. Open: releases,
-`catalog.xml` and the download in the game (step 5).
+`helicopter_packs` switch, OBJ/FBX exports, the old exporter `io_export_helicopter`) is removed. Step 5 (2027-01-02):
+releases (`create_releases.py`), `catalog.xml` and the download and update of packs in the game (chapter 10).
 Decisions: helicopters become **runtime packs** (option B), loaded with **Unity glTFast**.
 
 This document fixes the contract between the Blender exporter, the pack files and the Unity loader. Names, counts and
@@ -67,8 +67,8 @@ Logo600SE_V3/
 
 Name, author, version, date and info of the manifest come from `005_Parameter/<id>_information_file.xml` (today's
 information file of the game), with its optional `homepagelink` and `downloadlink`. The game's helicopter selection
-reads this information file and the preview image directly from the pack folder (downloaded before built-in,
-`HelicopterPackLocator`; `Helicopter_Packs_Selection_Info`), so no editor asset is needed for the selection.
+reads this information file and the preview image directly from the pack folder (`HelicopterPackLocator`;
+`Helicopter_Packs_Selection_Info`), so no editor asset is needed for the selection.
 
 - `<Name>` is the helicopter id used today (`helicopter_name`, PlayerPrefs keys like
   `SavedSetting____Logo600SE_V3____...`). It must never change.
@@ -77,6 +77,9 @@ reads this information file and the preview image directly from the pack folder 
 - Built-in packs live in `StreamingAssets/Helicopters/<Name>/`, downloaded packs in
   `<persistentDataPath>/Helicopters/<Name>/`. Only `StreamingAssets/Helicopters/Logo600SE_V3/` is part of the game
   repository; the other folders there are git-ignored copies (`copy_packed_from_HoverHere_data.bat`, chapter 9).
+  If both folders hold a pack of the same id, the one with the newer manifest `<version>` is used (the downloaded one
+  if they are equal), so an update downloaded for a built-in helicopter wins, and a newer game build with a newer
+  built-in pack wins over an old download (`HelicopterPackLocator.Find_Pack_Folder`).
 
 ## 4 Coordinate frames (verified)
 
@@ -835,11 +838,90 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
     repository is never changed. The token comes from `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`, must belong to
     the owner and is only passed to git through environment variables (never stored in `.git/config`).
   - Release downloads (below) need public repositories: the game reads release assets without a token.
-- A release (git tag `vX.Y.Z`) carries the pack zip as attached file; the zip is not part of the git history.
-- Catalog `Helicopters/catalog.xml` in the main repository, read via its raw URL: id, name, version, zip URL,
-  SHA-256, size, license, minimum game version. New helicopters appear without a game update.
-- First start: "Download N helicopters (≈ X MB)? – OK / Later / Choose". Download, progress and unzip reuse the
-  scenery code (`IO_Heli_X.cs`), plus checksum test and protection against paths leaving the target folder.
+
+### 10.1 Releases
+
+- A release of `HoverHere-Heli-<Name>` has the tag `v<version>` (`<version>` of the manifest, i.e. of
+  `005_Parameter/<Name>_information_file.xml`; letters, digits, `.`, `_`, `-`) on branch `master` and two attached
+  files: `<Name>.zip` with the folder `<Name>/` (the whole pack `004_Pack/<Name>/`) and `<Name>_preview_image.jpg`.
+  The zip is not part of the git history. A changed pack gets a new version: the game only offers versions that are
+  newer than the installed one.
+- `HelperFiles/HelicopterPack/create_releases.py` (Python 3.8+, no other tools) does this for all helicopters:
+  reads the exported pack (run the exporter first), builds `<data>/_release_zips/<Name>.zip` (same files → same bytes
+  and SHA-256), creates the release if its tag does not exist, uploads both files (files already uploaded with the same
+  content are kept; a different file of the same name is refused, `--replace` overwrites it) and writes the catalog
+  entry (10.2). Without `--execute` it only builds the zips and prints what it would do. Private repositories get their
+  release but no catalog entry. It waits and retries when GitHub's (secondary) rate limit blocks a request, and waits
+  one second between requests that create something. Options: `--only <Name>…`, `--exclude` (default `TEMPLATE
+  RAH66_Comanche`), `--min-game-version`, `--notes`, `--local-only` (no GitHub access: for releases made by hand it
+  builds the zips and writes the catalog entries with the download addresses GitHub gives these files).
+- Script, step by step (PowerShell, in `HelperFiles\HelicopterPack`):
+  1. Export the packs (Blender exporter or `export_all_packs.py`); check `<version>` in the information files.
+  2. `$env:GITHUB_TOKEN = "<token>"` (classic token with scope `repo`, or fine-grained with Contents read/write
+     for the helicopter repositories; not needed if `gh auth login` was done).
+  3. `python create_releases.py` – dry run: read the planned steps and warnings.
+  4. `python create_releases.py --execute` (or `--only AH56_Cheyenne`).
+  5. Commit and push `HoverHere/Assets/StreamingAssets/Helicopters/catalog.xml`: the game reads it from GitHub.
+- By hand, per helicopter (GitHub web page):
+  1. `python create_releases.py --local-only --only <Name>` builds `HoverHere-data\_release_zips\<Name>.zip`.
+  2. Open `https://github.com/zulugithub/HoverHere-Heli-<Name>` → *Releases* (right side) → *Create a new release*
+     (or *Draft a new release*).
+  3. *Choose a tag*: type `v1.0` (the pack version with a leading `v`) → *Create new tag: v1.0 on publish*; target
+     `master`. Title e.g. `AH-56 Cheyenne 1.0`, some text.
+  4. Drag `<Name>.zip` and `004_Pack\<Name>\<Name>_preview_image.jpg` into *Attach binaries*; wait until both uploads
+     are finished. Keep the file names.
+  5. *Publish release* (not *pre-release*, not *draft*).
+  6. `python create_releases.py --local-only --execute --only <Name>` writes the catalog entry with the zip's size and
+     SHA-256 (the zip must be the uploaded one: do not export in between). Commit and push `catalog.xml`.
+  7. To make a private repository public: *Settings* → *General* → at the bottom *Danger Zone* → *Change visibility*
+     → *Make public*.
+- A wrong file in a release: delete the asset in the release (*Edit* → the trash icon at the file) and upload the
+  right one, or delete the whole release (its tag stays: delete it under *Tags*). Better: raise the version.
+
+### 10.2 Catalog
+
+`HoverHere/Assets/StreamingAssets/Helicopters/catalog.xml` in the game repository (written by `create_releases.py`,
+sorted by id, UTF-8 with LF):
+
+```xml
+<stru_helicopter_catalog format_version="1" updated="2027-01-02T10:00:00Z">
+  <helicopter>
+    <id>AH56_Cheyenne</id>  <name>AH-56 Cheyenne</name>  <author>zulu</author>  <version>1.0</version>
+    <date>22.09.2020</date>  <info>…</info>  <license>CC-BY-NC-4.0</license>  <homepagelink>…</homepagelink>
+    <format_version>1</format_version>  <parameter_schema_version>1</parameter_schema_version>
+    <min_game_version>2027.01.01</min_game_version>   (optional)
+    <zip_url>https://github.com/zulugithub/HoverHere-Heli-AH56_Cheyenne/releases/download/v1.0/AH56_Cheyenne.zip</zip_url>
+    <zip_size>62972521</zip_size>  <zip_sha256>694c…</zip_sha256>
+    <preview_url>…/v1.0/AH56_Cheyenne_preview_image.jpg</preview_url>   (optional)
+  </helicopter>
+</stru_helicopter_catalog>
+```
+
+- The game knows three copies: the built-in one (shipped with the build), the one cached from the last download
+  (`<persistentDataPath>/HelicopterDownloads/catalog.xml`) and the one on GitHub
+  (`https://raw.githubusercontent.com/zulugithub/HoverHere/master/HoverHere/Assets/StreamingAssets/Helicopters/catalog.xml`,
+  fetched in the background at start-up). The one with the latest `updated` (UTC) is used. New helicopters and
+  updates appear without a game update.
+- An entry is offered only if `format_version` equals the pack format of the game, `parameter_schema_version` is not
+  newer than the game's parameter schema and `min_game_version` is not newer than `Application.version`; versions are
+  compared number by number (`1.10` > `1.9`, a leading `v` is ignored).
+- Command line: `-helicopter-catalog <url>` reads another catalog (`file:///…` for tests), `-helicopter-catalog none`
+  does not download it.
+
+### 10.3 Download and update in the game
+
+- Helicopter selection (hold `H`): a helicopter of the catalog that is not installed is listed at the end with a faded
+  preview and *Download (size)*; an installed helicopter with a newer version in the catalog gets *Update to X
+  (size)*; with two or more helicopters to download, *Download all* is the first entry. At start-up a message names
+  the helicopters that can be downloaded (once per helicopter, PlayerPrefs `helicopter_catalog_offered_ids`).
+- Downloads run one after another (`Helicopter_Main_Packs_Download.cs`, `HelicopterPackInstaller.cs`): zip into
+  `<persistentDataPath>/HelicopterDownloads/` with progress → size and SHA-256 check → unpacking on a worker thread
+  into `HelicopterDownloads/staging/` (entries leaving the folder, more than 20000 entries or 8 GB are refused; the
+  manifest id and the model file are checked) → the old folder `<persistentDataPath>/Helicopters/<Name>/` is moved to
+  `HelicopterDownloads/trash/` and the new one moved in (undone on failure). A new helicopter gets its slot at the end
+  of the list and its default parameter files; the shown helicopter is released before and loaded again after the
+  update. Staging and trash are cleaned at the next start. Errors are shown as a message and on the button.
+- Downloaded previews of helicopters that are not installed are cached in `HelicopterDownloads/previews/`.
 
 ## 11 Source files and licences
 
@@ -925,7 +1007,8 @@ Logo600SE_V3 ones are (probably copied), so the pack uses the defaults (5.3) ins
    **done 2026-12-31** for 17 helicopters (all except RAH66_Comanche, unfinished): booster/afterburner, smoke,
    roughness/metallic setup maps, blur tuning parameters, pause while a pack loads, selection from the packs.
 5. Repositories, releases, catalog, first-start download – repositories **created 2027-01-01**
-   (`create_repositories.py`); releases, `catalog.xml` and the download in the game are next.
+   (`create_repositories.py`); `create_releases.py`, `catalog.xml`, the download and update in the helicopter
+   selection **done 2027-01-02** (chapter 10, tested with local zips); the first releases are made by the user.
 6. Remove the old path – **done 2027-01-01**: empty slots created at start-up (6b), no `Resources` fallbacks and no
    switch (6c), `Helicopters_Available` empty in `Main.unity` (6d), the scene models, missiles and the old exporter
    `io_export_helicopter` removed from the repository, the Logo600SE_V3 pack tracked, `HoverHerePhysics` tests and

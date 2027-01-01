@@ -615,5 +615,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 Destroy(info.preview);
         }
         helicopter_pack_selection_infos.Clear();
+        Helicopter_Packs_Catalog_Destroy();
     }
 }
