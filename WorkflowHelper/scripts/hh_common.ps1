@@ -138,6 +138,38 @@ function Find-HHUnityEditor([string]$version) {
     return $null
 }
 
+# true while a Unity editor has the project open (it keeps Temp\UnityLockfile locked)
+function Test-HHUnityProjectOpen {
+    $lock = Join-Path (Get-HHUnityProject) 'Temp\UnityLockfile'
+    if (-not (Test-Path -LiteralPath $lock)) { return $false }
+    try { $s = [IO.File]::Open($lock, 'Open', 'ReadWrite', 'None'); $s.Close(); return $false } catch { return $true }
+}
+
+# Visual Studio installations with the C++ workload (vswhere); callers wrap the result in @()
+function Get-HHVisualStudios {
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (-not (Test-Path -LiteralPath $vswhere)) { return @() }
+    try {
+        # ConvertFrom-Json of Windows PowerShell 5.1 returns a JSON array as one object: unroll it
+        return @(& $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json 2>$null |
+            Out-String | ConvertFrom-Json | ForEach-Object { $_ })
+    } catch { return @() }
+}
+
+# cmake.exe: HH_CMAKE, PATH, the CMake bundled with Visual Studio (newest first)
+function Find-HHCMake {
+    $c = Resolve-HHEnvTool $env:HH_CMAKE 'cmake.exe'
+    if ($c) { return $c }
+    $c = Get-HHCommandPath 'cmake.exe'
+    if ($c) { return $c }
+    $vs = @(Get-HHVisualStudios) | Sort-Object { [version]$_.installationVersion } -Descending
+    foreach ($v in $vs) {
+        $c = Join-Path $v.installationPath 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+        if (Test-Path -LiteralPath $c) { return $c }
+    }
+    return $null
+}
+
 # Blender version of a blender.exe: the "<major>.<minor>" folder next to it
 function Get-HHBlenderVersion([string]$exe) {
     if (-not $exe) { return $null }

@@ -55,15 +55,7 @@ if ($editor) {
     $missingGame++
 }
 
-$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-$vsCpp = @()
-if (Test-Path -LiteralPath $vswhere) {
-    try {
-        # ConvertFrom-Json of Windows PowerShell 5.1 returns a JSON array as one object: unroll it
-        $vsCpp = @(& $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json 2>$null |
-            Out-String | ConvertFrom-Json | ForEach-Object { $_ })
-    } catch { $vsCpp = @() }
-}
+$vsCpp = @(Get-HHVisualStudios)
 if ($vsCpp.Count) {
     foreach ($vs in $vsCpp) { Write-HHOk "$($vs.displayName) $($vs.installationVersion) with C++ (needed by IL2CPP builds)" }
 } else {
@@ -151,13 +143,7 @@ if ($vs18.Count) { Write-HHOk 'Visual Studio 2026 (18) with C++ for the physics 
     Write-HHWarn 'Visual Studio 2026 (18) with C++ (only to rebuild the physics library)'
 }
 
-$cmake = Get-HHCommandPath 'cmake.exe'
-if (-not $cmake) {
-    foreach ($vs in $vsCpp) {
-        $c = Join-Path $vs.installationPath 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
-        if (Test-Path -LiteralPath $c) { $cmake = $c; break }
-    }
-}
+$cmake = Find-HHCMake
 if ($cmake) {
     $cv = [regex]::Match([string](Get-FirstLine $cmake @('--version')), '(\d+\.\d+(\.\d+)?)').Value
     if ($cv -and [version]$cv -lt [version]'3.25') { Write-HHWarn "CMake $cv is older than 3.25 ($cmake)" }

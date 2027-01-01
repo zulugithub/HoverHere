@@ -11,15 +11,9 @@ $uv = Get-HHUnityVersion
 Write-Host "Project:        $project"
 Write-Host "Unity version:  $($uv.Version)"
 
-# Unity keeps Temp\UnityLockfile locked while the project is open
-$lock = Join-Path $project 'Temp\UnityLockfile'
-if (Test-Path -LiteralPath $lock) {
-    $open = $false
-    try { $s = [IO.File]::Open($lock, 'Open', 'ReadWrite', 'None'); $s.Close() } catch { $open = $true }
-    if ($open) {
-        Write-HHWarn 'The project is already open in Unity - switch to the Unity window.'
-        exit 0
-    }
+if (Test-HHUnityProjectOpen) {
+    Write-HHWarn 'The project is already open in Unity - switch to the Unity window.'
+    exit 0
 }
 
 $editor = Find-HHUnityEditor $uv.Version

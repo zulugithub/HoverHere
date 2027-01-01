@@ -89,6 +89,8 @@ window, says what it does and what is missing, and waits for a key at the end. T
 | install or update the Blender exporter | `3_Install_Or_Update_Blender_Addon.bat` | installs the add-on *HoverHere Pack* into Blender, enables it and tells it where the game is. Run it again after every `git pull` (the add-on shows a notice when it is outdated) |
 | bring exported helicopters into the game | `4_Copy_Packs_To_Game.bat` | copies every `004_Pack\<Name>` into `HoverHere\Assets\StreamingAssets\Helicopters\`. Not needed after an export in Blender with **Copy to Game** ticked |
 | export all helicopters | `5_Export_All_Helicopters.bat` | exports every helicopter with Blender in the background (no Blender window), then copies the packs into the game |
+| build the game (`HoverHere.exe`) | `6_Build_Game.bat` | builds the stand-alone game with Unity in the background into `HoverHere\Build\Win` (chapter 4.5). Close Unity first |
+| rebuild the physics library | `7_Build_Physics_DLL.bat` | only after changing the C++ code or the parameter schema: regenerates the parameter code, builds and tests `hoverhere.dll` and copies it into the project (chapter 9). Close Unity first |
 | find my settings and downloaded helicopters | `8_Open_Game_Data_Folder.bat` | opens the data folder of the game (chapter 6) |
 
 **First time, to work on helicopters:** `0` → `2` → `3` → open a `.blend`, change it, export it (chapter 7.4); the
@@ -105,6 +107,8 @@ cd /d C:\HoverHere-dev\HoverHere\WorkflowHelper
 5_Export_All_Helicopters.bat --only BO105 Bell222                only these helicopters
 5_Export_All_Helicopters.bat --report                            only check the Blender scenes, write nothing
 5_Export_All_Helicopters.bat /nocopy                             export, but don't copy into the game
+6_Build_Game.bat /run                                            build, then start the game
+6_Build_Game.bat D:\HoverHere-Build /development                 development build into another folder
 ```
 
 Every file accepts `/nopause` (no "press a key" at the end, for your own scripts).
@@ -118,6 +122,7 @@ variables* → *Edit environment variables for your account* → *New*):
 | `HH_BLENDER` | the Blender to use | `D:\Blender 5.3\blender.exe` |
 | `HH_KTX` | KTX-Software (`ktx.exe` or its folder) | `D:\KTX-Software\bin` |
 | `HH_UNITY` | the Unity editor to use | `D:\Unity\6000.5.6f1\Editor\Unity.exe` |
+| `HH_CMAKE` | CMake (`cmake.exe` or its folder), only for `7_Build_Physics_DLL.bat` | `D:\CMake\bin` |
 | `GITHUB_TOKEN` | a GitHub token, only needed to clone **private** helicopter repositories (or log in once with the GitHub CLI: `gh auth login`) | |
 | `HTTPS_PROXY` | proxy for the GitHub helicopter list, if your network needs one | `http://proxy:8080` |
 
@@ -195,14 +200,22 @@ folder of chapter 6.
 
 ### 4.5 Build a stand-alone game (`.exe`)
 
+**The easy way:** close Unity, then double-click `WorkflowHelper\6_Build_Game.bat`. It builds the game in the
+background (no Unity window) and shows the elapsed time. After about 5 minutes (longer the first time) the game is
+in `HoverHere\HoverHere\Build\Win\HoverHere.exe`. If something fails, it lists the errors and the path of the full
+Unity log. The folders `Build` and `Builds` inside the Unity project are ignored by Git.
+
+**Or inside Unity:**
+
 1. In Unity: **File** → **Build Profiles**.
 2. Select **Windows** on the left. If it isn't active, click **Switch Platform**. Check that `Scenes/Main` is in the
    scene list and ticked.
-3. Click **Build** and choose an empty folder, for example `C:\HoverHere-dev\HoverHere\HoverHere\Builds\HoverHere`.
-   The folders `Build` and `Builds` inside the Unity project are ignored by Git.
+3. Click **Build** and choose an empty folder, for example `C:\HoverHere-dev\HoverHere\HoverHere\Build\Win`.
 4. Wait. An IL2CPP build takes several minutes (about 5 minutes on a fast PC with all helicopters).
-5. Start `HoverHere.exe` in that folder. To give the game to someone, copy the **whole** build folder. The built-in
-   helicopters of `StreamingAssets` are inside it.
+
+Start `HoverHere.exe` in that folder. To give the game to someone, copy the **whole** build folder. The built-in
+helicopters of `StreamingAssets` are inside it. `HelperFiles\InnoSetup\InnoSetup.iss` makes an installer from
+`Build\Win`.
 
 ### 4.6 If something goes wrong
 
@@ -211,6 +224,7 @@ folder of chapter 6.
 | Red message in the game: physics library missing or from another schema | `hoverhere.dll` is missing or doesn't match the C# code. Run `git pull` and make sure `HoverHere/Assets/Plugins/x86_64/hoverhere.dll` exists. If you changed the C++ code, rebuild it (chapter 9) |
 | Package errors on the first start (*UnityGLTF*, *unity-mcp*) | Git was not installed or not on `PATH` when Unity started. Install Git, restart Unity Hub and Unity |
 | Build fails with *IL2CPP* / *C++ compiler* errors | The Visual Studio workload **Desktop development with C++** is missing (Visual Studio Installer → Modify) |
+| `6_Build_Game.bat` fails with a licence error | Start Unity Hub once and sign in, then try again. The background build uses the same Unity licence |
 | Unity says the editor version is different | Use exactly **6000.5.6f1**. Other versions may change or break the project |
 | My re-exported helicopter doesn't change in the game | A downloaded copy with the same or a newer version wins over the built-in one. Delete the downloaded copy (chapter 6) or raise `<version>` in the information file |
 | Sceneries (skymaps) are missing | They are in `HoverHere/Assets/StreamingAssets/Skymaps/`. Check that `git clone` finished without errors |
@@ -469,12 +483,16 @@ code or the parameter schema** `HoverHerePhysics/schema/parameters.yaml`:
 
 1. Install Visual Studio 2026 with **Desktop development with C++** and, for schema changes, Python with PyYAML
    (`py -3 -m pip install pyyaml`).
-2. After changing `parameters.yaml`, regenerate the C++/C# code:
-   `cd HoverHerePhysics` → `py -3 schema/tools/generate_params.py generate`.
-3. **Close Unity** (it locks the loaded DLL). Then run `HoverHerePhysics\build_msvc_release.bat`. It builds, runs the
-   tests and copies the DLL into the Unity project. If the build folder doesn't exist yet, first run
-   `cmake --workflow --preset msvc` in `HoverHerePhysics`.
-4. Commit the new `hoverhere.dll` together with the code change. Otherwise a fresh clone runs with an outdated library.
+2. **Close Unity** (it locks the loaded DLL). Then double-click `WorkflowHelper\7_Build_Physics_DLL.bat`. It
+   - regenerates the C++/C# parameter code if `parameters.yaml` changed (`schema/tools/generate_params.py`),
+   - configures the build folder the first time (`cmake --preset msvc`),
+   - builds the Release DLL and runs the unit tests,
+   - copies `hoverhere.dll` and the airfoil polars into the Unity project, and lists the changed files.
+3. Commit the new `hoverhere.dll` together with the code change and the generated `*.g.cs` files. Otherwise a fresh
+   clone runs with an outdated library.
+
+By hand, in `HoverHerePhysics`: `py -3 schema/tools/generate_params.py generate` after a schema change,
+`cmake --workflow --preset msvc` the first time, then `build_msvc_release.bat`.
 
 Details, other compilers (GCC/Clang with MSYS2) and the tests are in the
 [physics README](HoverHerePhysics/README.md#build-and-test).

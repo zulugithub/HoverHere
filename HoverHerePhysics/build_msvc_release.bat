@@ -1,43 +1,46 @@
 @echo off
+REM Builds hoverhere.dll (Release), runs the unit tests and copies the DLL and the airfoil polars into the Unity
+REM project. WorkflowHelper\7_Build_Physics_DLL.bat does the same and also regenerates the parameter code and
+REM configures build\msvc the first time.
 cd /d "%~dp0"
 
-echo [1/4] Baue MSVC Release...
+echo [1/4] Building MSVC Release...
 cmake --build build/msvc --config Release
 if errorlevel 1 (
-    echo FEHLER beim Kompilieren! Abbruch.
+    echo ERROR: the build failed.
     pause
     exit /b 1
 )
 
-echo [2/4] Fuehre Unit-Tests aus...
+echo [2/4] Running the unit tests...
 ctest --test-dir build/msvc -C Release --output-on-failure
 if errorlevel 1 (
-    echo WARNUNG: Mindestens ein Test ist fehlgeschlagen!
+    echo ERROR: at least one test failed, the DLL was not copied.
     pause
     exit /b 1
 )
 
-echo [3/4] Kopiere hoverhere.dll nach Unity...
+echo [3/4] Copying hoverhere.dll to Unity...
 copy /Y build\msvc\bin\Release\hoverhere.dll ..\HoverHere\Assets\Plugins\x86_64\hoverhere.dll
 if errorlevel 1 (
-    echo FEHLER beim Kopieren. Ist Unity noch im Play-Modus oder geoeffnet?
+    echo ERROR: copying failed. Is Unity still open (it locks the DLL)?
     pause
     exit /b 1
 )
 
-echo [4/4] Kopiere Airfoil-Polaren nach Unity StreamingAssets...
+echo [4/4] Copying the airfoil polars to Unity StreamingAssets...
 if not exist ..\HoverHere\Assets\StreamingAssets\AirfoilPolars mkdir ..\HoverHere\Assets\StreamingAssets\AirfoilPolars
 if errorlevel 1 (
-    echo FEHLER beim Erstellen des AirfoilPolar-Verzeichnisses!
+    echo ERROR: cannot create the AirfoilPolars folder.
     pause
     exit /b 1
 )
 copy /Y data\airfoil_polars\*.xml ..\HoverHere\Assets\StreamingAssets\AirfoilPolars\
 if errorlevel 1 (
-    echo FEHLER beim Kopieren der Airfoil-Polar-XML-Dateien!
+    echo ERROR: copying the airfoil polar XML files failed.
     pause
     exit /b 1
 )
 
-echo Fertig! Neue hoverhere.dll liegt in Unity bereit.
+echo Done. The new hoverhere.dll is in the Unity project.
 pause
