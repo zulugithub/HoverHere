@@ -20,7 +20,7 @@ $version = Get-HHAddonVersion $source
 Write-Host "Add-on source:  $source (version $version)"
 
 if ($explicit.Count) {
-    $blenders = @($explicit | ForEach-Object { Resolve-HHEnvTool $_ 'blender.exe' } | Where-Object { $_ })
+    $blenders = @($explicit | ForEach-Object { Resolve-HHBlenderExe (Resolve-HHEnvTool $_ 'blender.exe') } | Where-Object { $_ })
     if (-not $blenders.Count) { Write-HHError "blender.exe not found: $($explicit -join ' ')"; exit 1 }
 } else {
     $blenders = @(Find-HHBlenders)
@@ -57,6 +57,7 @@ foreach ($b in $blenders) {
         foreach ($l in ($out | Where-Object { $_ -like 'HH_ADDON_WARNING:*' })) { Write-HHWarn ($l -replace '^HH_ADDON_WARNING:\s*', '') }
     } else {
         Write-HHError "installation failed (exit code $rc):"
+        if (-not $out.Count) { Write-HHInfo "Blender printed nothing - start this file with the path of blender.exe, or set HH_BLENDER to it." }
         foreach ($l in ($out | Select-Object -Last 25)) { Write-HHInfo $l }
         $failed++
     }

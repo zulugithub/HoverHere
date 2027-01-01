@@ -163,12 +163,24 @@ function Get-HHBlenderFromFileAssociation {
     return $null
 }
 
+# blender.exe for a Blender program path: blender-launcher.exe (the file association of the installer version) starts
+# blender.exe detached and returns at once without output, so command line runs need blender.exe next to it
+function Resolve-HHBlenderExe([string]$path) {
+    if (-not $path) { return $null }
+    if ((Split-Path $path -Leaf) -ine 'blender.exe') {
+        $exe = Join-Path (Split-Path $path -Parent) 'blender.exe'
+        if (Test-Path -LiteralPath $exe -PathType Leaf) { return $exe }
+    }
+    return $path
+}
+
 # all Blender installations found, the preferred one first:
 # HH_BLENDER, the .blend file association, PATH, the newest in "Program Files\Blender Foundation", Steam
 function Find-HHBlenders {
     $found = New-Object System.Collections.Generic.List[string]
     $add = {
         param($p)
+        $p = Resolve-HHBlenderExe $p
         if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) {
             $full = (Resolve-Path -LiteralPath $p).Path
             if (-not ($found | Where-Object { $_ -ieq $full })) { $found.Add($full) }
