@@ -52,8 +52,15 @@ def main():
         raise SystemExit('the add-on could not be enabled - see the messages above')
 
     prefs = bpy.context.preferences.addons.get(MODULE)
-    if game and prefs is not None and hasattr(prefs.preferences, 'game_folder') and not prefs.preferences.game_folder:
-        prefs.preferences.game_folder = game
+    loaded = os.path.dirname(os.path.abspath(sys.modules[MODULE].__file__)) if MODULE in sys.modules else None
+    if loaded and os.path.normcase(loaded) != os.path.normcase(os.path.abspath(target)):
+        print('HH_ADDON_WARNING: Blender loaded another copy of the add-on from %s - remove it, it hides this installation'
+              % loaded)
+    elif game and prefs is not None and hasattr(prefs.preferences, 'game_folder'):
+        current = bpy.path.abspath(prefs.preferences.game_folder) if prefs.preferences.game_folder else ''
+        if not current or not os.path.isfile(os.path.join(current, 'HoverHere', 'ProjectSettings', 'ProjectVersion.txt')):
+            prefs.preferences.game_folder = game
+        print('HH_ADDON_GAME: %s' % prefs.preferences.game_folder)
 
     bpy.ops.wm.save_userpref()
     print('HH_ADDON_RESULT: %s -> %s in %s' % (old or 'not installed', addon_version(target), target))

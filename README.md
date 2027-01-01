@@ -86,12 +86,13 @@ window, says what it does and what is missing, and waits for a key at the end. T
 | check that everything is installed | `0_Check_Requirements.bat` | lists the programs of chapter 2 as *OK* or *MISS* with a download link, and whether the Blender exporter is up to date |
 | open the project in Unity | `1_Open_Project_In_Unity.bat` | starts the right Unity version with the project. If that version is missing, Unity Hub offers to install it |
 | get or update the helicopter sources | `2_Get_Or_Update_Helicopter_Sources.bat` | clones every helicopter repository `HoverHere-Heli-*` from GitHub into `HoverHere-data` next to the game (chapter 7.2), or updates it with `git pull`. New helicopters are found automatically. Folders with local changes are not touched |
-| install or update the Blender exporter | `3_Install_Or_Update_Blender_Addon.bat` | installs the add-on *HoverHere Pack* into Blender and enables it. Run it again after every `git pull` |
-| bring exported helicopters into the game | `4_Copy_Packs_To_Game.bat` | copies every `004_Pack\<Name>` into `HoverHere\Assets\StreamingAssets\Helicopters\` |
+| install or update the Blender exporter | `3_Install_Or_Update_Blender_Addon.bat` | installs the add-on *HoverHere Pack* into Blender, enables it and tells it where the game is. Run it again after every `git pull` (the add-on shows a notice when it is outdated) |
+| bring exported helicopters into the game | `4_Copy_Packs_To_Game.bat` | copies every `004_Pack\<Name>` into `HoverHere\Assets\StreamingAssets\Helicopters\`. Not needed after an export in Blender with **Copy to Game** ticked |
 | export all helicopters | `5_Export_All_Helicopters.bat` | exports every helicopter with Blender in the background (no Blender window), then copies the packs into the game |
 | find my settings and downloaded helicopters | `8_Open_Game_Data_Folder.bat` | opens the data folder of the game (chapter 6) |
 
-**First time, to work on helicopters:** `0` → `2` → `3` → open a `.blend`, change it, export it (chapter 7.4) → `4`.
+**First time, to work on helicopters:** `0` → `2` → `3` → open a `.blend`, change it, export it (chapter 7.4); the
+export copies it into the game.
 
 **Options.** Run the files from a command prompt to pass options:
 
@@ -300,7 +301,8 @@ HoverHere-Heli-<Name>\005_Parameter\                 (information file, physics 
             ▼
 HoverHere-Heli-<Name>\004_Pack\<Name>\               (the pack: .glb, manifest, parameters, textures, sounds)
             │
-            │  copy_packed_from_HoverHere_data.bat, or a GitHub release + download in the game
+            │  "Copy to Game" in the exporter (on by default), 4_Copy_Packs_To_Game.bat,
+            │  or a GitHub release + download in the game
             ▼
 the game loads it at run time, no Unity work needed
 ```
@@ -344,27 +346,38 @@ want to edit them, double-click `unzip_psds.bat` in the helicopter folder, or ru
 ### 7.3 Install the Blender exporter (once, and again after each update)
 
 1. Double-click `WorkflowHelper\3_Install_Or_Update_Blender_Addon.bat`. It installs the add-on into the Blender that
-   opens your `.blend` files (or the newest one) and enables it. Close Blender before, it would undo the update.
+   opens your `.blend` files (or the newest one), enables it and tells it where the game is (for "Copy to Game").
+   Close Blender before, it would undo the update. When this repository brings a newer add-on, the sidebar tab shows
+   a red notice: run the file again.
 
    By hand instead: make a zip file of the folder `HoverHere\HelperFiles\Blender\io_export_helicopter_pack`
    (right-click → *Send to* → *Compressed (zipped) folder*), then in Blender **Edit** → **Preferences** → **Add-ons**
-   → arrow at the top right → **Install from Disk** → select the zip file, and tick the add-on.
+   → arrow at the top right → **Install from Disk** → select the zip file, and tick the add-on. If the game is not
+   found automatically, open the add-on's preferences there and set **Game Repository** to the folder of this
+   repository.
 2. Install **KTX-Software**. The exporter finds it in `C:\Program Files\KTX-Software\bin`. Without it the textures are
    written as PNG/JPEG: that works, but it uses much more video memory.
-3. In the 3D viewport press `N`. The sidebar now has a tab **HoverHere**, which also shows whether KTX was found.
+3. In the 3D viewport press `N`. The sidebar now has a tab **HoverHere**, which also shows whether KTX was found and
+   which game folder is used.
 
 ### 7.4 Modify an existing helicopter
 
 1. Open `HoverHere-data\HoverHere-Heli-<Name>\002_3D_Model\<Name>.blend` in Blender.
 2. Make your changes. New parts must be in the right `*_EXPORT` collection, or they are not exported (specification
    chapter 5.1). For example, body parts go into `FUSELAGE_EXPORT` and main rotor parts into `MAINROTOR_EXPORT`.
-3. Sidebar **HoverHere** → **Check Helicopter**. The report is printed to the system console (**Window** →
-   **Toggle System Console**). Fix every *error*; read the *warnings*.
-4. **Export HoverHere Pack**. The pack is written to `HoverHere-Heli-<Name>\004_Pack\<Name>\`. The exporter never saves
-   your `.blend`, so save it yourself.
-5. Bring the pack into the game: double-click `WorkflowHelper\4_Copy_Packs_To_Game.bat` (chapter 4.4 b), or copy
-   the folder `004_Pack\<Name>` into `%USERPROFILE%\AppData\LocalLow\HoverHere\HoverHere\Helicopters\`. The second
-   way also works with an already built game, without rebuilding.
+3. Sidebar **HoverHere** → **Check Helicopter**. A window lists the errors and warnings; **Open Full Report** shows the
+   whole report (it is also in Blender's text block "HoverHere Report"). Fix every *error*; read the *warnings*.
+4. **Export HoverHere Pack**. The pack is written to `HoverHere-Heli-<Name>\004_Pack\<Name>\`. With **Copy to Game**
+   ticked (the default) it is then copied into the game, below the checkbox you choose where:
+   * **Game Project (built in)**: `HoverHere\Assets\StreamingAssets\Helicopters\<Name>\`, used by the editor and by
+     every new build;
+   * **Game Data Folder (like a download)**: `%USERPROFILE%\AppData\LocalLow\HoverHere\HoverHere\Helicopters\<Name>\`,
+     also used by an already built game, without rebuilding.
+
+   If the game would use another copy of this helicopter (for example a downloaded one with the same or a newer
+   `<version>`), the report says so. The exporter never saves your `.blend`, so save it yourself.
+5. Without **Copy to Game**: double-click `WorkflowHelper\4_Copy_Packs_To_Game.bat` (chapter 4.4 b), or copy the
+   folder `004_Pack\<Name>` into one of the two folders above yourself.
 6. Start the game (or press Play in the editor). Select the helicopter with `H` and test it.
 
 Physics and effect values are changed **in the game**: open the `O` menu, change the values and fly. To make them the

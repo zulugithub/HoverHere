@@ -53,6 +53,8 @@ foreach ($b in $blenders) {
     $result = $out | Where-Object { $_ -like 'HH_ADDON_RESULT:*' } | Select-Object -Last 1
     if ($rc -eq 0 -and $result) {
         Write-HHOk ($result -replace '^HH_ADDON_RESULT:\s*', 'add-on ')
+        foreach ($l in ($out | Where-Object { $_ -like 'HH_ADDON_GAME:*' })) { Write-HHInfo ($l -replace '^HH_ADDON_GAME:\s*', '"Copy to Game" uses ') }
+        foreach ($l in ($out | Where-Object { $_ -like 'HH_ADDON_WARNING:*' })) { Write-HHWarn ($l -replace '^HH_ADDON_WARNING:\s*', '') }
     } else {
         Write-HHError "installation failed (exit code $rc):"
         foreach ($l in ($out | Select-Object -Last 25)) { Write-HHInfo $l }

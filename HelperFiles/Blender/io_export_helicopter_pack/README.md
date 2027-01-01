@@ -9,19 +9,27 @@ Tested with Blender 5.3.1. The `.blend` file is never saved by the exporter.
 ## Install
 
 Double-click `WorkflowHelper\3_Install_Or_Update_Blender_Addon.bat` in the game repository (close Blender first): it
-copies the add-on into Blender, enables it and saves the preferences. By hand: zip the folder `io_export_helicopter_pack`
-and install it with *Edit > Preferences > Add-ons > Install from Disk*.
+copies the add-on into Blender, enables it, sets the game folder in the add-on preferences and saves the preferences.
+By hand: zip the folder `io_export_helicopter_pack` and install it with *Edit > Preferences > Add-ons > Install from Disk*.
 Blender copies the add-on into its user folder (Windows: `%APPDATA%\Blender Foundation\Blender\<version>\scripts\addons`),
 so after an update of the repository install it again (the version is shown in the add-on list and in the
-`<generator>` line of every manifest).
+`<generator>` line of every manifest). The sidebar shows a notice when the add-on in the game repository is newer.
 The add-on adds *File > Export > HoverHere Pack* and the sidebar tab *HoverHere* in the 3D viewport:
 
 | Button | What it does |
 |---|---|
-| Check Helicopter | Read-only scan; the report is printed to the system console (*Window > Toggle System Console*) |
-| Export HoverHere Pack | Writes the pack to `<repository>/004_Pack/<helicopter>/` (textures as KTX2, see below) |
+| Check Helicopter | Read-only scan; a popup lists the errors and warnings, the full report goes into the text block `HoverHere Report` (and the system console) |
+| Copy to Game | Checkbox (on by default): after the export, copy the pack into the game. Below it: *Game Project (built in)* = `<game>/HoverHere/Assets/StreamingAssets/Helicopters/<id>/`, or *Game Data Folder (like a download)* = `%USERPROFILE%\AppData\LocalLow\HoverHere\HoverHere\Helicopters\<id>\` |
+| Export HoverHere Pack | Writes the pack to `<repository>/004_Pack/<helicopter>/` (textures as KTX2, see below), copies it if *Copy to Game* is ticked, then shows the result like *Check Helicopter* |
+| Open Full Report | Opens the last report in a new window |
 | Procedural / Baked | Switches all materials with `HH_Procedural` / `HH_Baked` nodes |
 | Update Mechanics Frames | Recomputes the `MR_`/`TR_Empty_Axes_*` empties from the mechanics points (changes the scene) |
+
+**Game folder** (add-on preferences, *Game Repository*): the game repository, the folder that contains
+`HoverHere/Assets`. Empty: the add-on looks next to `HoverHere-data` (`<root>/HoverHere-data/HoverHere-Heli-<id>` →
+`<root>/*`). The copy keeps Unity's `.meta` files and never overwrites a non-empty folder without `<id>_pack.xml`. The
+game prefers the downloaded copy in the game data folder unless the built-in one has a newer `<version>`
+(HELICOPTER_PACK_SPEC.md chapter 3); the report warns if the copied pack is hidden by the other one.
 
 ## Headless
 
@@ -31,7 +39,8 @@ blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/r
 blender -b Logo600SE_V3.blend -P HelperFiles/Blender/io_export_helicopter_pack/hh_material_switch.py -- baked|procedural|toggle|report [--save]
 ```
 
-The exit code is 1 if the scan found errors or the export failed.
+The exit code is 1 if the scan found errors or the export failed. Headless exports don't copy into the game
+(`WorkflowHelper\5_Export_All_Helicopters.bat` copies afterwards).
 
 ## KTX2 textures
 
