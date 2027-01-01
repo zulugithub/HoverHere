@@ -59,7 +59,7 @@ Material:
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BlendOp: 0
-    - _BumpAmt: 18
+    - _BumpAmt: 19.5
     - _BumpScale: 1
     - _CLEARCOAT: 0
     - _CameraFadingEnabled: 0

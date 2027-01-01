@@ -7074,7 +7074,7 @@ PrefabInstance:
     - target: {fileID: 768176325864573411, guid: f00c717362536ff4d8239ad7b36defc3,
         type: 3}
       propertyPath: m_ScrollSensitivity
-      value: 1500
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 768176326263461152, guid: f00c717362536ff4d8239ad7b36defc3,
         type: 3}
@@ -11572,7 +11572,7 @@ PrefabInstance:
     - target: {fileID: 768176325864573411, guid: f00c717362536ff4d8239ad7b36defc3,
         type: 3}
       propertyPath: m_ScrollSensitivity
-      value: 1500
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 768176326263461152, guid: f00c717362536ff4d8239ad7b36defc3,
         type: 3}

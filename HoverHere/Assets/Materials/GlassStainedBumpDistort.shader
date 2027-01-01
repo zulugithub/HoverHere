@@ -67,14 +67,23 @@ Shader "Custom/GlassStainedBumpDistort"
 			{
 				UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
-				half4 packedNormal = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uvBump);
-				half2 normalXY = packedNormal.ag * 2.0h - 1.0h;
 				float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
-				screenUV += normalXY * _BumpAmt * _CameraOpaqueTexture_TexelSize.xy;
+				float t = _Time.y;
 
-				half4 color = half4(SampleSceneColor(screenUV), 1.0h);
-				half4 tint = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uvMain);
-				return color * tint;
+				float2 uv1 = input.uvBump + float2(t * 0.15, t * 0.5);
+				float2 uv2 = input.uvBump * 1.7 + float2(-t * 0.1, t * 0.3);
+
+				half2 n1 = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv1)).xy;
+				half2 n2 = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv2)).xy;
+
+				half2 distortion = (n1 + n2) * 0.5;
+
+				half alpha = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uvMain).a;
+				float strength = _BumpAmt * alpha;
+
+				screenUV += distortion * strength * _CameraOpaqueTexture_TexelSize.xy;
+
+				return half4(SampleSceneColor(screenUV), 1.0);
 			}
 			ENDHLSL
 		}
