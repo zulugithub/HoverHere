@@ -247,29 +247,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     readonly Helicopter_Rotor_Visualization_And_Audio tailrotor_object = new Helicopter_Rotor_Visualization_And_Audio();
     readonly Helicopter_Rotor_Visualization_And_Audio propeller_object = new Helicopter_Rotor_Visualization_And_Audio();
 
-    GameObject helicopter_setup_instance;
-    GameObject helicopter_setup_gameobject;
-
-    GameObject helicopter_setup_doors_animation_instance;
-    GameObject helicopter_setup_doors_animation_gameobject;
-    
-    GameObject helicopter_setup_gear_or_skids_left_instance;
-    GameObject helicopter_setup_gear_or_skids_left_gameobject;
-    GameObject helicopter_setup_gear_or_skids_right_instance;
-    GameObject helicopter_setup_gear_or_skids_right_gameobject;
-    GameObject helicopter_setup_gear_or_skids_steering_center_instance;
-    GameObject helicopter_setup_gear_or_skids_steering_center_gameobject;
-
-    GameObject helicopter_setup_special_animation_instance;
-    GameObject helicopter_setup_special_animation_gameobject;
-
-    //GameObject helicopter_setup_missile_instance;
-    GameObject helicopter_setup_missile_gameobject;
-    readonly List<Transform> list_helicopter_setup_missile_pylon_localposition = new List<Transform>();
-    int list_helicopter_setup_missile_pylon_localposition_current_active;
-
-    GameObject helicopter_vortex_ring_state_particles_gameobject;
-
     float current_mo = 0; // [A]
     float omega_mo = 0;  // [rad/sec] brushless motor rotational speed
     float omega_mr = 0;  // [rad/sec] mainrotor 
@@ -290,7 +267,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     float flapping_a_s_pr_L = 0; // [rad] propeller pitch flapping angle a_s (longitudial direction) -  not used
     float flapping_b_s_pr_L = 0; // [rad] propeller roll flapping angle b_s (lateral direction) -  not used
 
-    readonly List<Material> helicopter_canopy_material = new List<Material>(); int helicopter_canopy_material_ID = 0;
+    int helicopter_canopy_material_ID = 0; // selected setup of the helicopter's pack (T key)
     AudioSource ambient_audio_source;
     AudioSource transmitter_audio_source;
     AudioSource commentator_audio_source;
@@ -302,8 +279,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     float[] servo_sigma_old = new float[4];
     AudioSource audio_source_motor;
     float audio_source_motor_smooth_transition = 0.5f; // [0...1]
-
-    Texture[] all_textures;
 
     // Debug 2D plot figures
     private Rect[] plot2D_graph_rect = new Rect[6];
@@ -606,8 +581,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
             native_physics_setup_rotor_model = mainrotor_simplified0_or_BEMT1;
             native_physics_attempt_revision = native_parameters.Revision;
 
-            string main_mechanics = Helicopter_Mechanics_Xml("mainrotor_mechanics", helicopter_name + "_mainrotor_mechanics");
-            string tail_mechanics = Helicopter_Mechanics_Xml("tailrotor_mechanics", helicopter_name + "_tailrotor_mechanics");
+            string main_mechanics = Helicopter_Mechanics_Xml("mainrotor_mechanics");
+            string tail_mechanics = Helicopter_Mechanics_Xml("tailrotor_mechanics");
             bool ok = native_physics.Initialize(helicopter_ODE, native_parameters, main_mechanics, tail_mechanics,
                                                 mainrotor_simplified0_or_BEMT1 == 1);
             native_physics.AttachMechanics(Helicopter_Mainrotor_Mechanics, Helicopter_Tailrotor_Mechanics);
@@ -884,284 +859,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
-    // The default parameter files of a helicopter in folder_saved_parameter_for_transmitter_and_helicopter: its reduced parameter file merged
-    // over the full default_parameter.xml gives <Name>_default_parameter.xml, every additional reduced file <Name>_parameter_file_<variant>
-    // merged over that gives <Name>_default_parameter_<variant>. from_pack: the parameter files of the helicopter's pack, if it has one.
-    // ##################################################################################
-    void Prepare_Default_Parameter_Files(string helicopter, string fullpath_default_full_parameter_xml_file, UnityEngine.Object[] text_assets, bool from_pack)
-    {
-        if (from_pack && Helicopter_Packs_Prepare_Default_Parameter_Files(helicopter, fullpath_default_full_parameter_xml_file))
-            return;
-
-        XmlDocument xmldoc = new XmlDocument();
-
-        // get the current helicoper- and transmitters's reduces parameterset name from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/
-        string reduced_parameter_xml_file = helicopter + "_parameter_file"; // from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/
-        // get the current helicoper- and transmitters's reduces parameterset fullpath from e.g. Asset/Helicopters_Available/Logo600SE_V3/Resources/
-        string fullpath_reduced_parameter_xml_file_copy = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, helicopter + "_parameter_file_temporary_copy.xml"); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-        // the reduced parameterset has to be merged with the full default_parameter.xml to get a full xml file
-        string fullpath_full_parameter_xml_file = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, helicopter + "_default_parameter.xml"); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-
-        // get the current helicoper- and transmitters's reduces parameterset from Asset/Helicopters_Available/Logo600SE_V3/Resources/
-        // and save a copy to "folder_saved_parameter_for_transmitter_and_helicopter" c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-        xmldoc.LoadXml(Resources.Load<TextAsset>(reduced_parameter_xml_file).text);
-        xmldoc.Save(fullpath_reduced_parameter_xml_file_copy);
-
-        // merge xml files, merge individual reduced-parameters of selected helicoper and transmitter over default-full-parameter set
-        // (without hoverhere.dll the default set has no physics values: an existing file is kept, it is written again on the next start with the dll)
-        if (native_parameters != null || !File.Exists(fullpath_full_parameter_xml_file))
-            Helper.XmlMerging.TryMergeXmlFiles(fullpath_reduced_parameter_xml_file_copy, fullpath_default_full_parameter_xml_file, fullpath_full_parameter_xml_file);
-
-        // clean up
-        File.Delete(fullpath_reduced_parameter_xml_file_copy);
-
-        // We want to load and prepare several additional pre-setup files for each helicopter. We need the names of additional files. These all are stored (if available) in "text_assets" and are filtered later.
-        foreach (var t in text_assets)
-        {
-            if (t.name.Contains(reduced_parameter_xml_file + "_"))
-            {
-                xmldoc.LoadXml(Resources.Load<TextAsset>(t.name).text);
-                xmldoc.Save(fullpath_reduced_parameter_xml_file_copy);
-
-                string fullpath_full_parameter_xml_file_additional = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, t.name.Replace("_parameter_file", "_default_parameter")); // to c:\Users\ .... \AppData\LocalLow\Free RC Helicopter Simulator\Free RC Helicopter Simulator\Resources\SavedHelicopterAndTransmitterParametersets\
-
-                // merge xml files, merge individual reduced-parameters of selected helicoper and transmitter over default-full-parameter set
-                if (native_parameters != null || !File.Exists(fullpath_full_parameter_xml_file_additional))
-                    Helper.XmlMerging.TryMergeXmlFiles(fullpath_reduced_parameter_xml_file_copy, fullpath_full_parameter_xml_file, fullpath_full_parameter_xml_file_additional);
-
-                // clean up
-                File.Delete(fullpath_reduced_parameter_xml_file_copy);
-            }
-        }
-    }
-    // ##################################################################################
-
-
-
-
-    // ##################################################################################
-    // Load the setup (textures and and special objects) of the helicopter model
+    // Load the setup of the helicopter pack (T key): its objects and textures; the booster starts switched off
     // ##################################################################################
     void Load_Helicopter_Different_Setups()
     {
-        // a helicopter pack has its setups in the pack
-        if (Helicopter_Packs_Load_Setup())
-            return;
-
-        // textures
-        string setup_foldername = helicopter_name + "_Setup_00" + helicopter_canopy_material_ID + "/";
-
-        // loop through A...E textures, and update the materials
-        int i = 0;
-        for (char c = 'A'; c <= 'F'; c++)
-        {
-            if (helicopter_canopy_material.Count == i)
-                break;
-            if (helicopter_canopy_material[i] == null)
-                break;
-
-            Texture canopy_texture = Resources.Load<Texture>(setup_foldername + "Textures/" + helicopter_name + "_Canopy_00" + helicopter_canopy_material_ID + "_" + c);
-            if (canopy_texture != null)
-            {
-                helicopter_canopy_material[i].SetTexture("_MainTex", canopy_texture); // Diffuse 
-
-                if (c == 'A')
-                {
-                    // for EC135 mainrotor cover, that uses the same map, as the main hull -- TODO better
-                    mainrotor_object.Update_Rotor_Material(ref canopy_texture);
-
-                    // for AH56 Cheyenne tailrotor hub, that uses the same map, as the main hull -- TODO better
-                    tailrotor_object.Update_Rotor_Material(ref canopy_texture);
-
-                    // for AH56 Cheyenne propller hub, that uses the same map, as the main hull-- TODO better
-                    propeller_object.Update_Rotor_Material(ref canopy_texture);
-                }
-            }
-
-            Texture canopy_rougness_texture = Resources.Load<Texture>(setup_foldername + "Textures/" + helicopter_name + "_Canopy_Roughness_00" + helicopter_canopy_material_ID + "_" + c);
-            if (canopy_rougness_texture != null)
-                helicopter_canopy_material[i].SetTexture("_SpecGlossMap", canopy_rougness_texture); // Specular/Roughness
-
-            Texture canopy_metallic_texture = Resources.Load<Texture>(setup_foldername + "Textures/" + helicopter_name + "_Canopy_Metallic_00" + helicopter_canopy_material_ID + "_" + c);
-            if (canopy_metallic_texture != null)
-                helicopter_canopy_material[i].SetTexture("_MetallicGlossMap", canopy_metallic_texture); // Metallic
-            else
-            {
-                helicopter_canopy_material[i].SetTexture("_MetallicGlossMap", null); // Metallic
-                //  helicopter_canopy_material[i].SetFloat("_Metallic", .25f);
-            }
-
-            Texture canopy_AO_texture = Resources.Load<Texture>(setup_foldername + "Textures/" + helicopter_name + "_Canopy_AO_00" + helicopter_canopy_material_ID + "_" + c);
-            if (canopy_AO_texture != null)
-                helicopter_canopy_material[i].SetTexture("_OcclusionMap", canopy_AO_texture); // Specular/Roughness
-
-            i++;
-        }
-
-        // load specific heilcopter setup's 3d-objects
-        Destroy(helicopter_setup_instance);
-        helicopter_setup_gameobject = Resources.Load(setup_foldername + "Prefabs/" + helicopter_name + "_setup_00" + helicopter_canopy_material_ID + " Variant", typeof(GameObject)) as GameObject;
-        if (helicopter_setup_gameobject != null)
-        {
-            helicopter_setup_instance = Instantiate(helicopter_setup_gameobject, helicopters_available.transform.Find(helicopter_name).gameObject.transform);
-
-            // search for max 10 missile launch pylons positioning objects
-            list_helicopter_setup_missile_pylon_localposition.Clear();
-            for (int j = 0; j < 10; j++)
-            {
-                Transform tr = helicopter_setup_instance.transform.Find("missile_pylon_00" + j);
-                if (tr != null)
-                    list_helicopter_setup_missile_pylon_localposition.Add(tr.gameObject.GetComponent<Transform>());
-            }
-        }
-
-        // load specific heilcopter setup's doors
-        GameObject temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/Animation_Doors/" + helicopter_name + "_Doors_Animation");
-        if (temp == null)
-        {
-            Destroy(helicopter_setup_doors_animation_instance);
-
-            GameObject helicopter_setup_door_animation_gameobject_temp = Resources.Load(setup_foldername + "Prefabs/" + helicopter_name + "_setup_00" + helicopter_canopy_material_ID + "_Doors_Animation Variant", typeof(GameObject)) as GameObject;
-            if (helicopter_setup_door_animation_gameobject_temp != null)
-            { 
-                helicopter_setup_doors_animation_gameobject = helicopter_setup_door_animation_gameobject_temp;
-
-                helicopter_setup_doors_animation_instance = Instantiate(helicopter_setup_doors_animation_gameobject, helicopters_available.transform.Find(helicopter_name).gameObject.transform);
-
-                animator_doors = helicopter_setup_doors_animation_instance.gameObject.GetComponent<Animator>();
-
-                if (doors_status == Doors_Status_Variants.opened)
-                {
-                    animator_doors.SetTrigger("DoorsStatus");
-                    animator_doors.Play("Doors.Animation_Doors|Doors_Opened", 0, 0.0f); 
-                }
-                else
-                {
-                    animator_doors.ResetTrigger("DoorsStatus");
-                    animator_doors.Play("Doors.Animation_Doors|Doors_Closed", 0, 0.0f);
-                }
-
-                if (doors_status_002 == Doors_Status_Variants.opened)
-                {
-                    animator_doors.SetTrigger("DoorsRearStatus");
-                    animator_doors.Play("DoorsRear.Animation_DoorsRear|Doors_Transition_Opening", 1, 1.000000f); 
-                }
-                else
-                {
-                    animator_doors.ResetTrigger("DoorsRearStatus");
-                    animator_doors.Play("DoorsRear.Animation_DoorsRear|Doors_Closed", 1, 0.0f);
-                }
-            }
-
-        }
-
-        // load specific heilcopter setup's animated left-landing-gears 
-        // setup wheel animation (animator can be owerwritten in Load_Helicopter_Different_Setups()-function, if setup specific gear or skids are available)
-        // ..._Gear_Or_Skid_Animation_Left and ..._Gear_Or_Skid_Animation_Right are used for skids and rotating wheels. Other wheels are added or removed in Load_Helicopter(). If they should become setup specific, then add them here (so far was not necessary)
-        GameObject helicopter_setup_gear_or_skids_left_gameobject_temp = Resources.Load(setup_foldername + "Prefabs/" + helicopter_name + "_setup_00" + helicopter_canopy_material_ID + "_Gear_Or_Skid_Animation_Left Variant", typeof(GameObject)) as GameObject;
-        if (helicopter_setup_gear_or_skids_left_gameobject_temp != null)
-        {
-            Destroy(helicopter_setup_gear_or_skids_left_instance);
-            helicopter_setup_gear_or_skids_left_gameobject = helicopter_setup_gear_or_skids_left_gameobject_temp;
-
-            helicopter_setup_gear_or_skids_left_instance = Instantiate(helicopter_setup_gear_or_skids_left_gameobject, helicopters_available.transform.Find(helicopter_name).gameObject.transform);
-
-            animator_wheels_left = helicopter_setup_gear_or_skids_left_instance.gameObject.GetComponent<Animator>();
-
-            if (System.Array.Exists(animator_wheels_left.parameters, p => p.name == "Wheel_Only_Allowed_Lowered"))
-            {
-                wheels_status = Wheels_Status_Variants.lowered;
-                helicopter_ODE.wheel_status = (Helisimulator.Helicopter_ODE.Wheels_Status_Variants)wheels_status;
-                wheels_status_old = Wheels_Status_Variants.lowered;
-                collision_positions_landing_gear_right_rising_offset_target = 0;
-            }
-
-            if (collision_positions_landing_gear_right_rising_offset_target==0)
-                Reset_Animation_Wheels(Wheels_Status_Variants.lowered);
-            else
-                Reset_Animation_Wheels(Wheels_Status_Variants.raised);
-        }
-
-        // load specific heilcopter setup's animated right-landing-gears 
-        GameObject helicopter_setup_gear_or_skids_right_gameobject_temp = Resources.Load(setup_foldername + "Prefabs/" + helicopter_name + "_setup_00" + helicopter_canopy_material_ID + "_Gear_Or_Skid_Animation_Right Variant", typeof(GameObject)) as GameObject;
-        if (helicopter_setup_gear_or_skids_right_gameobject_temp != null)
-        {
-            Destroy(helicopter_setup_gear_or_skids_right_instance);
-            helicopter_setup_gear_or_skids_right_gameobject = helicopter_setup_gear_or_skids_right_gameobject_temp;
-
-            helicopter_setup_gear_or_skids_right_instance = Instantiate(helicopter_setup_gear_or_skids_right_gameobject, helicopters_available.transform.Find(helicopter_name).gameObject.transform);
-
-            animator_wheels_right = helicopter_setup_gear_or_skids_right_instance.gameObject.GetComponent<Animator>();
-
-            if (System.Array.Exists(animator_wheels_right.parameters, p => p.name == "Wheel_Only_Allowed_Lowered"))
-            {
-                wheels_status = Wheels_Status_Variants.lowered;
-                helicopter_ODE.wheel_status = (Helisimulator.Helicopter_ODE.Wheels_Status_Variants)wheels_status;
-                wheels_status_old = Wheels_Status_Variants.lowered;
-                collision_positions_landing_gear_right_rising_offset_target = 0;
-            }
-
-            if (collision_positions_landing_gear_right_rising_offset_target == 0)
-                Reset_Animation_Wheels(Wheels_Status_Variants.lowered);
-            else
-                Reset_Animation_Wheels(Wheels_Status_Variants.raised);
-        }
-
-        // load specific heilcopter setup's animated center-landing-gears 
-        GameObject helicopter_setup_gear_or_skids_steering_center_gameobject_temp = Resources.Load(setup_foldername + "Prefabs/" + helicopter_name + "_setup_00" + helicopter_canopy_material_ID + "_Gear_Or_Support_Animation_Steering_Center Variant", typeof(GameObject)) as GameObject;
-        if (helicopter_setup_gear_or_skids_steering_center_gameobject_temp != null)
-        {
-            Destroy(helicopter_setup_gear_or_skids_steering_center_instance);
-            helicopter_setup_gear_or_skids_steering_center_gameobject = helicopter_setup_gear_or_skids_steering_center_gameobject_temp;
-
-            helicopter_setup_gear_or_skids_steering_center_instance = Instantiate(helicopter_setup_gear_or_skids_steering_center_gameobject, helicopters_available.transform.Find(helicopter_name).gameObject.transform);
-
-            animator_wheels_steering_center = helicopter_setup_gear_or_skids_steering_center_instance.gameObject.GetComponent<Animator>();
-
-            if (System.Array.Exists(animator_wheels_steering_center.parameters, p => p.name == "Wheel_Only_Allowed_Lowered"))
-            {
-                wheels_status = Wheels_Status_Variants.lowered;
-                helicopter_ODE.wheel_status = (Helisimulator.Helicopter_ODE.Wheels_Status_Variants)wheels_status;
-                wheels_status_old = Wheels_Status_Variants.lowered;
-                collision_positions_landing_gear_right_rising_offset_target = 0;
-            }
-
-            if (collision_positions_landing_gear_right_rising_offset_target == 0)
-                Reset_Animation_Wheels(Wheels_Status_Variants.lowered);
-            else
-                Reset_Animation_Wheels(Wheels_Status_Variants.raised);
-        }
-
-        // load specific heilcopter setup's animated special-animation
-        GameObject helicopter_setup_special_animation_gameobject_temp = Resources.Load(setup_foldername + "Prefabs/" + helicopter_name + "_setup_00" + helicopter_canopy_material_ID + "_Special_Animation Variant", typeof(GameObject)) as GameObject;
-        if (helicopter_setup_special_animation_gameobject_temp != null)
-        {
-            Destroy(helicopter_setup_special_animation_instance);
-            helicopter_setup_special_animation_gameobject = helicopter_setup_special_animation_gameobject_temp;
-
-            helicopter_setup_special_animation_instance = Instantiate(helicopter_setup_special_animation_gameobject, helicopters_available.transform.Find(helicopter_name).gameObject.transform);
-
-            animator_special_animation = helicopter_setup_special_animation_instance.gameObject.GetComponent<Animator>();
-
-            if (doors_status_002 == Doors_Status_Variants.opened) // special animation is also controlled by "doors_status_002"
-            {
-                animator_special_animation.SetTrigger("Status");
-                animator_special_animation.Play("Base Layer.Animation_Special|Opened", -1, 0.0f);
-            }
-            else
-            { 
-                animator_special_animation.ResetTrigger("Status");
-                animator_special_animation.Play("Base Layer.Animation_Special|Closed", -1, 0.0f);
-            }
-        }
-        else
-        {
-            Destroy(helicopter_setup_special_animation_instance);
-            animator_special_animation = null;
-        }
-
-        // load specific helicopters setup's missile
-        helicopter_setup_missile_gameobject = Resources.Load(setup_foldername + "Prefabs/" + helicopter_name + "_setup_00" + helicopter_canopy_material_ID + "_Missile Variant", typeof(GameObject)) as GameObject;
+        Helicopter_Packs_Load_Setup();
 
         u_inputs[5] = 0;
         if (native_parameters != null && (native_parameters.Values.helicopter.booster.booster_exists != 0))
@@ -1881,8 +1583,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
         // get connected controller
         Get_Connected_Controller();
-
-        all_textures = Resources.LoadAll("", typeof(Texture)).Cast<Texture>().ToArray(); // TODO: It is not good to load EVERY texture!!!!
         // ##################################################################################
 
 
@@ -1962,16 +1662,11 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         IO_Save_Parameter(helicopter_ODE.par.transmitter_and_helicopter, folder_saved_parameter_for_transmitter_and_helicopter, "default_parameter.xml", HoverHere.Native.HoverHereXmlKind.Helicopter, native_parameters != null ? new HoverHere.Native.NativeParameterSet() : null, true, true); // save to folder "folder_saved_parameter_for_transmitter_and_helicopter"
         string fullpath_default_full_parameter_xml_file = System.IO.Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, "default_parameter.xml");
 
-        //XmlDocument xmldoc = new XmlDocument();
-
-        // We want to load and prepare several additional pre-setup files for each helicopter. We need the names of additional files. These all are stored (if available) in "text_assets" and are filtered later.
-        UnityEngine.Object[] text_assets = Resources.LoadAll("", typeof(TextAsset));
-
-        // every helicopter comes from its pack: one slot per pack, then the helicopter selected last time
+        // every helicopter comes from its pack: one slot per pack, then the helicopter selected last time; the default parameter files come from the packs
         Helicopter_Packs_Create_Slots();
         active_helicopter_id = Helicopter_Packs_Saved_Index();
         foreach (Transform each_helicopter in helicopters_available.transform)
-            Prepare_Default_Parameter_Files(each_helicopter.name, fullpath_default_full_parameter_xml_file, text_assets, true);
+            Helicopter_Packs_Prepare_Default_Parameter_Files(each_helicopter.name, fullpath_default_full_parameter_xml_file);
         // clean up
         //File.Delete(fullpath_default_full_parameter_xml_file);
         // ##################################################################################
@@ -2442,12 +2137,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
 
-        // load vortex_ring_state particles
-        temp = GameObject.Find("Helicopters_Available/" + helicopter_name + "/VortexRing");
-        if (temp != null) helicopter_vortex_ring_state_particles_gameobject = temp.gameObject; else helicopter_vortex_ring_state_particles_gameobject = null;
-
-
-
 
         // mainrotor mechanics 
         // if calculation method is "simplified" then also no "mainrotor mechanics" calculation is needed
@@ -2524,40 +2213,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         helicopter_object = helicopter_model != null && helicopter_model.childCount > 0 ? helicopter_model.GetChild(0).gameObject : Helicopter_Selected;
         Init_Rotor_Objects(active_helicopter_id);
 
-
-        // list of materials 
-        // (.sharedMaterial changes all this material in all other object instaces which use this material)
-        helicopter_canopy_material.Clear();
-        Transform go_A = helicopter_object.transform.Find("Canopy_A");
-        if (go_A)
-        {
-            helicopter_canopy_material.Add(go_A.gameObject.GetComponent<MeshRenderer>().sharedMaterial);
-            Transform go_B = helicopter_object.transform.Find("Canopy_B");
-            if (go_B)
-            {
-                helicopter_canopy_material.Add(go_B.gameObject.GetComponent<MeshRenderer>().sharedMaterial);
-                Transform go_C = helicopter_object.transform.Find("Canopy_C");
-                if (go_C)
-                {
-                    helicopter_canopy_material.Add(go_C.gameObject.GetComponent<MeshRenderer>().sharedMaterial);
-                    Transform go_D = helicopter_object.transform.Find("Canopy_D");
-                    if (go_D)
-                    {
-                        helicopter_canopy_material.Add(go_D.gameObject.GetComponent<MeshRenderer>().sharedMaterial);
-                        Transform go_E = helicopter_object.transform.Find("Canopy_E");
-                        if (go_E)
-                        {
-                            helicopter_canopy_material.Add(go_E.gameObject.GetComponent<MeshRenderer>().sharedMaterial);
-                            Transform go_F = helicopter_object.transform.Find("Canopy_F");
-                            if (go_F)
-                            {
-                                helicopter_canopy_material.Add(go_F.gameObject.GetComponent<MeshRenderer>().sharedMaterial);
-                            }
-                        }
-                    }
-                }
-            }
-        }
 
         // HelicopterPackSlot always creates the motor source and, with mechanics, the servo sources
         audio_source_motor = Helicopter_Selected.transform.Find("Audio Source Motor").GetComponent<AudioSource>();
@@ -3338,15 +2993,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                             helicopter_canopy_material_ID++;
 
                         int number_of_available_textures = Helicopter_Packs_Setup_Count();
-                        if (number_of_available_textures < 0)
-                        {
-                            number_of_available_textures = 0;
-                            foreach (var t in all_textures)
-                            {
-                                if (t.name.Contains(helicopter_name + "_Canopy_0") && t.name.Substring(t.name.Length - 2).Contains("_A"))
-                                    number_of_available_textures++;
-                            }
-                        }
 
                         // clamp canopy texture number to number of availabe textures for selected helicopter
                         helicopter_canopy_material_ID = (helicopter_canopy_material_ID < 0) ? number_of_available_textures - 1 : (helicopter_canopy_material_ID > number_of_available_textures - 1) ? 0 : helicopter_canopy_material_ID;
@@ -4134,33 +3780,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
 
-            // ##################################################################################
-            // Missile https://roystanross.wordpress.com/beginnertutorialpart9/
-            // ##################################################################################
-            if (helicopter_setup_missile_gameobject != null && (UnityEngine.InputSystem.Keyboard.current.spaceKey.wasPressedThisFrame && !Is_Text_Input_Field_Focused() && !ui_parameter_panel_flag))
-            {
-                list_helicopter_setup_missile_pylon_localposition_current_active++;
-                list_helicopter_setup_missile_pylon_localposition_current_active %= list_helicopter_setup_missile_pylon_localposition.Count();
-
-                Vector3 pylon_localposition = list_helicopter_setup_missile_pylon_localposition[list_helicopter_setup_missile_pylon_localposition_current_active].localPosition;
-                //UnityEngine.Debug.Log(" p : " + Quaternion.Euler(0, 90, 0) * pylon_localposition);
-
-                GameObject go = (GameObject)Instantiate(helicopter_setup_missile_gameobject,
-                    (helicopters_available.transform.TransformPoint(Quaternion.Euler(0, 0, 0) * pylon_localposition)),
-                    Quaternion.LookRotation(helicopters_available.transform.right));
-
-                Rigidbody rb = go.transform.Find("Missile_HOT3").gameObject.GetComponent<Rigidbody>();
-
-                rb.linearVelocity = Helper.ConvertRightHandedToLeftHandedVector(helicopter_ODE.Translational_Velocity_At_Local_Point_Expressed_In_Global_Frame_RightHanded(Helper.ConvertLeftHandedToRightHandedVector(Quaternion.Euler(0, 0, 0) * pylon_localposition)));
-                rb.angularVelocity = Helper.ConvertRightHandedToLeftHandedVector(helicopter_ODE.Rotational_Velocity_Expressed_In_Global_Frame_RightHanded());
-                rb.angularVelocity = new Vector3(-rb.angularVelocity.x, -rb.angularVelocity.y, -rb.angularVelocity.z); // TODO Why??? maybe Lefthanded vs Righthanded velocity     ???
-                //rb.AddRelativeForce(Vector3.right * 5f, ForceMode.Force);
-
-                //Physics.IgnoreCollision(GetComponent<Collider>(), go.GetComponent<Collider>());
-
-                Destroy(go, 6.0f);
-            }
-            // ##################################################################################
 
 
 
@@ -4704,39 +4323,6 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         //    PlayerPrefs.SetInt("first_start_flag", first_start_flag);
         //}
         //// ##################################################################################
-
-
-
-
-        // ##################################################################################
-        // Vortex Ring State
-        // ##################################################################################
-        if(helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.vortex_ring_visualize.val &&
-            helicopter_vortex_ring_state_particles_gameobject != null)
-        { 
-            if(helicopter_ODE.ODEDebug.vortex_ring_state_mr > 0.5)
-            {
-                //helicopter_vortex_ring_state_particles_gameobject.transform.GetChild(0).gameObject;
-               // Transform[] ts = helicopter_vortex_ring_state_particles_gameobject.transform.GetComponentsInChildren<Transform>();
-                foreach (Transform t in helicopter_vortex_ring_state_particles_gameobject.transform)
-                {
-                    ParticleSystem ps = t.GetComponent<ParticleSystem>();
-                    if (!ps.isPlaying)
-                        ps.Play();
-                }
-            }
-            if (helicopter_ODE.ODEDebug.vortex_ring_state_mr < 0.1)
-            {
-                //Transform[] ts = helicopter_vortex_ring_state_particles_gameobject.transform.GetComponentsInChildren<Transform>();
-                foreach (Transform t in helicopter_vortex_ring_state_particles_gameobject.transform)
-                {
-                    ParticleSystem ps = t.GetComponent<ParticleSystem>();
-                    if (ps.isPlaying)
-                        ps.Stop();
-                }
-            }
-        }
-        // ##################################################################################
 
 
 

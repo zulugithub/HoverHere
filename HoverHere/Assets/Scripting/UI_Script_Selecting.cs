@@ -236,15 +236,12 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
                 // only show helicopter in list, which are marked as favourit when filter toggle "ui_toggle_show_only_favourites.isOn == true" is active
                 if (!(ui_selection.ui_toggle_show_only_favourites.isOn == true && (PlayerPrefs.GetInt("SavedSetting____" + selection_name + "____is_helicopter_favourite", 0) == 0 ? false : true) == false ) )
                 {
-                    // information and preview from the helicopter's pack (manifest), else from the scene model's Resources
+                    // information and preview from the helicopter's pack (manifest)
                     packs.TryGetValue(selection_name, out string pack_folder);
                     if (!Helicopter_Packs_Selection_Info(selection_name, pack_folder, out helicopter_selection_content, out Texture2D preview))
                     {
                         helicopter_selection_content = new stru_selection_content();
-                        TextAsset txtAsset = (TextAsset)Resources.Load(each_helicopter.name + "_information_file", typeof(TextAsset));
-                        if (txtAsset != null)
-                             helicopter_selection_content = Common.Helper.IO_XML_Deserialize<stru_selection_content>(txtAsset);
-                        preview = (Texture2D)Resources.Load(selection_name + "_preview_image", typeof(Texture2D));
+                        preview = null;
                     }
 
                     //Common.Helper.IO_XML_Serialize(txtAsset,"c:/Temp/test1.txt");

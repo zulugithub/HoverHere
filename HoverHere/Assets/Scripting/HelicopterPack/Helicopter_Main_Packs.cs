@@ -354,24 +354,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
-    // setups of a pack (T key): the objects of the selected setup are shown; false for a scene model
+    // setups of the pack (T key): the objects of the selected setup are shown
     // ##################################################################################
-    bool Helicopter_Packs_Load_Setup()
+    void Helicopter_Packs_Load_Setup()
     {
         HelicopterPackSlot slot = Active_Helicopter_Pack();
         if (slot == null)
-            return false;
-
-        // setup prefabs of an earlier load of the scene model
-        if (helicopter_setup_instance != null) Destroy(helicopter_setup_instance);
-        if (helicopter_setup_doors_animation_instance != null) { Destroy(helicopter_setup_doors_animation_instance); animator_doors = null; }
-        if (helicopter_setup_gear_or_skids_left_instance != null) { Destroy(helicopter_setup_gear_or_skids_left_instance); animator_wheels_left = null; }
-        if (helicopter_setup_gear_or_skids_right_instance != null) { Destroy(helicopter_setup_gear_or_skids_right_instance); animator_wheels_right = null; }
-        if (helicopter_setup_gear_or_skids_steering_center_instance != null) { Destroy(helicopter_setup_gear_or_skids_steering_center_instance); animator_wheels_steering_center = null; }
-        if (helicopter_setup_special_animation_instance != null) Destroy(helicopter_setup_special_animation_instance);
-        animator_special_animation = null;
-        helicopter_setup_missile_gameobject = null;
-        list_helicopter_setup_missile_pylon_localposition.Clear();
+            return;
 
         List<PackSetup> setups = slot.Pack.Manifest.setups;
         PackSetup setup = null;
@@ -383,10 +372,9 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         // a new setup appears together with its textures and then binds its channels; meanwhile the shown setup keeps its channels
         slot.Apply_Setup(setup, () => Helicopter_Packs_Bind_Animators(slot));
         Helicopter_Packs_Bind_Animators(slot);
-        return true;
     }
 
-    // the channels of the shown setup take the place of the scene model's Animators and get the current state of gear, doors and speed brake
+    // the channels of the shown setup are the helicopter's Animators and get the current state of gear, doors and speed brake
     void Helicopter_Packs_Bind_Animators(HelicopterPackSlot slot)
     {
         animator_wheels_left = slot.Animator("gear_left");
@@ -419,7 +407,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         }
     }
 
-    /// <summary>Number of setups of the selected pack, -1 for a scene model.</summary>
+    /// <summary>Number of setups of the selected pack, -1 without a selected pack.</summary>
     int Helicopter_Packs_Setup_Count()
     {
         HelicopterPackSlot slot = Active_Helicopter_Pack();
@@ -432,20 +420,21 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
     // ##################################################################################
     // parameters of a pack (HELICOPTER_PACK_SPEC.md chapter 7): schema defaults -> the pack's default parameter file -> the selected set of
     // the user -> <Name>_geometry_parameter.xml. The default parameter files in folder_saved_parameter_for_transmitter_and_helicopter are made
-    // from the pack's files (same names as from Resources); the geometry of the pack overrides every loaded set while the pack is shown.
+    // from the pack's files; the geometry of the pack overrides every loaded set while the pack is shown.
     // ##################################################################################
     /// <summary>
     /// The default parameter files of a helicopter from its pack: the manifest's default file merged over the full default_parameter.xml gives
     /// &lt;Name&gt;_default_parameter.xml, every other parameter file merged over that one &lt;file name with _parameter_file -&gt;
-    /// _default_parameter, without extension&gt; as the additional Resources files. False: no pack or no usable file (Resources are used).
+    /// _default_parameter, without extension&gt;. Without hoverhere.dll the full default file has no physics values: existing files are kept.
     /// </summary>
-    bool Helicopter_Packs_Prepare_Default_Parameter_Files(string helicopter, string fullpath_default_full_parameter_xml_file)
+    void Helicopter_Packs_Prepare_Default_Parameter_Files(string helicopter, string fullpath_default_full_parameter_xml_file)
     {
-        if (native_parameters == null)
-            return false; // without hoverhere.dll the merged files would lack the physics values
         string folder = HelicopterPackLocator.Find_Pack_Folder(helicopter);
         if (folder == null)
-            return false;
+        {
+            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": no pack folder, its default parameter files are not prepared");
+            return;
+        }
         HelicopterPackManifest manifest;
         try
         {
@@ -453,27 +442,31 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         }
         catch (System.Exception e)
         {
-            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the parameter files of the pack cannot be used, the scene model's are: " + e.Message);
-            return false;
+            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the parameter files of the pack cannot be used: " + e.Message);
+            return;
         }
 
         string default_file = manifest.Default_Parameter_File();
         string fullpath_full_parameter_xml_file = Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, helicopter + "_default_parameter.xml");
-        if (string.IsNullOrEmpty(default_file) ||
-            !Helper.XmlMerging.TryMergeXmlFiles(Path.Combine(folder, default_file), fullpath_default_full_parameter_xml_file, fullpath_full_parameter_xml_file))
+        if (native_parameters != null || !File.Exists(fullpath_full_parameter_xml_file))
         {
-            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the default parameter file " + default_file + " of the pack cannot be read, the scene model's is used");
-            return false;
+            if (string.IsNullOrEmpty(default_file) ||
+                !Helper.XmlMerging.TryMergeXmlFiles(Path.Combine(folder, default_file), fullpath_default_full_parameter_xml_file, fullpath_full_parameter_xml_file))
+            {
+                UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the default parameter file " + default_file + " of the pack cannot be read");
+                return;
+            }
         }
         foreach (PackParameterFile file in manifest.parameter_files)
         {
             if (file.file == default_file || string.IsNullOrEmpty(file.file))
                 continue;
             string target = Path.Combine(folder_saved_parameter_for_transmitter_and_helicopter, Path.GetFileNameWithoutExtension(file.file).Replace("_parameter_file", "_default_parameter"));
+            if (native_parameters == null && File.Exists(target))
+                continue;
             if (!Helper.XmlMerging.TryMergeXmlFiles(Path.Combine(folder, file.file), fullpath_full_parameter_xml_file, target))
                 UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the parameter file " + file.file + " of the pack cannot be read");
         }
-        return true;
     }
 
     // called after a helicopter parameter set is loaded: the geometry of the shown pack wins over the set (also over a saved set of the user)
@@ -506,7 +499,8 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
 
     // ##################################################################################
-    // mechanics files: from the pack of the selected helicopter, else from Resources (null if there is none)
+    // mechanics files: from the pack of the selected helicopter (null if it has none: the physics then uses no kinematics file and
+    // Helicopter_*rotor_Mechanics use the default kinematics Resources/HelicopterPack/Default_*_mechanics, i.e. of the LOGO 600 SE V3)
     // ##################################################################################
     string Helicopter_Packs_Mechanics_File(string role)
     {
@@ -514,13 +508,10 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         return slot != null ? slot.Mechanics_File(role) : null;
     }
 
-    string Helicopter_Mechanics_Xml(string role, string resource_name)
+    string Helicopter_Mechanics_Xml(string role)
     {
         string file = Helicopter_Packs_Mechanics_File(role);
-        if (file != null)
-            return File.ReadAllText(file);
-        TextAsset text = (TextAsset)Resources.Load(resource_name, typeof(TextAsset));
-        return text != null ? text.text : null;
+        return file != null ? File.ReadAllText(file) : null;
     }
     // ##################################################################################
 
@@ -528,8 +519,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
 
     // ##################################################################################
     // helicopter selection (UI_Script_Selecting): name, author, date, version, info, links and preview image come from the helicopter's pack
-    // whatever the switch, so the list needs no Resources files of a scene model. Cached per manifest file and its write time; the old
-    // preview texture is destroyed when the pack has changed.
+    // (no Resources files). Cached per manifest file and its write time; the old preview texture is destroyed when the pack has changed.
     // ##################################################################################
     sealed class Helicopter_Pack_Selection_Info
     {
@@ -564,7 +554,7 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         }
         catch (System.Exception e)
         {
-            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the selection shows the scene model's information, the manifest cannot be read: " + e.Message);
+            UnityEngine.Debug.LogWarning("[HelicopterPack] " + helicopter + ": the selection shows no information, the manifest cannot be read: " + e.Message);
             return false;
         }
         string Text(string value, string fallback)

@@ -7,7 +7,7 @@ namespace HoverHere.HelicopterPack
     // ##################################################################################
     // Where packs are: built-in packs in StreamingAssets/Helicopters/<id>/, downloaded packs in <persistentDataPath>/Helicopters/<id>/
     // (HELICOPTER_PACK_SPEC.md, chapter 3). A downloaded pack wins over the built-in one (it may be newer). The helicopter selection lists the
-    // information and preview of the packs (Enumerate_Packs), the scene model's Resources only for helicopters without a pack.
+    // information and preview of the packs (Enumerate_Packs).
     // ##################################################################################
     public static class HelicopterPackLocator
     {

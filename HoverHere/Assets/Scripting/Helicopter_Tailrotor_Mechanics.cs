@@ -108,21 +108,20 @@ namespace Helicopter_Tailrotor_Mechanics
         }*/
 
 
-        // mechanics_xml_path: kinematics file of a helicopter pack (null: Resources)
+        // mechanics_xml_path: kinematics file of the helicopter's pack (null: the default kinematics of the LOGO 600 SE V3)
         public void Initialize(string helicopter_name, string rotor_name, Transform transform, string mechanics_xml_path = null)
         {
             tailrotor_mechanics = new stru_tailrotor_mechanics();
 
             // load parameter, that are exported from blender
-            TextAsset txtAsset = mechanics_xml_path == null ? (TextAsset)Resources.Load(helicopter_name + "_tailrotor_mechanics", typeof(TextAsset)) : null;
-            // if this helicopter do not have a rotor-mechanics.xml file use the LOGO600SE-V3 as default mechanics.
-            if (txtAsset == null && mechanics_xml_path == null)
-                txtAsset = (TextAsset)Resources.Load("Logo600SE_V3_tailrotor_mechanics", typeof(TextAsset));
-            // get data
             if (mechanics_xml_path != null)
                 tailrotor_mechanics = Helper.IO_XML_Deserialize<stru_tailrotor_mechanics>(mechanics_xml_path);
-            else if (txtAsset != null)
-                tailrotor_mechanics = Helper.IO_XML_Deserialize<stru_tailrotor_mechanics>(txtAsset);
+            else
+            {
+                TextAsset txtAsset = (TextAsset)Resources.Load("HelicopterPack/Default_tailrotor_mechanics", typeof(TextAsset));
+                if (txtAsset != null)
+                    tailrotor_mechanics = Helper.IO_XML_Deserialize<stru_tailrotor_mechanics>(txtAsset);
+            }
 
             //Helper.IO_XML_Serialize(tailrotor_mechanics, "test.xml", true);
 

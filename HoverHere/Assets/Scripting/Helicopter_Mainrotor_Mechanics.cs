@@ -115,21 +115,20 @@ namespace Helicopter_Mainrotor_Mechanics
         }*/
 
 
-        // mechanics_xml_path: kinematics file of a helicopter pack (null: Resources)
+        // mechanics_xml_path: kinematics file of the helicopter's pack (null: the default kinematics of the LOGO 600 SE V3)
         public void Initialize(string helicopter_name, string rotor_name, Transform transform, string mechanics_xml_path = null)
         {
             mainrotor_mechanics = new stru_mainrotor_mechanics();
 
             // load parameter, that are exported from blender
-            TextAsset txtAsset = mechanics_xml_path == null ? (TextAsset)Resources.Load(helicopter_name + "_mainrotor_mechanics", typeof(TextAsset)) : null;
-            // if this helicopter do not have a rotor-mechanics.xml file use the LOGO600SE-V3 as default mechanics.
-            if (txtAsset == null && mechanics_xml_path == null)
-                txtAsset = (TextAsset)Resources.Load("Logo600SE_V3_mainrotor_mechanics", typeof(TextAsset));
-            // get data
             if (mechanics_xml_path != null)
                 mainrotor_mechanics = Helper.IO_XML_Deserialize<stru_mainrotor_mechanics>(mechanics_xml_path);
-            else if (txtAsset != null)
-                mainrotor_mechanics = Helper.IO_XML_Deserialize<stru_mainrotor_mechanics>(txtAsset);
+            else
+            {
+                TextAsset txtAsset = (TextAsset)Resources.Load("HelicopterPack/Default_mainrotor_mechanics", typeof(TextAsset));
+                if (txtAsset != null)
+                    mainrotor_mechanics = Helper.IO_XML_Deserialize<stru_mainrotor_mechanics>(txtAsset);
+            }
 
 
             // if 3D mechanics-geometry is available, then get the parts

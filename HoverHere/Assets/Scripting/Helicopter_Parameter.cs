@@ -1232,7 +1232,6 @@ namespace Parameter
         public stru_float landing_gear_or_skids_deflection_stiffness { get; set; } // [-] 
         public stru_float debug_force_arrow_scale { get; set; } // [m/N] 
         public stru_float debug_torque_arrow_scale { get; set; } // [m/N] 
-        public stru_bool vortex_ring_visualize { get; set; } // [-] 
 
         public stru_visual_effects()
         {
@@ -1244,7 +1243,6 @@ namespace Parameter
             landing_gear_or_skids_deflection_stiffness = new stru_float();
             debug_force_arrow_scale = new stru_float();
             debug_torque_arrow_scale = new stru_float();
-            vortex_ring_visualize = new stru_bool();
 
             mainrotor_idle_deformation.val = 2.0f;
             mainrotor_idle_deformation.max = 0.00f;
@@ -1288,10 +1286,6 @@ namespace Parameter
             debug_torque_arrow_scale.comment = "";
             debug_torque_arrow_scale.unit = "N/m";
 
-            vortex_ring_visualize.val = false;
-            vortex_ring_visualize.hint = "Show vortex ring as particle cloud around main rotor. (Sikorsky S61 only so far)";
-            vortex_ring_visualize.comment = "";
-            vortex_ring_visualize.unit = "-";
           
         }
     }
