@@ -492,6 +492,10 @@ namespace Helisimulator
                 x[35] = o->rotor_disc_rate_x;
                 x[36] = o->rotor_disc_rate_z;
 
+                ode.thrust_mr_for_rotordisc_conical_deformation = (float)o->mainrotor.thrust;
+                ode.thrust_tr_for_rotordisc_conical_deformation = (float)o->tailrotor.thrust;
+                ode.thrust_pr_for_rotordisc_conical_deformation = (float)o->propeller.thrust;
+
                 ode.I_mo = o->audio.motor_current;
                 ode.sound_volume_motor = (float)o->audio.motor_load;
                 ode.sound_volume_mainrotor = (float)o->audio.mainrotor_noise;

@@ -1226,6 +1226,10 @@ namespace Parameter
     {
         public stru_float mainrotor_idle_deformation { get; set; } // [rad] 
         public stru_float mainrotor_running_deformation { get; set; } // [rad] 
+        public stru_float tailrotor_idle_deformation { get; set; } // [deg] 
+        public stru_float tailrotor_running_deformation { get; set; } // [deg/N] 
+        public stru_float propeller_idle_deformation { get; set; } // [deg] 
+        public stru_float propeller_running_deformation { get; set; } // [deg/N] 
         public stru_rotor_blur mainrotor_blur { get; set; }
         public stru_rotor_blur tailrotor_blur { get; set; }
         public stru_rotor_blur propeller_blur { get; set; }
@@ -1237,6 +1241,10 @@ namespace Parameter
         {
             mainrotor_idle_deformation = new stru_float();
             mainrotor_running_deformation = new stru_float();
+            tailrotor_idle_deformation = new stru_float();
+            tailrotor_running_deformation = new stru_float();
+            propeller_idle_deformation = new stru_float();
+            propeller_running_deformation = new stru_float();
             mainrotor_blur = new stru_rotor_blur();
             tailrotor_blur = new stru_rotor_blur();
             propeller_blur = new stru_rotor_blur();
@@ -1245,18 +1253,47 @@ namespace Parameter
             debug_torque_arrow_scale = new stru_float();
 
             mainrotor_idle_deformation.val = 2.0f;
-            mainrotor_idle_deformation.max = 0.00f;
-            mainrotor_idle_deformation.min = 10.0f;
+            mainrotor_idle_deformation.max = 10.0f;
+            mainrotor_idle_deformation.min = 0.00f;
             mainrotor_idle_deformation.hint = "Mainrotor deformation during ideling due to gravity.";
             mainrotor_idle_deformation.comment = "";
             mainrotor_idle_deformation.unit = "deg";
 
             mainrotor_running_deformation.val = 0.02f;
-            mainrotor_running_deformation.max = 0.00f;
-            mainrotor_running_deformation.min = 10.0f;
+            mainrotor_running_deformation.max = 10.0f;
+            mainrotor_running_deformation.min = 0.00f;
             mainrotor_running_deformation.hint = "Mainrotor deformation due to lifting force.";
             mainrotor_running_deformation.comment = "";
             mainrotor_running_deformation.unit = "deg/N";
+
+            // 0: no deformation. Gravity cones a rotor only if its shaft is vertical (tail rotor of a tandem helicopter)
+            tailrotor_idle_deformation.val = 0.0f;
+            tailrotor_idle_deformation.max = 10.0f;
+            tailrotor_idle_deformation.min = 0.00f;
+            tailrotor_idle_deformation.hint = "Tailrotor deformation during ideling due to gravity (vertical shaft, i.e. tandem).";
+            tailrotor_idle_deformation.comment = "";
+            tailrotor_idle_deformation.unit = "deg";
+
+            tailrotor_running_deformation.val = 0.0f;
+            tailrotor_running_deformation.max = 10.0f;
+            tailrotor_running_deformation.min = 0.00f;
+            tailrotor_running_deformation.hint = "Tailrotor deformation due to thrust.";
+            tailrotor_running_deformation.comment = "";
+            tailrotor_running_deformation.unit = "deg/N";
+
+            propeller_idle_deformation.val = 0.0f;
+            propeller_idle_deformation.max = 10.0f;
+            propeller_idle_deformation.min = 0.00f;
+            propeller_idle_deformation.hint = "Propeller deformation during ideling due to gravity (vertical shaft).";
+            propeller_idle_deformation.comment = "";
+            propeller_idle_deformation.unit = "deg";
+
+            propeller_running_deformation.val = 0.0f;
+            propeller_running_deformation.max = 10.0f;
+            propeller_running_deformation.min = 0.00f;
+            propeller_running_deformation.hint = "Propeller deformation due to thrust.";
+            propeller_running_deformation.comment = "";
+            propeller_running_deformation.unit = "deg/N";
 
             // Logo600SE_V3 tail rotor
             tailrotor_blur.blade_transparency.val = 0.992f;

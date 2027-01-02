@@ -681,27 +681,28 @@ namespace Rotor
                 // ##################################################################################
                 float cone_angle;
                 const float deformation_velocity = 150; // [rpm] below this rotational velocity deformation (due to gravity and missing centrifugal force) will increase
+                stru_visual_effects deformation = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects;
+                (float idle_deformation, float running_deformation, float thrust) = rotor_type switch
+                {
+                    0 => (deformation.mainrotor_idle_deformation.val, deformation.mainrotor_running_deformation.val, helicopter_ODE.thrust_mr_for_rotordisc_conical_deformation),
+                    1 => (deformation.tailrotor_idle_deformation.val, deformation.tailrotor_running_deformation.val, helicopter_ODE.thrust_tr_for_rotordisc_conical_deformation),
+                    _ => (deformation.propeller_idle_deformation.val, deformation.propeller_running_deformation.val, helicopter_ODE.thrust_pr_for_rotordisc_conical_deformation),
+                };
                 if (Mathf.Abs(omega) * Helper.RadPerSec_to_Rpm > deformation_velocity)
                 {
-                    // rotorblades elastic deformation at low rpm speed
-                    cone_angle = helicopter_ODE.thrust_mr_for_rotordisc_conical_deformation * helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.mainrotor_running_deformation.val * Mathf.Deg2Rad; // [rad]
+                    // rotorblades elastic deformation due to rotor load/thrust 
+                    cone_angle = thrust * running_deformation * Mathf.Deg2Rad; // [rad]
                 }
                 else
                 {
                     if (Mathf.Abs(omega) < 0.1f)
                         omega = 0;
 
-                    // rotorblades elastic deformation due to rotor load/thrust 
-                    float deformation_rad = helicopter_ODE.par.transmitter_and_helicopter.helicopter.visual_effects.mainrotor_idle_deformation.val * Mathf.Deg2Rad; // 
+                    // rotorblades elastic deformation at low rpm speed
+                    float deformation_rad = idle_deformation * Mathf.Deg2Rad; // 
                     // y = ( ( y2 -  y1    ) / ( x2  - x1 ) ) * ( x - x1 ) + y1
                     // y = ( ( 0  -  angle ) / ( rpm -  0 ) ) * ( x -  0 ) + angle 
                     cone_angle = -((-deformation_rad / deformation_velocity) * (Mathf.Abs(omega) * Helper.RadPerSec_to_Rpm) + deformation_rad); // [rad] 
-                }
-
-                // tailrotor should not have cone angle (only in tandem rotor config)
-                if ((rotor_type>0) && (helicopter_ODE.native_parameters.Values.helicopter.rotor_systems_configuration==0))
-                {
-                    cone_angle = 0; 
                 }
 
                 Update_Rotor_Blur_Controller(rotor_disk_complexity, rotor_type, helicopter_ODE, par_rotor, omega, Omega, flapping_a_s_LH, flapping_b_s_LH, cone_angle);

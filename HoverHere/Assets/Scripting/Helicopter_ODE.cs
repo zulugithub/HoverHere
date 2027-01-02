@@ -254,7 +254,10 @@ namespace Helisimulator
 
 
         public ODEDebugClass ODEDebug = new ODEDebugClass();
+        // rotor thrust along the own shaft, for the cone angle of the rotor animation
         public float thrust_mr_for_rotordisc_conical_deformation; // [N]  
+        public float thrust_tr_for_rotordisc_conical_deformation; // [N]  
+        public float thrust_pr_for_rotordisc_conical_deformation; // [N]  
         public float sound_volume_motor; // [-] 
         public float sound_volume_mainrotor; // [-] mainrotor
         public float sound_volume_tailrotor; // [-] tailrotor

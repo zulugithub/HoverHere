@@ -589,6 +589,10 @@ separated by spaces:
   template, because it sizes the buffers once at start. Blender only
   provides the blur geometry (`Rotor_Blade`, `Rotor_Blade_Bound`, `Rotor_Hub`, `Rotor_Hub_Bound` below `Empty_*_Blur`)
   and the low-rpm objects (tag collection `<ROTOR>_BLUR_LOW_RPM_OBJECTS_LIST`, chapter 5.1).
+- Rotor cone animation is no physics either: `visual_effects/<rotor>_idle_deformation` [deg] and
+  `<rotor>_running_deformation` [deg/N] for `mainrotor`, `tailrotor` and `propeller`. Above 150 rpm the cone angle is the
+  rotor's thrust along its shaft times the running value; below, it goes from the negative idle value at 0 rpm to 0.
+  Main rotor defaults: 2 and 0.02; tail rotor and propeller: 0. Tandem helicopters have to set the tail rotor values.
 - 3D sound settings are no physics either: `audio_sources/motor`, `mainrotor`, `tailrotor`, `propeller`, `servo`
   (min/max distance, spatial blend, spread) in `Helicopter_Parameter.cs`, defaults = the Logo600SE_V3 scene values,
   stored in `<Name>_parameter_file.xml` and tunable in the in-game menu. They are applied to the audio sources of a pack
