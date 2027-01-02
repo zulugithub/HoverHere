@@ -300,9 +300,12 @@ ClassicRotorOutputs classic_rotor_evaluate(const ClassicRotorConfig& cfg, const 
         }
         const Vec3 omega_R = A_RL * in.body.omega_L;
         out.flapping_tau = tau;
-        out.dflapping[flap::a_s] = -omega_R.a[2] - (1 / tau) * in.flapping[flap::a_s] + cfg.hub.A_b_s * in.flapping[flap::b_s] +
+        // The cross coupling is a gyroscopic precession: opposite signs in both equations, mirrored with the sense of
+        // rotation. With equal signs the disc diverges as soon as 1/tau < sqrt(A_b_s * B_a_s), i.e. at low rotor speed.
+        const Real rotation_sign = in.omega_shaft < 0 ? Real{-1} : Real{1};
+        out.dflapping[flap::a_s] = -omega_R.a[2] - (1 / tau) * in.flapping[flap::a_s] + rotation_sign * cfg.hub.A_b_s * in.flapping[flap::b_s] +
                                    (1 / tau) * in.control.Theta_cyc_a_s + cfg.hub.A_a_r * v_hub_R.a[0];
-        out.dflapping[flap::b_s] = -omega_R.a[0] + cfg.hub.B_a_s * in.flapping[flap::a_s] - (1 / tau) * in.flapping[flap::b_s] +
+        out.dflapping[flap::b_s] = -omega_R.a[0] - rotation_sign * cfg.hub.B_a_s * in.flapping[flap::a_s] - (1 / tau) * in.flapping[flap::b_s] +
                                    (1 / tau) * in.control.Theta_cyc_b_s - cfg.hub.B_a_r * v_hub_R.a[2];
         // for low rotor speeds the effect of flapping is reduced
         const Real reduce = smooth_step(std::abs(in.omega_shaft), cfg.omega_reference * cfg.hub.low_rpm_flapping_fade_lower, 0, cfg.omega_reference * cfg.hub.low_rpm_flapping_fade_upper, 1);

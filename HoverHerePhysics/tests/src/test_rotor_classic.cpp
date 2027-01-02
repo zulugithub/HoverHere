@@ -332,6 +332,39 @@ TEST_CASE("a body rotation drags the flapping angles along and forward flight ti
     CHECK(forward.hub_speed == doctest::Approx(15));
 }
 
+TEST_CASE("the cross coupled flapping settles at low rotor speed and follows the sense of rotation")
+{
+    const ClassicRotorConfig cfg = main_rotor_config();
+    const ClassicRotorFilterState state{};
+    for (const Real sense : {Real{1}, Real{-1}}) {
+        CAPTURE(sense);
+        ClassicRotorInputs in = hover_inputs(cfg, 4 * kDeg);
+        in.omega_shaft = sense * 0.2 * cfg.omega_reference;  // above the low speed fade, where the coupling outweighs the damping
+        CHECK(1 / classic_rotor_evaluate(cfg, state, in).flapping_tau < std::min(cfg.hub.A_b_s, cfg.hub.B_a_s));
+
+        // gyroscopic precession: each angle drives the other one with opposite signs, mirrored for the other sense of rotation
+        in.flapping = {0, 0.1};
+        CHECK(sense * classic_rotor_evaluate(cfg, state, in).dflapping[flap::a_s] > 0);
+        in.flapping = {0.1, 0};
+        CHECK(sense * classic_rotor_evaluate(cfg, state, in).dflapping[flap::b_s] < 0);
+
+        const auto f = [&](const Real, const FlappingState& s) {
+            ClassicRotorInputs stage = in;
+            stage.flapping = s;
+            return classic_rotor_evaluate(cfg, state, stage).dflapping;
+        };
+        for (const FlappingState start : {FlappingState{0.05, 0.05}, FlappingState{0.05, -0.05}}) {
+            FlappingState x = start;
+            const Real dt = 0.001;
+            for (int i = 0; i < 5000; ++i) {
+                x = num::rk4_step(f, i * dt, x, dt);
+            }
+            CHECK(std::abs(x[flap::a_s]) < 0.001);
+            CHECK(std::abs(x[flap::b_s]) < 0.001);
+        }
+    }
+}
+
 TEST_CASE("the flapping stays fully effective at 50 % of the nominal speed and fades out only near standstill")
 {
     ClassicRotorConfig cfg = main_rotor_config();
