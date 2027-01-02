@@ -467,7 +467,9 @@ systems use the scaling mode *Hierarchy*. An unknown name or `hh_fx` on another 
 missing prefab a loader warning.
 
 - `heatwave` (since 2026-12-21): the heat distortion behind the exhaust of the scene models (particle system with
-  `Heat_Distortion.mat`, which distorts the camera's opaque texture). Screen-space effects are wrong in stereo, so
+  `Heat_Distortion.mat`, which distorts the camera's opaque texture). That texture holds no transparent objects, so the
+  shader draws before all other transparents (render queue `Transparent-100`, renderer sorting order 0); otherwise it
+  would erase the rotor blur behind it. Screen-space effects are wrong in stereo, so
   `HelicopterPackEffect` hides their renderers while XR is on, as `Helicopter_Main` does with the scene models'
   particle systems. OH-6: `FX_Heatwave` (size 0.3 × 1.0 × 0.6 m: side, flow, up).
 - `afterburner` (since 2026-12-31): `Booster/Afterburner_Left` of the Bell222 scene model (additive flame particles,

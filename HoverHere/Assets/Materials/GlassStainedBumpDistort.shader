@@ -9,7 +9,8 @@ Shader "Custom/GlassStainedBumpDistort"
 
 	SubShader
 	{
-		Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" "RenderType" = "Transparent" }
+		// Before all other transparents: the opaque texture does not contain them, drawn later this would erase them (rotor blur)
+		Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent-100" "RenderType" = "Transparent" }
 		ZWrite Off
 		Blend SrcAlpha OneMinusSrcAlpha
 
@@ -83,7 +84,8 @@ Shader "Custom/GlassStainedBumpDistort"
 
 				screenUV += distortion * strength * _CameraOpaqueTexture_TexelSize.xy;
 
-				return half4(SampleSceneColor(screenUV), 1.0);
+				// the mask fades the quad out, so its edges don't show the downsampled opaque texture
+				return half4(SampleSceneColor(screenUV), alpha);
 			}
 			ENDHLSL
 		}
