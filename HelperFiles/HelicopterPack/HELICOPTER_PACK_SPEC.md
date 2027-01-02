@@ -291,7 +291,8 @@ the other side.
   with its textures: until they are loaded the previous setup stays visible as it is (objects, channels, textures),
   then textures, objects and channels change in one frame and the animators are bound to the new channels; a quicker
   `T` press drops the older request. The first setup after a load is shown at once (before it, all setups of the GLB
-  are visible), its textures follow a few frames later. KTX2 files keep the glTF orientation (top
+  are visible) and together with its textures: the stored setup's files are read while the pack loads, before the
+  helicopter appears (`HelicopterPackSlot.Load_Setup_Textures_Async`). KTX2 files keep the glTF orientation (top
   row first), which glTFast shows through a flipped texture transform of the material: setup files and GLB images must
   be of the same kind (a mix is reported once, the texture would be upside down). A slot
   without a file in the selected setup shows the embedded texture again; a slot without a material in the pack is
@@ -735,7 +736,7 @@ mechanics exporters `io_export_helicopter_rotor_mechanics` are still there for r
   in `StreamingAssets` are not imported (`DefaultImporter`).
 - Selection (since step 6; until then a switch `simulation/gameplay/helicopter_packs` chose between scene model and
   pack): when a helicopter is selected, its pack is loaded asynchronously into its empty slot (nothing is shown
-  meanwhile and the simulation is paused; one pack loads at a time, a helicopter selected meanwhile is loaded
+  meanwhile - the GLB stays inactive until the stored setup's textures are read - and the simulation is paused; one pack loads at a time, a helicopter selected meanwhile is loaded
   afterwards), the compatibility hierarchy (5.2) is built and the helicopter is loaded again, the same sequence as the
   helicopter selection (`H` key). A pack that cannot be loaded or applied is reported and marked as failed; the default
   helicopter (Logo600SE_V3), else the next usable one, is loaded instead. Only the selected helicopter keeps its pack:

@@ -271,6 +271,7 @@ namespace HoverHere.HelicopterPack
                 }
 
                 root = new GameObject(manifest.id);
+                root.SetActive(false); // all setups at once at the origin: not to be seen while the scene and the sounds load
                 root.transform.SetParent(parent, false);
                 Transform model = new GameObject("Pack_Model").transform;
                 model.SetParent(root.transform, false);
@@ -285,6 +286,7 @@ namespace HoverHere.HelicopterPack
 
                 Dictionary<string, AudioClip> audio_clips = await Load_Audio_Async(pack_folder, cancellation_token);
                 times.audio_seconds = stopwatch.Elapsed.TotalSeconds - times.gltf_seconds - times.scene_seconds;
+                root.SetActive(true);
                 return new LoadedHelicopterPack(manifest, pack_folder, root, model, gltf, audio_clips) { Load_Times = times };
             }
             catch

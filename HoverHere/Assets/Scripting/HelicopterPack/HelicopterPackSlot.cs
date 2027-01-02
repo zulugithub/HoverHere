@@ -88,9 +88,9 @@ namespace HoverHere.HelicopterPack
         // ##################################################################################
         // build the compatibility hierarchy in the slot
         // ##################################################################################
-        public static HelicopterPackSlot Apply(LoadedHelicopterPack pack, Transform slot, HelicopterPackRestPoses rest)
+        public static HelicopterPackSlot Apply(LoadedHelicopterPack pack, Transform slot, HelicopterPackRestPoses rest, SetupTextures preloaded = null)
         {
-            var result = new HelicopterPackSlot(pack, slot);
+            var result = new HelicopterPackSlot(pack, slot) { preloaded = preloaded };
             try
             {
                 result.Build(rest);
@@ -119,7 +119,7 @@ namespace HoverHere.HelicopterPack
             holder.gameObject.SetActive(false);
 
             // before the blur controllers put their own material copies on the low-rpm objects
-            canopy_materials = Find_Canopy_Materials();
+            canopy_materials = Find_Canopy_Materials(Pack);
 
             // animation channels: their roots move into channel nodes while the glTF hierarchy is untouched (the clip paths start there)
             var channel_nodes = Prepare_Channels();
@@ -879,16 +879,82 @@ namespace HoverHere.HelicopterPack
         private readonly Dictionary<(Material material, string property), Texture> embedded_textures = new Dictionary<(Material, string), Texture>();
         private readonly List<Texture2D> setup_textures = new List<Texture2D>();
         private readonly List<(RotorBlurController blur, List<GameObject> low_rpm)> blurs_with_canopy_material = new List<(RotorBlurController, List<GameObject>)>();
-        private readonly HashSet<string> reported_maps = new HashSet<string>();
+        private static readonly HashSet<string> reported_maps = new HashSet<string>(); // pack id/map
         private bool reported_orientation;
+        private SetupTextures preloaded; // of the first setup, loaded before the slot was built
         private int setup_request;   // only the last requested setup is applied
         private bool setup_shown;    // a setup has been shown (before, all setups of the GLB are visible at once)
         private bool restored;
 
+        /// <summary>The decoded texture files of a setup, not yet on the materials.</summary>
+        public sealed class SetupTextures
+        {
+            public PackSetup Setup { get; }
+            internal readonly List<(PackTexture pack_texture, Texture2D texture, bool flipped, string[] properties)> loaded =
+                new List<(PackTexture, Texture2D, bool, string[])>();
+
+            internal SetupTextures(PackSetup setup)
+            {
+                Setup = setup;
+            }
+
+            /// <summary>Destroys textures that are not going to be shown.</summary>
+            public void Release()
+            {
+                foreach ((PackTexture _, Texture2D texture, bool _, string[] _) in loaded)
+                    Object.Destroy(texture);
+                loaded.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Loads the textures of a setup of a pack that is not applied yet (null: a pack without setups). Handed to Apply, they are on
+        /// the materials as soon as the helicopter appears.
+        /// </summary>
+        public static Task<SetupTextures> Load_Setup_Textures_Async(LoadedHelicopterPack pack, PackSetup setup)
+        {
+            return Load_Setup_Textures_Async(pack, setup, Find_Canopy_Materials(pack));
+        }
+
+        private static async Task<SetupTextures> Load_Setup_Textures_Async(LoadedHelicopterPack pack, PackSetup setup,
+                                                                           Dictionary<string, List<Material>> materials)
+        {
+            var result = new SetupTextures(setup);
+            if (setup == null)
+                return result;
+            try
+            {
+                foreach (PackTexture pack_texture in setup.textures)
+                {
+                    if (!materials.ContainsKey(pack_texture.slot ?? ""))
+                        continue; // no material of this slot in the pack (e.g. the setup's own canopy carries its texture in the GLB)
+                    if (!canopy_maps.TryGetValue(pack_texture.map ?? "", out (string[] properties, bool linear, bool red_only) map))
+                    {
+                        if (reported_maps.Add(pack.Manifest.id + "/" + pack_texture.map))
+                            Debug.LogWarning("[HelicopterPack] " + pack.Manifest.id + ": setup texture map '" + pack_texture.map + "' " +
+                                             (separate_maps.Contains(pack_texture.map ?? "")
+                                                  ? "is written by an older exporter - export the pack again (roughness and metallic become one map 'roughness_metallic')"
+                                                  : "is not supported") +
+                                             " (" + pack_texture.path + ")");
+                        continue;
+                    }
+                    (Texture2D texture, bool flipped) = await Load_Texture_Async(Path.Combine(pack.Folder, pack_texture.path), map.linear, map.red_only);
+                    if (texture != null)
+                        result.loaded.Add((pack_texture, texture, flipped, map.properties));
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+            return result;
+        }
+
         /// <summary>
         /// Shows a setup (null: a pack without setups): its textures are loaded first (decoded off the main thread, so the T key does not
         /// stall), then the textures, the setup's objects and channels change in one frame and shown is called (the animators of the new
-        /// channels); until then the previous setup stays as it is. The first setup of the slot is shown at once, its textures follow.
+        /// channels); until then the previous setup stays as it is. The first setup of the slot is shown at once, with its textures if they
+        /// were preloaded (Apply), else they follow.
         /// </summary>
         public async void Apply_Setup(PackSetup setup, Action shown)
         {
@@ -899,40 +965,20 @@ namespace HoverHere.HelicopterPack
                 Show_Setup(setup);
                 setup_shown = true;
             }
-            var loaded = new List<(PackTexture pack_texture, Texture2D texture, bool flipped, string[] properties)>();
-            try
+
+            SetupTextures textures = preloaded;
+            preloaded = null;
+            if (textures != null && textures.Setup != setup)
             {
-                if (setup != null)
-                {
-                    foreach (PackTexture pack_texture in setup.textures)
-                    {
-                        if (!canopy_materials.ContainsKey(pack_texture.slot ?? ""))
-                            continue; // no material of this slot in the pack (e.g. the setup's own canopy carries its texture in the GLB)
-                        if (!canopy_maps.TryGetValue(pack_texture.map ?? "", out (string[] properties, bool linear, bool red_only) map))
-                        {
-                            if (reported_maps.Add(pack_texture.map ?? ""))
-                                Debug.LogWarning("[HelicopterPack] " + Pack.Manifest.id + ": setup texture map '" + pack_texture.map + "' " +
-                                                 (separate_maps.Contains(pack_texture.map ?? "")
-                                                      ? "is written by an older exporter - export the pack again (roughness and metallic become one map 'roughness_metallic')"
-                                                      : "is not supported") +
-                                                 " (" + pack_texture.path + ")");
-                            continue;
-                        }
-                        (Texture2D texture, bool flipped) = await Load_Texture_Async(Path.Combine(Pack.Folder, pack_texture.path), map.linear, map.red_only);
-                        if (texture != null)
-                            loaded.Add((pack_texture, texture, flipped, map.properties));
-                    }
-                }
+                textures.Release();
+                textures = null;
             }
-            catch (Exception e)
-            {
-                Debug.LogException(e);
-            }
+            if (textures == null) // preloaded textures are applied without a frame in between
+                textures = await Load_Setup_Textures_Async(Pack, setup, canopy_materials);
 
             if (request != setup_request || restored)
             {
-                foreach ((PackTexture _, Texture2D texture, bool _, string[] _) in loaded)
-                    Object.Destroy(texture);
+                textures.Release();
                 return;
             }
 
@@ -943,7 +989,7 @@ namespace HoverHere.HelicopterPack
             }
             Release_Setup_Textures();
 
-            foreach ((PackTexture pack_texture, Texture2D texture, bool flipped, string[] properties) in loaded)
+            foreach ((PackTexture pack_texture, Texture2D texture, bool flipped, string[] properties) in textures.loaded)
             {
                 setup_textures.Add(texture);
                 foreach (Material material in canopy_materials[pack_texture.slot])
@@ -996,6 +1042,8 @@ namespace HoverHere.HelicopterPack
         public void Close()
         {
             restored = true;
+            preloaded?.Release();
+            preloaded = null;
             Release_Setup_Textures();
         }
 
@@ -1054,17 +1102,17 @@ namespace HoverHere.HelicopterPack
             }
         }
 
-        private Dictionary<string, List<Material>> Find_Canopy_Materials()
+        private static Dictionary<string, List<Material>> Find_Canopy_Materials(LoadedHelicopterPack pack)
         {
             var slot_of_material = new Dictionary<string, string>();
-            foreach (PackCanopyMaterial canopy in Pack.Manifest.canopy_materials)
+            foreach (PackCanopyMaterial canopy in pack.Manifest.canopy_materials)
             {
                 if (!string.IsNullOrEmpty(canopy.name))
                     slot_of_material[canopy.name] = canopy.slot;
             }
 
             var result = new Dictionary<string, List<Material>>();
-            foreach (Transform node in Pack.All_Nodes)
+            foreach (Transform node in pack.All_Nodes)
             {
                 Renderer renderer = node.GetComponent<Renderer>();
                 if (renderer == null)

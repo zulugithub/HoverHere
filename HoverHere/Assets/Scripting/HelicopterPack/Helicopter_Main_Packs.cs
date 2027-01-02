@@ -195,13 +195,20 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         long allocated_before = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
         LoadedHelicopterPack pack = null;
+        HelicopterPackSlot.SetupTextures setup_textures = null;
         try
         {
             pack = await HelicopterPackLoader.Load_Async(folder, null);
+            // the stored setup's textures are loaded while nothing is shown: else the helicopter appears with the GLB's textures first
+            pack.Root.SetActive(false);
+            int setup_id = PlayerPrefs.GetInt("SavedSetting____" + id + "____actual_selected_helicopter_canopy_material_ID", 0);
+            setup_textures = await HelicopterPackSlot.Load_Setup_Textures_Async(pack, Helicopter_Packs_Setup(pack, setup_id));
+            pack.Root.SetActive(true);
         }
         catch (System.Exception e)
         {
             UnityEngine.Debug.LogException(e);
+            pack?.Dispose();
             if (this == null)
                 return;
             helicopter_packs_failed.Add(id);
@@ -221,11 +228,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         Transform slot = helicopters_available != null ? helicopters_available.transform.Find(id) : null;
         if (this == null)
         {
+            setup_textures.Release();
             pack.Dispose();
             return;
         }
         if (slot == null || helicopter_name != id)
         {
+            setup_textures.Release();
             pack.Dispose();
             Native_Clear_Message();
             // only one pack loads at a time: a helicopter selected meanwhile has not started its pack yet
@@ -236,12 +245,13 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         double loaded_seconds = stopwatch.Elapsed.TotalSeconds;
         try
         {
-            helicopter_pack_slots[id] = HelicopterPackSlot.Apply(pack, slot, Helicopter_Packs_Rest_Poses(pack));
+            helicopter_pack_slots[id] = HelicopterPackSlot.Apply(pack, slot, Helicopter_Packs_Rest_Poses(pack), setup_textures);
         }
         catch (System.Exception e)
         {
             UnityEngine.Debug.LogException(e);
             helicopter_packs_failed.Add(id);
+            setup_textures.Release();
             pack.Dispose();
             helicopter_packs_pending_message = "The helicopter pack " + id + " could not be used: " + e.Message;
             Helicopter_Packs_Select_Other(id);
@@ -362,16 +372,19 @@ public partial class Helicopter_Main : Helicopter_TimestepModel
         if (slot == null)
             return;
 
-        List<PackSetup> setups = slot.Pack.Manifest.setups;
-        PackSetup setup = null;
-        if (setups.Count > 0)
-        {
-            helicopter_canopy_material_ID = Mathf.Clamp(helicopter_canopy_material_ID, 0, setups.Count - 1);
-            setup = setups[helicopter_canopy_material_ID];
-        }
+        PackSetup setup = Helicopter_Packs_Setup(slot.Pack, helicopter_canopy_material_ID);
+        if (setup != null)
+            helicopter_canopy_material_ID = slot.Pack.Manifest.setups.IndexOf(setup);
         // a new setup appears together with its textures and then binds its channels; meanwhile the shown setup keeps its channels
         slot.Apply_Setup(setup, () => Helicopter_Packs_Bind_Animators(slot));
         Helicopter_Packs_Bind_Animators(slot);
+    }
+
+    // the setup with this index (clamped to the pack's setups), null for a pack without setups
+    static PackSetup Helicopter_Packs_Setup(LoadedHelicopterPack pack, int index)
+    {
+        List<PackSetup> setups = pack.Manifest.setups;
+        return setups.Count > 0 ? setups[Mathf.Clamp(index, 0, setups.Count - 1)] : null;
     }
 
     // the channels of the shown setup are the helicopter's Animators and get the current state of gear, doors and speed brake
