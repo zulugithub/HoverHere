@@ -643,6 +643,15 @@ TEST_CASE("the configuration of the rotors follows the Unity ODE")
     CHECK(second.ground_effect);
     CHECK(second.mass_total == doctest::Approx(p.helicopter.mass_total / 2));
     CHECK(make_classic_rotor_config(tandem, RotorKind::Mainrotor).mass_total == doctest::Approx(p.helicopter.mass_total / 2));
+
+    // a counter rotating second rotor (negative gear ratio) fades its flapping out near standstill like the first one
+    tandem.helicopter.transmission.n_mr2tr = -1;
+    tandem.helicopter.tailrotor.R = p.helicopter.mainrotor.R;
+    const ClassicRotorConfig counter = make_classic_rotor_config(tandem, RotorKind::Tailrotor);
+    ClassicRotorInputs slow = hover_inputs(main, 4 * kDeg);
+    slow.omega_shaft = -0.02 * main.omega_reference;
+    slow.control.Theta_cyc_b_s = 0.1;
+    CHECK(classic_rotor_evaluate(counter, ClassicRotorFilterState{}, slow).dflapping[flap::b_s] == 0);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

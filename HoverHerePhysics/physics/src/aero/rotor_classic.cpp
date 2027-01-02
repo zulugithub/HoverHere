@@ -208,7 +208,8 @@ ClassicRotorConfig make_classic_rotor_config(const params::si::ModelParams& p, c
         c.flapping = c.vortex_ring_state = c.turbulence = c.ground_effect = tandem;  // the second rotor of a tandem behaves like the first
         c.mass_total = tandem ? p.helicopter.mass_total / 2 : 0;
         if (p.helicopter.transmission.n_mr2tr != 0) {
-            c.omega_reference = p.helicopter.governor.target_rpm[0] / p.helicopter.transmission.n_mr2tr;  // nominal speed of this rotor
+            // nominal speed of this rotor, without the sense of rotation: a counter rotating second rotor has a negative gear ratio
+            c.omega_reference = std::abs(p.helicopter.governor.target_rpm[0] / p.helicopter.transmission.n_mr2tr);
         }
         break;
     case RotorKind::Propeller:
